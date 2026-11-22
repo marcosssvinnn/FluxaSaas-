@@ -540,6 +540,36 @@ Verificado no navegador (375px): markdown/tabela, Pix (CRC+QR+modal), Revisões 
 dados, pós-serviço com link, badge/filtro — sem erro de console. Nada envia sozinho:
 tudo abre o WhatsApp pro Marcos apertar enviar.
 
+### Orçamento por áudio com agente de IA (2026-11-22, flag gestao)
+
+Auxiliar de montagem de orçamento: o Marcos fala o serviço em áudio, um agente de IA
+monta o RASCUNHO precificado, que PREENCHE o formulário de orçamento (editável — ele
+revisa/ajusta). A IA nunca calcula de cabeça: valores saem da ferramenta calcular_preco.
+
+- **Motor de preço NOVO** (`calcularPreco`, regra oficial): hora=(retirada+Σfixos.v)/(dias×horas);
+  base=tempoHoras×hora+Σextras.v; preço=(base×(1+margem/100)+kmIda×2×kmCobrado)/(1−taxaCartao/100);
+  mínimo=(base+kmIda×2×custoKm)/div; arredonda pra cima em R$5; material à parte. **Testado:
+  Orleans (tempo 11, km 225, extras 40+50) → 1455 / 1075.** ⚠️ Usa o cfg no formato NOVO
+  (`fixos[].n`/`.v`, `kmCobrado`) — a outra IA já migrou `empresas.config.precificacao` pra esse
+  formato. **Pendência: a calculadora da Gestão (leva calculadora, 14/11) ainda lê `fixos[].nome/.valor`
+  — reconciliar pro formato novo + usar o mesmo calcularPreco.**
+- **Edge function `supabase/functions/orcamento-ia/index.ts`** deployada (Management API,
+  verify_jwt on, só gestor). 4 tools: `ler_regras`, `calcular_preco`, `buscar_historico`
+  (orçamentos/OS reais, duracao_min = tempo real), `distancia` (tabela Itapema + "conferir").
+  Loop de function calling; saída = JSON do rascunho.
+- **Gemini:** chave do Google AI Studio é formato NOVO `AQ.` (não `AIza`) — chamar com header
+  **`x-goog-api-key`** (Bearer dá 401). Modelo **`gemini-3.8-flash`** (único liberado p/ conta
+  nova; os outros dão 404). Segredo `GEMINI_API_KEY` no Supabase. ⚠️ free tier em 503/demanda
+  alta com frequência — retry 503/429; app cai no manual. Plano B: Groq grátis (troca só o LLM).
+- **App:** botão "🎙️ Montar por áudio (IA)" no form de orçamento (`orc-audio-btn`, flag gestao)
+  → modal grava (MediaRecorder, mp4/webm) → chama a edge function com o JWT → mostra o rascunho
+  (alertas, campos, mínimo/preço, mensagem ao cliente, "faltando") → "Usar e revisar" chama
+  `novoOrc()` + preenche cli/loc/serviços (mão de obra + material) + nota_interna (memória) → form.
+  Funções `abrirAudioOrc`/`audioToggleGravar`/`_audioEnviar`/`_audioRenderRascunho`/`audioUsarRascunho`. sw v112→v113.
+- Verificado no navegador (375px): render do rascunho + "Usar" preenche o form (2 linhas, nota).
+  **Falta validar ao vivo:** gravação real (precisa de mic) + o loop do agente (bloqueado pelo
+  503 do Gemini agora). O Marcos testa logado quando o Gemini desafogar.
+
 ### Calculadora de preço + reorg do painel (2026-11-14, flag gestao)
 
 Marcos: a "tabela de preços" era passiva; ele quer **inteligência de precificação**

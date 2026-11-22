@@ -218,6 +218,7 @@ function aplicarPermissoesPerfil(){
     'snb-produtividade': gestor,
     'snb-gestao'       : gestor && flagAtiva('gestao'),
     'painel-acao-gestao': gestor && flagAtiva('gestao'),
+    'orc-audio-btn'    : gestor && flagAtiva('gestao'),
   };
   Object.entries(snbRules).forEach(([id,pode])=>{
     const el=document.getElementById(id); if(el) el.style.display=pode?'':'none';
@@ -7911,6 +7912,132 @@ function sugerirPrecoProduto(){
   const preco=_precoVendaProduto(custo, c.margem||30);
   setV('prod-preco', preco.toFixed(2).replace('.',','));
   toast('💡 Preço sugerido com sua margem');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  ORÇAMENTO POR ÁUDIO (IA) — grava → edge function orcamento-ia → rascunho
+//  que PREENCHE o formulário de orçamento (editável). Auxiliar: o Marcos
+//  revisa e ajusta tudo. Nunca envia nada sozinho.
+// ══════════════════════════════════════════════════════════════════
+let _audioMediaRec=null, _audioChunks=[], _audioStream=null, _audioTimer=null, _audioT0=0, _audioRascunhoAtual=null;
+function abrirAudioOrc(){ _audioResetUI(); document.getElementById('audio-orc-modal').style.display='flex'; }
+function fecharAudioOrc(){
+  try{ if(_audioMediaRec && _audioMediaRec.state==='recording') _audioMediaRec.stop(); }catch(e){}
+  _audioPararStream();
+  if(_audioTimer){ clearInterval(_audioTimer); _audioTimer=null; }
+  const m=document.getElementById('audio-orc-modal'); if(m) m.style.display='none';
+}
+function _audioPararStream(){ try{ (_audioStream&&_audioStream.getTracks?_audioStream.getTracks():[]).forEach(t=>t.stop()); }catch(e){} _audioStream=null; }
+function _audioMostrar(sec){ ['audio-grav','audio-proc','audio-erro','audio-rascunho'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display=(id===sec)?'':'none'; }); }
+function _audioResetUI(){
+  _audioMostrar('audio-grav');
+  const b=document.getElementById('audio-mic-btn'); if(b) b.classList.remove('rec');
+  const t=document.getElementById('audio-timer'); if(t) t.textContent='Toque para gravar';
+}
+async function audioToggleGravar(){
+  const mic=document.getElementById('audio-mic-btn');
+  if(_audioMediaRec && _audioMediaRec.state==='recording'){ try{ _audioMediaRec.stop(); }catch(e){} return; }
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || typeof MediaRecorder==='undefined'){ _audioErro('Seu navegador não permite gravar áudio aqui. Use o Chrome ou o Safari atualizado.'); return; }
+  try{ _audioStream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ _audioErro('Não consegui acessar o microfone. Permita o acesso ao microfone nas configurações do navegador e tente de novo.'); return; }
+  let mime='audio/mp4'; if(!MediaRecorder.isTypeSupported(mime)) mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+  _audioChunks=[];
+  try{ _audioMediaRec = mime ? new MediaRecorder(_audioStream,{mimeType:mime}) : new MediaRecorder(_audioStream); }
+  catch(e){ try{ _audioMediaRec = new MediaRecorder(_audioStream); }catch(e2){ _audioErro('Não consegui iniciar a gravação neste aparelho.'); return; } }
+  _audioMediaRec.ondataavailable = ev=>{ if(ev.data && ev.data.size) _audioChunks.push(ev.data); };
+  _audioMediaRec.onstop = ()=>{
+    _audioPararStream();
+    if(mic) mic.classList.remove('rec');
+    if(_audioTimer){ clearInterval(_audioTimer); _audioTimer=null; }
+    const blob = new Blob(_audioChunks, { type: (_audioMediaRec&&_audioMediaRec.mimeType) || mime || 'audio/webm' });
+    if(blob.size < 800){ _audioErro('Gravação muito curta. Toque pra gravar, fale o serviço, e toque de novo pra parar.'); return; }
+    _audioProcessar(blob);
+  };
+  try{ _audioMediaRec.start(); }catch(e){ _audioErro('Não consegui iniciar a gravação.'); return; }
+  if(mic) mic.classList.add('rec');
+  _audioT0=Date.now();
+  const t=document.getElementById('audio-timer');
+  _audioTimer=setInterval(()=>{ const s=Math.floor((Date.now()-_audioT0)/1000); if(t) t.textContent=`Gravando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} — toque para parar`; if(s>=120){ try{_audioMediaRec.stop();}catch(e){} } }, 300);
+  if(t) t.textContent='Gravando… toque para parar';
+}
+function _audioProcessar(blob){
+  _audioMostrar('audio-proc');
+  const reader=new FileReader();
+  reader.onloadend=()=>{ const b64=String(reader.result||'').split(',')[1]||''; _audioEnviar(b64, blob.type); };
+  reader.onerror=()=>_audioErro('Não consegui ler o áudio. Tente de novo.');
+  reader.readAsDataURL(blob);
+}
+async function _audioEnviar(b64, mime){
+  if(!b64){ _audioErro('Áudio vazio. Grave de novo.'); return; }
+  let token='';
+  try{ const {data}=await db.auth.getSession(); token=(data&&data.session&&data.session.access_token)||''; }catch(e){}
+  if(!token){ _audioErro('Sua sessão expirou. Saia e entre de novo.'); return; }
+  try{
+    const r=await fetch(SUPABASE_URL+'/functions/v1/orcamento-ia',{
+      method:'POST',
+      headers:{ 'Authorization':'Bearer '+token, 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ audio_base64:b64, mime: mime||'audio/webm' })
+    });
+    const j=await r.json().catch(()=>({}));
+    if(j && j.ok && j.rascunho){ _audioRenderRascunho(j.rascunho); return; }
+    if(j && j.erro_parse){ _audioErro('A IA respondeu, mas não consegui organizar o rascunho. Tente gravar de novo, falando mais claro.'); return; }
+    const msg=(j && j.error) || ('erro '+r.status);
+    if(/503|sobrecarreg|demanda|ocupad|429/i.test(msg)) _audioErro('A IA está ocupada agora (o Gemini grátis está com muita demanda). Tente de novo em instantes — ou monte no manual aqui embaixo.');
+    else _audioErro('Não deu certo: '+msg);
+  }catch(e){ _audioErro('Falha de conexão. Confira a internet e tente de novo.'); }
+}
+function _audioErro(msg){
+  _audioMostrar('audio-erro');
+  const el=document.getElementById('audio-erro'); if(!el) return;
+  el.innerHTML=`<div style="padding:14px;background:var(--red-bg,#fee2e2);border-radius:10px;color:#b91c1c;font-size:13px;line-height:1.5">${esc(msg)}</div>
+    <button type="button" class="btn-primary" style="width:100%;margin-top:12px" onclick="_audioResetUI()">🎙️ Gravar de novo</button>`;
+}
+function _audioRenderRascunho(r){
+  _audioRascunhoAtual=r;
+  _audioMostrar('audio-rascunho');
+  const linha=(lbl,val)=> val ? `<div class="audio-rc-sec"><div class="audio-rc-lbl">${esc(lbl)}</div><div class="audio-rc-val">${esc(String(val))}</div></div>` : '';
+  const extras=(r.extras||[]).map(e=>`${e.n} (${brl(+e.v||0)})`).join(', ');
+  const alertas=(r.alertas||[]), faltando=(r.faltando||[]);
+  const el=document.getElementById('audio-rascunho');
+  el.innerHTML=`
+    ${alertas.length?`<div style="padding:10px 12px;background:#fff7ed;border:1px solid var(--yellow,#f59e0b);border-radius:10px;margin-bottom:10px;font-size:13px;color:#92400e">⚠️ ${alertas.map(esc).join('<br>⚠️ ')}</div>`:''}
+    ${linha('Cliente', r.cliente)}
+    ${linha('Local', [r.bairro, r.cidade].filter(Boolean).join(' · '))}
+    ${linha('Serviço', r.descricao_servico||r.tipo_servico)}
+    ${linha('Tempo estimado', (r.tempo_horas?r.tempo_horas+'h':'')+(r.justificativa_tempo?' — '+r.justificativa_tempo:''))}
+    ${linha('Km (ida)', r.km_ida)}
+    ${extras?linha('Extras', extras):''}
+    ${(+r.material)?linha('Material (à parte)', brl(+r.material)):''}
+    <div class="audio-rc-sec" style="border:none"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px">
+      <span class="audio-rc-lbl">Mínimo ${brl(+r.minimo||0)}</span>
+      <span style="font-size:22px;font-weight:800;color:var(--c1)">${brl(+r.preco||0)}</span></div></div>
+    ${r.mensagem_cliente?`<div style="margin-top:10px;padding:10px;background:#f3f5f9;border-radius:8px;font-size:12.5px;color:var(--c2);white-space:pre-wrap">💬 ${esc(r.mensagem_cliente)}</div>`:''}
+    ${faltando.length?`<div class="gp-mini" style="margin-top:10px">❓ Pra você completar: ${faltando.map(esc).join(' · ')}</div>`:''}
+    <button type="button" class="btn-primary" style="width:100%;margin-top:14px" onclick="audioUsarRascunho()">✅ Usar e revisar no orçamento</button>
+    <button type="button" class="tb" style="width:100%;margin-top:8px" onclick="_audioResetUI()">🎙️ Gravar de novo</button>`;
+}
+function audioUsarRascunho(){
+  const r=_audioRascunhoAtual; if(!r) return;
+  novoOrc();
+  if(r.cliente) setV('cli', r.cliente);
+  const loc=[r.bairro, r.cidade].filter(Boolean).join(', ');
+  if(loc) setV('loc', loc);
+  try{ svcs.length=0; }catch(e){}
+  addSvc(r.descricao_servico||r.tipo_servico||'Serviço', (+r.preco>0)?String(+r.preco):'', 1);
+  if(+r.material>0) addSvc('Material / peças', String(+r.material), 1);
+  const nota=['— Montado por áudio (IA), revisar —',
+    r.transcricao?('Transcrição: '+r.transcricao):'',
+    r.tempo_horas?('Tempo: '+r.tempo_horas+'h'+(r.justificativa_tempo?(' ('+r.justificativa_tempo+')'):'')):'',
+    r.km_ida?('Km ida: '+r.km_ida):'',
+    (r.extras||[]).length?('Extras: '+(r.extras||[]).map(e=>e.n+' '+brl(+e.v||0)).join('; ')):'',
+    ('Mínimo '+brl(+r.minimo||0)+' · Preço '+brl(+r.preco||0)),
+    (r.alertas||[]).length?('Alertas: '+(r.alertas||[]).join(' | ')):''
+  ].filter(Boolean).join('\n');
+  setV('nota-interna', nota);
+  try{ upd(); }catch(e){}
+  go('form');
+  fecharAudioOrc();
+  toast('✅ Rascunho preenchido — revise e ajuste à vontade');
 }
 
 // ── Bloco 2: medidor do MEI ──
