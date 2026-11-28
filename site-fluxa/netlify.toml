@@ -1,0 +1,35 @@
+[build]
+  publish = "."
+  command = ""
+
+# arquivos que mudam (css, js, fotos): o navegador sempre confere se há versão nova
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# fonte e fundo de água não mudam: cache de 1 ano
+[[headers]]
+  for = "/assets/montserrat.woff2"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# endereço técnico do Netlify vai pro domínio oficial (evita página duplicada no Google)
+[[redirects]]
+  from = "https://fluxa-piscinas.netlify.app/*"
+  to = "https://www.fluxapiscinas.com.br/:splat"
+  status = 301
+  force = true
+
+# caminho antigo usado nos anúncios
+[[redirects]]
+  from = "/sauna-spa"
+  to = "/sauna-e-spa/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/sauna-spa/*"
+  to = "/sauna-e-spa/"
+  status = 301
+  force = true

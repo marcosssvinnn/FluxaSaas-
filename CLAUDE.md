@@ -3860,3 +3860,19 @@ Fases entregues e em produção (sw v52→v72):
 ### Dívida de verificação
 Tudo testado com dados sintéticos + prova visual, verificado ao vivo em produção
 após cada promoção (cache limpo). Sem teste logado ponta a ponta com dados reais.
+
+---
+
+## 🌐 Site institucional (fluxapiscinas.com.br) — pasta `site-fluxa/`
+
+Desde 2026-11-28 o site público da Fluxa Piscinas fica guardado em `site-fluxa/`
+neste repo (só como cópia e histórico — **não faz parte do app**). Ele NÃO é
+publicado pelo GitHub: vive no **Netlify**, projeto `fluxa-piscinas`
+(site ID `3f28473f-821b-4c02-baa6-9a815f71d090`, domínio
+`www.fluxapiscinas.com.br`). Publicação = deploy direto da pasta `site-fluxa/`
+(`netlify deploy --dir site-fluxa` ou o conector Netlify). **Cada deploy de
+produção gasta 15 créditos do Netlify** — sempre fazer prévia (sem `--prod`)
+primeiro e só publicar com o ok do Marcos. A 1ª versão aqui é a cópia exata do
+que estava no ar em 28/11/2026. As páginas têm `rel=canonical` apontando pro
+domínio oficial, então a cópia servida pelo GitHub Pages não gera conteúdo
+duplicado no Google.
