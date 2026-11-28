@@ -1,9 +1,9 @@
-"""Tira do site as cidades que a Fluxa deixou de atender (São José, Biguaçu, Brusque,
-Blumenau, Gaspar, Joinville) — decisão do Marcos em 28/11/2026. Uso: python3 tirar-cidades.py <site_dir>"""
+"""Tira do site as cidades que a Fluxa deixou de atender (São José, Biguaçu,
+Blumenau, Gaspar, Joinville; Brusque continua) — decisão do Marcos em 28/11/2026. Uso: python3 tirar-cidades.py <site_dir>"""
 import sys, os, re, json
 
 SITE = sys.argv[1]
-FORA = ['São José', 'Biguaçu', 'Brusque', 'Blumenau', 'Gaspar', 'Joinville']
+FORA = ['São José', 'Biguaçu', 'Blumenau', 'Gaspar', 'Joinville']  # Brusque continua (Marcos, 28/11)
 SERVICOS = ['bomba-e-filtro', 'gerador-de-cloro-e-led', 'trocador-de-calor', 'sauna-e-spa']
 
 def rep(s, a, b, n=None, onde=''):
@@ -13,7 +13,7 @@ def rep(s, a, b, n=None, onde=''):
 
 def r2(pre):
     return ('<p class="cities-l">' + ' · '.join(f'<a href="{pre}{u}/">{t}</a>' for u, t in
-            [('tijucas', 'Tijucas'), ('governador-celso-ramos', 'Gov. Celso Ramos'), ('penha', 'Penha'), ('balneario-picarras', 'Piçarras')]) + '</p>')
+            [('tijucas', 'Tijucas'), ('governador-celso-ramos', 'Gov. Celso Ramos'), ('penha', 'Penha'), ('balneario-picarras', 'Piçarras')]) + ' · Brusque</p>')
 
 NOTA_OLD = 'Fora do litoral norte, o deslocamento entra no orçamento e a data é combinada com antecedência.'
 NOTA_NEW = 'Em Itajaí, Navegantes e nas cidades do segundo grupo, o deslocamento entra no orçamento e a data é combinada com antecedência.'
@@ -64,7 +64,7 @@ def mapa(s):
     s = s.replace(f'<path class="mun m3" d="{d["m3"]}"/>', '')
     s = s.replace(f'<path class="mun m2" d="{d["m2"]}"/>', f'<path class="mun m2" d="{"".join(fica)}"/>')
     s = re.sub(r'<g class="mp m3">.*?</g>', '', s)
-    for n in ['Brusque', 'Biguaçu', 'São José']:
+    for n in ['Biguaçu', 'São José']:
         s, k = re.subn(r'<g class="mp m2"><circle [^>]*/><text[^>]*>' + n + r'</text></g>', '', s); assert k == 1, n
     s = rep(s, '<rect class="d3" x="372" y="-5" width="14" height="14" rx="3"/><text x="394" y="7">Por dia de rota</text>', '', 1, 'legenda')
     s = rep(s, '<rect x="-10" y="-20" width="536" height="42" rx="12"/>', '<rect x="-10" y="-20" width="352" height="42" rx="12"/>', 1, 'legenda')
@@ -79,9 +79,9 @@ for pg in ['index.html'] + [f'{x}/index.html' for x in SERVICOS]:
     if pg == 'index.html':
         s = rep(s, '<h2>Do litoral norte a Blumenau e Joinville.</h2>', '<h2>De Piçarras a Governador Celso Ramos.</h2>', 1, pg)
         s = rep(s, 'São José · Biguaçu · <a href="tijucas/">Tijucas</a> · <a href="governador-celso-ramos/">Gov. Celso Ramos</a> · Brusque · <a href="penha/">Penha</a> · <a href="balneario-picarras/">Piçarras</a>',
-                '<a href="tijucas/">Tijucas</a> · <a href="governador-celso-ramos/">Gov. Celso Ramos</a> · <a href="penha/">Penha</a> · <a href="balneario-picarras/">Piçarras</a>', 1, pg)
+                '<a href="tijucas/">Tijucas</a> · <a href="governador-celso-ramos/">Gov. Celso Ramos</a> · <a href="penha/">Penha</a> · <a href="balneario-picarras/">Piçarras</a> · Brusque', 1, pg)
         s = rep(s, 'Instalação e troca de equipamento também em São José, Tijucas, Brusque e região. Bomba de calor, sauna e motobomba até Blumenau e Joinville, por dia de rota.',
-                'Instalação, troca e manutenção de equipamento também em Tijucas, Governador Celso Ramos, Penha e Balneário Piçarras, por dia de rota.', 2, pg)
+                'Instalação, troca e manutenção de equipamento também em Tijucas, Governador Celso Ramos, Penha, Balneário Piçarras e Brusque, por dia de rota.', 2, pg)
         s = mapa(s)
     else:
         s = rep(s, 'Atende de Itapema a Blumenau e Joinville.', 'Atende de Balneário Piçarras a Governador Celso Ramos.', 1, pg)
@@ -93,13 +93,13 @@ for pg in ['index.html'] + [f'{x}/index.html' for x in SERVICOS]:
         s = rep(s, f'<h2>{h[0]}</h2>', f'<h2>{h[1]}</h2>', 1, pg)
         if pg.startswith('gerador'):
             s = rep(s, 'Instalação e troca de equipamento também em São José, Tijucas, Brusque e região.',
-                    'Instalação e troca de equipamento também em Tijucas, Governador Celso Ramos, Penha e Balneário Piçarras.', 2, pg)
+                    'Instalação e troca de equipamento também em Tijucas, Governador Celso Ramos, Penha, Balneário Piçarras e Brusque.', 2, pg)
         if pg.startswith('sauna'):
             s = rep(s, 'Também São José, Tijucas, Brusque e região, e Blumenau e Joinville por dia de rota.',
-                    'Também em Tijucas, Governador Celso Ramos, Penha e Balneário Piçarras, por dia de rota.', 2, pg)
+                    'Também em Tijucas, Governador Celso Ramos, Penha, Balneário Piçarras e Brusque, por dia de rota.', 2, pg)
         if pg.startswith('trocador'):
             s = rep(s, 'Bombinhas e região, e também em Blumenau e Joinville por dia de rota.',
-                    'Bombinhas e região, de Balneário Piçarras a Governador Celso Ramos.', 2, pg)
+                    'Bombinhas e região, de Balneário Piçarras a Governador Celso Ramos e Brusque.', 2, pg)
             s = rep(s, '<details><summary>Atendem Blumenau e Joinville?</summary><p>Sim, para instalação e manutenção de bomba de calor, combinando o dia de rota com antecedência.</p></details>', '', 1, pg)
             s = rep(s, ', {"@type": "Question", "name": "Atendem Blumenau e Joinville?", "acceptedAnswer": {"@type": "Answer", "text": "Sim, para instalação e manutenção de bomba de calor, combinando o dia de rota com antecedência."}}', '', 1, pg)
             s = rep(s, 'Ver mais 4 dúvidas', 'Ver mais 3 dúvidas', 1, pg)
@@ -110,5 +110,5 @@ for pg in ['index.html'] + [f'{x}/index.html' for x in SERVICOS]:
 p = os.path.join(SITE, 'llms.txt'); s = open(p, encoding='utf-8').read()
 if 'Blumenau' in s:
     s = rep(s, '- Instalação e troca de equipamentos: São José, Biguaçu, Tijucas, Governador Celso Ramos, Brusque, Penha, Balneário Piçarras.\n- Trocador de calor, motobomba, gerador de cloro e sauna, por dia de rota: Blumenau, Gaspar, Joinville.',
-            '- Instalação, troca e manutenção de equipamentos, por dia de rota: Tijucas, Governador Celso Ramos, Penha, Balneário Piçarras.', 1, 'llms')
+            '- Instalação, troca e manutenção de equipamentos, por dia de rota: Tijucas, Governador Celso Ramos, Penha, Balneário Piçarras, Brusque.', 1, 'llms')
     open(p, 'w', encoding='utf-8').write(s); print('ok llms.txt')

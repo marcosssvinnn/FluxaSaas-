@@ -34,7 +34,7 @@ EMPRESA = {
     "hasMap": PERFIL,
     "sameAs": [PERFIL, INSTA],
     "address": {"@type": "PostalAddress", "addressLocality": "Itapema", "addressRegion": "SC", "addressCountry": "BR"},
-    "areaServed": [{"@type": "City", "name": f"{n}, SC"} for _, n in CIDADES],
+    "areaServed": [{"@type": "City", "name": f"{n}, SC"} for _, n in CIDADES] + [{"@type": "City", "name": "Brusque, SC"}],  # Brusque sem página própria
 }
 
 def ld_blocos(s):
