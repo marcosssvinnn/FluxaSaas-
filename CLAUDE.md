@@ -3871,8 +3871,9 @@ publicado pelo GitHub: vive no **Netlify**, projeto `fluxa-piscinas`
 (site ID `3f28473f-821b-4c02-baa6-9a815f71d090`, domínio
 `www.fluxapiscinas.com.br`). Publicação = deploy direto da pasta `site-fluxa/`
 (`netlify deploy --dir site-fluxa` ou o conector Netlify). **Cada deploy de
-produção gasta 15 créditos do Netlify** — sempre fazer prévia (sem `--prod`)
-primeiro e só publicar com o ok do Marcos. A 1ª versão aqui é a cópia exata do
+produção gasta 15 créditos do Netlify**. **Desde 2026-11-28 o Marcos autorizou
+publicar o site sem pedir ok a cada vez** ("pode sempre publicar") — mesmo assim,
+mostre o que mudou e confira o site no ar depois de cada publicação. A 1ª versão aqui é a cópia exata do
 que estava no ar em 28/11/2026. As páginas têm `rel=canonical` apontando pro
 domínio oficial, então a cópia servida pelo GitHub Pages não gera conteúdo
 duplicado no Google.
