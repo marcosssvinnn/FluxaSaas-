@@ -14,6 +14,19 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# domínio sem www (http ou https) vai direto pro https://www em UM salto só
+[[redirects]]
+  from = "http://fluxapiscinas.com.br/*"
+  to = "https://www.fluxapiscinas.com.br/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://fluxapiscinas.com.br/*"
+  to = "https://www.fluxapiscinas.com.br/:splat"
+  status = 301
+  force = true
+
 # endereço técnico do Netlify vai pro domínio oficial (evita página duplicada no Google)
 [[redirects]]
   from = "https://fluxa-piscinas.netlify.app/*"
