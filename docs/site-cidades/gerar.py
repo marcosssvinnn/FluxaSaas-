@@ -164,3 +164,7 @@ for root, _, fs in os.walk(SITE):
                      '<p class="cities-l">São José · Biguaçu · <a href="tijucas/">Tijucas</a> · <a href="governador-celso-ramos/">Gov. Celso Ramos</a> · Brusque · <a href="penha/">Penha</a> · <a href="balneario-picarras/">Piçarras</a></p>', s)
         open(p, 'w', encoding='utf-8').write(s)
         print('rodapé', rel, repr(pre))
+
+# rodapé com nome/telefone/perfil do Google + LocalBusiness (Parte E, 28/11/2026)
+import subprocess
+subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nap.py'), SITE], check=True)

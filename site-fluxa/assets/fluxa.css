@@ -1087,3 +1087,10 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
  @keyframes fx-wave{to{transform:translateX(-50%)}}
 }
 @media (max-width:700px){.hero-wave{display:none!important}}
+
+/* rodapé: nome, telefone, base e link do Perfil de Empresa no Google */
+.foot-nap{display:flex;flex-direction:column;gap:4px;margin:16px 0 0;font-size:14px;line-height:1.5;color:rgba(255,255,255,.75)}
+.foot-nap b{color:#fff;font-weight:800}
+.foot-nap a{color:rgba(255,255,255,.85);text-decoration:none;overflow-wrap:anywhere}
+.foot-nap a:hover{color:var(--lar)}
+.foot-nap .foot-gmb{color:var(--lar);font-weight:700;margin-top:2px}
