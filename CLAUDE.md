@@ -3876,3 +3876,14 @@ primeiro e só publicar com o ok do Marcos. A 1ª versão aqui é a cópia exata
 que estava no ar em 28/11/2026. As páginas têm `rel=canonical` apontando pro
 domínio oficial, então a cópia servida pelo GitHub Pages não gera conteúdo
 duplicado no Google.
+
+### Páginas de cidade do site (2026-11-28)
+As 11 páginas de cidade (`site-fluxa/<cidade>/`) são geradas por
+`docs/site-cidades/gerar.py` a partir de `modelo-bombinhas-original.html` e do
+texto em `cidades.py` (um bloco por cidade). Para mudar o texto de uma cidade,
+edite `cidades.py` e rode `gerar.py site-fluxa docs/site-cidades/modelo-bombinhas-original.html`
+a partir de um `site-fluxa/` limpo (ele também reescreve o rodapé de cidades
+das outras páginas e os links da home), depois `sitemap.py site-fluxa/sitemap.xml`.
+`sim.py site-fluxa main` mede a semelhança de texto entre as cidades.
+⚠️ O site original foi feito com um `build.py` que NÃO está no repo (só existe
+na máquina do Marcos). Se ele for rodado de novo, sobrescreve estas mudanças.
