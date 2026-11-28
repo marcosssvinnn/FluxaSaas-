@@ -2,7 +2,7 @@
 seção "O que está dentro do 'a partir de'" em /quanto-custa/ e resumo em /trocador-de-calor/.
 Uso: python3 precos-material.py <site_dir> <metros>   (28/11/2026)"""
 import sys, os, re, json, html
-SITE, METROS = sys.argv[1], sys.argv[2]
+SITE = sys.argv[1]
 def rd(p): return open(os.path.join(SITE, p), encoding='utf-8').read()
 def wr(p, s): open(os.path.join(SITE, p), 'w', encoding='utf-8').write(s)
 def rep(s, a, b, n, onde):
@@ -13,10 +13,10 @@ FAQ_NEW = 'O equipamento não: você compra onde preferir, e a gente indica o mo
 
 BLOCOS = [
  ('Instalação de bomba de calor', 'R$ 1.490',
-  [f'Bomba de calor a até {METROS} metros da casa de máquinas.', 'Ligação na tubulação existente, com registros.',
+  ['Bomba de calor instalada perto da casa de máquinas, com um trajeto simples de cano e de cabo.', 'Ligação na tubulação existente, com registros.',
    'Circuito elétrico próprio a partir do quadro, com disjuntor.', 'Programação e teste com a piscina funcionando.',
    'Material de hidráulica e elétrica incluso.'],
-  ['Distância maior (mais cano, curvas, joelhos e cabo).', 'Quadro elétrico sem espaço ou sem proteção adequada.',
+  ['Distância ou trajeto mais complexo (mais cano, curvas, joelhos e cabo).', 'Quadro elétrico sem espaço ou sem proteção adequada.',
    'Base ou suporte para o equipamento.', 'Tubulação passando por parede, laje ou jardim.']),
  ('Instalação de motobomba', 'R$ 265',
   ['Troca por uma motobomba equivalente, no mesmo lugar, com a mesma bitola e a mesma tensão.',
@@ -74,7 +74,7 @@ p = 'trocador-de-calor/index.html'; s = rd(p)
 if 'class="sim-preco"' not in s:
     s = rep(s, 'Instalação de bomba de calor a partir de R$ 1.265', 'Instalação de bomba de calor a partir de R$ 1.490', 1, p)
     resumo = ('<p class="sim-preco"><b>Instalação de bomba de calor a partir de R$&nbsp;1.490</b>, com o material de hidráulica e elétrica incluso: '
-              'ligação na tubulação existente, circuito próprio com disjuntor, programação e teste. Distância maior, quadro sem espaço '
+              'ligação na tubulação existente, circuito próprio com disjuntor, programação e teste. Distância ou trajeto mais complexo, quadro sem espaço '
               'ou base para o equipamento podem mudar o valor. <a href="../quanto-custa/#o-que-entra">O que entra no valor →</a></p>\n')
     m = re.search(r'(<section[^>]*id="simulador".*?)(  </div>\n</section>)', s, re.S); assert m
     s = s[:m.start(2)] + '    ' + resumo + s[m.start(2):]
