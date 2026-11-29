@@ -24,19 +24,32 @@
     var fCapa = e.capa ? (coberta ? cfg.fCapa.coberta : cfg.fCapa.aberta) : cfg.fCapa.sem;
     var pAquec = vol * WH_LITRO / cfg.horasPorGrau;
     var pPerdas = area * U * dT * fCapa;
-    var pct = (e.extras || []).reduce(function (t, k) { return t + (cfg.extras && cfg.extras[k] ? cfg.extras[k].pct : 0); }, 0);
-    if (cfg.extras && cfg.extras.juntas && (e.extras || []).indexOf('borda') >= 0 && e.extras.indexOf('cascata') >= 0) pct += cfg.extras.juntas['borda+cascata'] || 0;
-    if (coberta && cfg.extras && cfg.extras.fatorCoberta) pct = Math.round(pct * cfg.extras.fatorCoberta);   // fechada: sem vento, ar mais quente
-    pPerdas += (pAquec + pPerdas) * pct / 100;   // hidro/cascata/borda: % a mais, como perda extra
-    var btu = Math.ceil(Math.round((pAquec + pPerdas) * BTU * 1000) / 1000 / 100) * 100;
-    return { area: area, volume: vol, tar: tar, pPerdas: pPerdas, btu: btu, regiao: reg, extrasPct: pct };
+    var ex = extrasW(e, cfg, coberta);
+    var btu = Math.ceil(Math.round((pAquec + pPerdas + ex.total) * BTU * 1000) / 1000 / 100) * 100;
+    var temBorda = (e.extras || []).indexOf('borda') >= 0;
+    return { area: area, volume: vol, tar: tar, pPerdas: pPerdas, btu: btu, regiao: reg, extras: ex,
+      volAquec: vol * (temBorda && cfg.extras ? 1 + cfg.extras.tanquePct / 100 : 1) };   // tanque de compensação entra no 1º aquecimento
+  }
+
+  /* borda/cascata por metro e hidro por bocal (padrão Komeco/Fromtherm): somados ao total, sem vento nem capa */
+  function medidasExtras(e, cfg) {
+    var x = cfg.extras || {}, tem = function (k) { return (e.extras || []).indexOf(k) >= 0; };
+    return { borda: tem('borda') ? (e.bordaM > 0 ? e.bordaM : Math.max(e.comprimento || 0, Math.sqrt(e.area || 0))) : 0,
+      cascata: tem('cascata') ? (e.cascataM > 0 ? e.cascataM : x.cascataPadraoM || 1) : 0,
+      hidro: tem('hidro') ? (e.hidroN > 0 ? e.hidroN : x.hidroBocaisPadrao || 4) : 0 };
+  }
+  function extrasW(e, cfg, coberta) {
+    var x = cfg.extras || {}, m = medidasExtras(e, cfg), f = coberta ? (x.fatorCoberta || 1) : 1;
+    var borda = m.borda * (x.bordaBtuM || 0) / BTU * f, cascata = m.cascata * (x.cascataBtuM || 0) / BTU * f;
+    var hidro = m.hidro * Math.max(0, (x.hidroKcal27 || 0) + (x.hidroKcalPorGrau || 0) * (e.tDesejada - 27)) * WH_LITRO * f;
+    return { m: m, borda: borda, cascata: cascata, hidro: hidro, total: borda + cascata + hidro };
   }
 
   /* horas do primeiro aquecimento com a capacidade usada na escolha (BTU/h); null = não aquece */
   function primeiroAquecimento(r, capBtu, e) {
     var capW = capBtu / BTU;
-    if (capW <= r.pPerdas) return null;
-    return r.volume * WH_LITRO * Math.max(0, e.tDesejada - e.tAtual) / (capW - r.pPerdas);
+    if (capW <= r.pPerdas) return null;   // borda/cascata/hidro desligadas no 1º aquecimento
+    return (r.volAquec || r.volume) * WH_LITRO * Math.max(0, e.tDesejada - e.tAtual) / (capW - r.pPerdas);
   }
 
   /* ---------- escolha dos modelos ---------- */
@@ -79,29 +92,38 @@
      Ex.: R80.40.140-6AF10-20.28  = retangular 8 x 4 x 1,4 m · região 6 · aberta · vento fraco · com capa · ano inteiro · 20 → 28 °C */
   var REG_ORD = ['norte', 'nordeste', 'centro-oeste', 'sudeste-litoral', 'sudeste-interior', 'sul-litoral', 'serras'];
   var VENTO = ['sem', 'fraco', 'moderado', 'forte'], EPOCA = ['ano', 'fora-inverno', 'verao'];
-  var EXTRAS = ['hidro', 'cascata', 'borda'];   // no código: -X + soma (1 hidro, 2 cascata, 4 borda)
+  var EXTRAS = ['hidro', 'cascata', 'borda'];   // no código: -XB40C10H4 (borda 4,0 m · cascata 1,0 m · 4 bocais); -X<soma> antigo ainda vale
   function codificar(e) {
     var r10 = function (x) { return Math.round(x * 10); };
     var med = e.sabeVolume ? 'V' + Math.round(e.litros) + '.' + r10(e.area) : (e.formato === 'redonda' ? 'O' : 'R') + r10(e.comprimento) + '.' + r10(e.largura) + '.' + Math.round(e.profundidade * 100);
     var lugar = e.cidade !== undefined ? 'S' + (e.cidade < 10 ? '0' : '') + e.cidade : String(REG_ORD.indexOf(e.regiao) + 1);
     return med + '-' + lugar + (e.ambiente === 'coberta' ? 'C' : 'A') + VENTO.indexOf(e.vento) + (e.capa ? 1 : 0) + EPOCA.indexOf(e.epoca) +
       '-' + Math.round(e.tAtual) + '.' + Math.round(e.tDesejada) +
-      ((e.extras || []).length ? '-X' + e.extras.reduce(function (t, k) { return t + (1 << EXTRAS.indexOf(k)); }, 0) : '');
+      ((e.extras || []).length ? '-X' + (function (m) {
+        return (m.borda ? 'B' + r10(m.borda) : '') + (m.cascata ? 'C' + r10(m.cascata) : '') + (m.hidro ? 'H' + Math.round(m.hidro) : '');
+      })(medidasExtras(e, { extras: { cascataPadraoM: 1, hidroBocaisPadrao: 4 } })) : '');
   }
   function decodificar(c) {
-    var m = /^([ROV])(\d+)\.(\d+)(?:\.(\d+))?-(\d|S\d\d)([AC])(\d)([01])(\d)-(\d+)\.(\d+)(?:-X([1-7]))?$/.exec(String(c || '').trim().toUpperCase());
+    var m = /^([ROV])(\d+)\.(\d+)(?:\.(\d+))?-(\d|S\d\d)([AC])(\d)([01])(\d)-(\d+)\.(\d+)(?:-X([1-7]|(?:[BCH]\d+)+))?$/.exec(String(c || '').trim().toUpperCase());
     var porCidade = m && m[5].charAt(0) === 'S';
     if (!m || (!porCidade && !REG_ORD[+m[5] - 1]) || !VENTO[+m[7]] || !EPOCA[+m[9]]) return null;
     var e = { formato: m[1] === 'O' ? 'redonda' : 'retangular', sabeVolume: m[1] === 'V', ambiente: m[6] === 'C' ? 'coberta' : 'aberta',
       vento: VENTO[+m[7]], capa: m[8] === '1', epoca: EPOCA[+m[9]], tAtual: +m[10], tDesejada: +m[11], especial: false,
-      extras: EXTRAS.filter(function (k, i) { return (+(m[12] || 0)) & (1 << i); }) };
+      extras: [] };
+    var xs = m[12] || '';
+    if (/^[1-7]$/.test(xs)) e.extras = EXTRAS.filter(function (k, i) { return +xs & (1 << i); });
+    else xs.replace(/([BCH])(\d+)/g, function (_, l, n) {
+      var k = { B: 'borda', C: 'cascata', H: 'hidro' }[l]; e.extras.push(k);
+      if (l === 'H') e.hidroN = +n; else e[k + 'M'] = +n / 10;
+    });
+    e.extras.sort(function (a, b) { return EXTRAS.indexOf(a) - EXTRAS.indexOf(b); });
     if (porCidade) e.cidade = +m[5].slice(1); else e.regiao = REG_ORD[+m[5] - 1];
     if (e.sabeVolume) { e.litros = +m[2]; e.area = +m[3] / 10; }
     else { if (m[4] === undefined) return null; e.comprimento = +m[2] / 10; e.largura = +m[3] / 10; e.profundidade = +m[4] / 100; }
     return e;
   }
 
-  var api = { calcular: calcular, escolher: escolher, primeiroAquecimento: primeiroAquecimento, avisoEletrico: avisoEletrico, codificar: codificar, decodificar: decodificar };
+  var api = { medidasExtras: medidasExtras, calcular: calcular, escolher: escolher, primeiroAquecimento: primeiroAquecimento, avisoEletrico: avisoEletrico, codificar: codificar, decodificar: decodificar };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FluxaCalc = api;
 
@@ -137,7 +159,7 @@
   function num(id) { var x = parseFloat(String($(id).value).replace(',', '.')); return isNaN(x) ? 0 : x; }
   function entrada() {
     return { formato: st.formato, sabeVolume: $('c-sabe').checked, comprimento: num('c-comp'), largura: num('c-larg'), profundidade: num('c-prof'),
-      litros: num('c-litros'), area: num('c-area'), especial: $('c-comercial').checked, extras: st.extras.slice(), cidade: $('c-cidade').value === '' ? undefined : +$('c-cidade').value,
+      litros: num('c-litros'), area: num('c-area'), especial: $('c-comercial').checked, extras: st.extras.slice(), bordaM: num('c-borda-m'), cascataM: num('c-cascata-m'), hidroN: num('c-hidro-n'), cidade: $('c-cidade').value === '' ? undefined : +$('c-cidade').value,
       ambiente: st.ambiente, vento: st.vento, capa: st.capa, epoca: st.epoca, tAtual: CFG ? CFG.tAguaInicial : 20, tDesejada: num('c-tdes') };
   }
   function medidas(e) {
@@ -145,7 +167,9 @@
     return e.sabeVolume ? dim(e.area) + ' m²' : dim(e.comprimento) + ' x ' + dim(e.largura) + ' x ' + dim(e.profundidade) + ' m' + (e.formato === 'redonda' ? ', redonda/oval' : '');
   }
   function extrasTxt(e) {
-    var n = (e.extras || []).map(function (k) { return CFG.extras[k].nome; });
+    var dm = function (x) { return Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
+    var mx = FluxaCalc.medidasExtras(e, CFG);
+    var n = (e.extras || []).map(function (k) { return k === 'hidro' ? 'hidro de ' + mx.hidro + ' bocais' : CFG.extras[k].nome + ' de ' + dm(mx[k]) + ' m'; });
     return n.length ? 'com ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1] : n[0]) : '';
   }
   function msgBase(e, r) {
@@ -158,7 +182,7 @@
   function resumoHtml(e, r) {
     return '<div class="cw-btu"><p class="calc-tit">Sua piscina precisa de</p>' +
       '<div class="big"><span>' + fmt(r.btu) + '</span><small>BTU/h</small></div>' +
-      '<p class="calc-resumo">' + esc(r.regiao.nome) + ' · ' + esc(medidas(e)) + ' · ' + (e.ambiente === 'coberta' ? 'coberta' : 'aberta') + ' · ' + (e.capa ? 'com capa' : 'sem capa') + (extrasTxt(e) ? ' · ' + extrasTxt(e) + ' (+' + r.extrasPct + '%)' : '') + ' · ' + esc(CFG.epoca[e.epoca].nome.toLowerCase()) + '</p></div>' +
+      '<p class="calc-resumo">' + esc(r.regiao.nome) + ' · ' + esc(medidas(e)) + ' · ' + (e.ambiente === 'coberta' ? 'coberta' : 'aberta') + ' · ' + (e.capa ? 'com capa' : 'sem capa') + (extrasTxt(e) ? ' · ' + esc(extrasTxt(e)) + ' (+' + fmt(Math.round(r.extras.total * BTU / 100) * 100) + ' BTU/h)' : '') + ' · ' + esc(CFG.epoca[e.epoca].nome.toLowerCase()) + '</p></div>' +
       '<div class="kpis"><div><span>ÁREA</span><b>' + dec(r.area) + ' m²</b></div><div><span>VOLUME</span><b>' + dec(r.volume / 1000) + ' mil L</b></div>' +
       '<div><span>TEMPERATURA</span><b>' + fmt(e.tDesejada) + ' °C</b></div></div>';
   }
@@ -230,7 +254,7 @@
     src.pagina = location.pathname;
     var corpo = { p_empresa: CFG.leads.empresa, p_nome: nome, p_whatsapp: tel, p_cidade: r.regiao.nome, p_consentimento: true, p_origem: 'calculadora', p_utm: src,
       p_dados: { codigo: codificar(e), btu: r.btu, medidas: medidas(e), litros: Math.round(r.volume), area: Math.round(r.area * 10) / 10, cidade: r.regiao.nome,
-        ambiente: e.ambiente, vento: e.vento, capa: e.capa, epoca: e.epoca, t_atual: e.tAtual, t_desejada: e.tDesejada, extras: e.extras },
+        ambiente: e.ambiente, vento: e.vento, capa: e.capa, epoca: e.epoca, t_atual: e.tAtual, t_desejada: e.tDesejada, extras: e.extras, extras_m: FluxaCalc.medidasExtras(e, CFG) },
       p_maquinas: cs.map(function (c) { return { marca: c.modelo.marca, modelo: c.modelo.modelo, n: c.n, cap: c.capUnit }; }) };
     bt.disabled = true; bt.textContent = 'Enviando…';
     var tentar = function (k) {
@@ -302,6 +326,8 @@
         '<p>' + (ultimo.sobMedida ? 'Nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. ' : '') + 'A gente dimensiona com você e passa o orçamento da instalação, sem custo.</p>' +
         botaoWa(msgBase(e, r) + '\nQuero ajuda pra escolher a bomba de calor.', 'calculadora_sob_medida', 'Falar com a gente no WhatsApp', null) + '</div>';
     }
+    if ((e.extras || []).some(function (k) { return k !== 'hidro'; })) h += '<p class="fine calc-nota">Dica: deixe a borda e a cascata desligadas durante o primeiro aquecimento (o tempo mostrado já conta assim). Depois, ligue quando for usar.</p>';
+    if (e.tDesejada >= 35) h += '<p class="fine calc-nota">Perto de 38 °C a bomba de calor rende menos; a gente confere isso na visita.</p>';
     h += '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p>';
     maq.innerHTML = h;
     var lf = $('lead-form'); if (lf) lf.addEventListener('submit', enviarLead);
@@ -344,7 +370,10 @@
       var ke = x0.dataset.extra, on = st.extras.indexOf(ke) < 0;
       st.extras = on ? st.extras.concat(ke) : st.extras.filter(function (k) { return k !== ke; });
       st.extras.sort(function (a, b) { return EXTRAS.indexOf(a) - EXTRAS.indexOf(b); });
-      x0.setAttribute('aria-pressed', on); return;
+      x0.setAttribute('aria-pressed', on);
+      var bx = $('c-' + ke + '-box'); if (bx) bx.hidden = !on;
+      if (on && ke === 'borda' && !$('c-borda-m').value && num('c-comp')) $('c-borda-m').value = String(num('c-comp')).replace('.', ',');
+      return;
     }
     var b = ev.target.closest('[data-set]');
     if (b) {

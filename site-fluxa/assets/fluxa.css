@@ -1308,6 +1308,7 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 .cw-temp-h label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5A6470}
 .cw-temp-h b{font-size:26px;color:var(--lar);white-space:nowrap;margin-left:12px}
 .cw-temp input[type=range]{width:100%;margin-top:8px;accent-color:var(--lar)}
+.cw-ext{margin-top:12px}.cw-ext:not(:has(.cw-in:not([hidden]))){display:none}
 .cw-opc{text-transform:none;letter-spacing:0;font-weight:600;color:#8A8F96}
 .cw-err{margin:16px 0 0;font-weight:700;color:#B3261E;font-size:14.5px}
 .cw-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px}
@@ -1339,6 +1340,7 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
  .cw-4{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cw-3{grid-template-columns:1fr}
  .cw-chips{display:flex;flex-wrap:wrap;gap:8px}
+ .cw-ext{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cw-chips .cw-tile{min-height:0;padding:11px 14px;border-radius:999px}
  .cw-chips .cw-tile b{font-size:14.5px}
  .cw-tile{padding:12px 14px;min-height:54px}

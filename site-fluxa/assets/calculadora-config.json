@@ -143,22 +143,23 @@
  ],
  "tAguaInicial": 20,
  "extras": {
-  "_leia": "% a mais sobre a potência total, somados (borda + cascata = 80%). Piscina coberta/fechada: as % são multiplicadas por fatorCoberta (sem vento e ar mais quente, perde menos). 'juntas' soma mais quando tem as duas (hoje 0). Entra como perda extra, então também pesa no tempo do primeiro aquecimento.",
+  "_leia": "Por metro, como os fabricantes (pesquisa de 29/11/2026). Borda: Komeco ~2.480 BTU/h por metro. Cascata: fontes vão de 124 (Komeco) a 19.800 BTU/h por metro (Fromtherm); começamos igual à borda, calibrar com instalações. Hidro: tabela Fromtherm por bocal, 189 kcal/h a 27 °C +17,23 por °C (413 a 40 °C). Somados ao total, sem vento nem capa; coberta x fatorCoberta (Fromtherm 0,8). Tanque da borda: +tanquePct% do volume no 1º aquecimento. No 1º aquecimento borda/cascata/hidro ficam desligadas.",
   "hidro": {
-   "nome": "hidromassagem",
-   "pct": 5
+   "nome": "hidromassagem"
   },
   "cascata": {
-   "nome": "cascata",
-   "pct": 35
+   "nome": "cascata"
   },
   "borda": {
-   "nome": "borda infinita",
-   "pct": 45
+   "nome": "borda infinita"
   },
-  "juntas": {
-   "borda+cascata": 0
-  },
-  "fatorCoberta": 0.5
+  "bordaBtuM": 2480,
+  "cascataBtuM": 2480,
+  "hidroKcal27": 189,
+  "hidroKcalPorGrau": 17.23,
+  "hidroBocaisPadrao": 4,
+  "cascataPadraoM": 1,
+  "fatorCoberta": 0.8,
+  "tanquePct": 5
  }
 }
