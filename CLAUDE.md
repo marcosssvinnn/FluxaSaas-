@@ -3913,3 +3913,46 @@ status 200, `fluxa.css?v=1795956277`, textos novos e cartões de ação presente
 com "Project not found") e `--no-build` (a etapa de build não passa pelo proxy):
 `NODE_USE_ENV_PROXY=1 NETLIFY_AUTH_TOKEN=<token> npx netlify-cli deploy --prod --no-build --dir . --site fluxa-piscinas`
 rodado de dentro de `site-fluxa/`.
+
+### Brusque + "orçamento sem custo" (29/11/2026)
+Dois scripts idempotentes novos em `docs/site-cidades/`. Ordem completa de rodada:
+`gerar.py` → `nap.py` → `instalador.py` → `revisao4-design.py` → `revisao4-textos.py` → **`brusque.py`** → **`orcamento-sem-custo.py`**.
+- `brusque.py site-fluxa` — cria `/brusque/` a partir de `tijucas/` com texto PRÓPRIO (região ampliada: dia de rota
+  com data marcada, só instalação/troca/manutenção de bomba de calor, motobomba, filtro, gerador de cloro e sauna —
+  sem LED/painel —, deslocamento no orçamento); title/description/H1/canonical/`robots index,follow`; OG
+  `assets/og/cidade-brusque.png` (feito com `og.py`, fonte convertida do `montserrat.woff2`). Também: Brusque vira
+  link no rodapé de todas as páginas e nos blocos "Tijucas · Gov. Celso Ramos · Penha · Piçarras · Brusque";
+  entra nas "Cidades vizinhas" de Itajaí, Camboriú e Tijucas; sitemap; llms.txt. `gerar.py` já gera o rodapé com o link.
+- `orcamento-sem-custo.py site-fluxa` — **regra nova do Marcos: o site não promete mais "valor fechado pela foto".**
+  É "orçamento sem custo, pedido pelo WhatsApp"; a foto serve só pra identificar modelo/equivalente. Preços sempre
+  "a partir de" (motobomba R$ 265, filtro R$ 435, manutenção de bomba de calor R$ 495, instalação de bomba de calor
+  R$ 1.490 com material incluso). Botão principal do topo de toda página = "Pedir orçamento sem custo" (menos
+  `/parceiros/`, que é B2B e mantém "Falar sobre parceria"). Em `/quanto-custa/` a seção `#valor-fechado` virou
+  `#orcamento-sem-custo` ("Como funciona o orçamento.", 3 passos). O `data-wa="valor_fechado"` do botão dessa seção
+  ficou com o nome antigo de propósito (é só o nome do evento no analytics; não aparece pro cliente).
+Conferido em 1440/1024/390 (home, brusque, tijucas, quanto custa, instalador, não esquenta, bomba de calor,
+parceiros, itajaí): sem card sozinho, coluna vazia, botão em 2 linhas, rolagem lateral ou erro de console.
+FAQPage (JSON-LD) = HTML nas 143 perguntas.
+
+### Comunicação nova da Fluxa (29/11/2026) — `comunicacao-nova.py`
+Roda DEPOIS de `orcamento-sem-custo.py` (ordem completa: gerar → nap → instalador → revisao4-design →
+revisao4-textos → brusque → orcamento-sem-custo → **comunicacao-nova**). 2º argumento opcional = lista de páginas
+alteradas (separadas por vírgula) pra subir o `lastmod` delas no sitemap. Regras que o script aplica e que valem
+pra qualquer texto novo do site:
+- **Topo pelas dores** (home e serviços): piscina fria/aquecedor que não esquenta, motor queimou/piscina parada,
+  filtro perdendo pressão/retrolavagem toda hora, comprou pela internet e ninguém instala; "a gente indica o
+  modelo certo"; preço "a partir de" + orçamento sem custo; 90 dias de garantia na mão de obra.
+- **Foto = ajuda técnica**, nunca preço ("a gente identifica o equivalente"). Quando não basta, visita combinada.
+- **Relatório com fotos não é diferencial de topo/lista ✓** (virou "✓ A gente indica o modelo certo"); aparece
+  como "Não vai estar em casa? A gente manda foto de tudo." e ao acionar garantia. Exceção: `/parceiros/` (B2B).
+- **Sem apelo de verão/temporada** (revisão anual). "Casa de temporada/veraneio" e aquecida fora do verão podem.
+- **Preço sempre com o serviço**: instalação de motobomba R$ 265, troca de filtro R$ 435, manutenção de bomba
+  de calor R$ 495, instalação de bomba de calor R$ 1.490 com material. Sauna/cloro/LED sob orçamento.
+- "motobomba" pro motor (não "bomba"). `llms.txt` perdeu a seção "O que a Fluxa não faz" (limpeza/obra) — regra
+  do Marcos: não falar desses assuntos no site.
+**Publicado no Netlify em 29/11/2026** (deploy `6b0c44f2073b3c6390816cc6`, branch `claude/site-brusque-orcamento`):
+Brusque + orçamento sem custo + comunicação nova. Conferido no ar: páginas com 200, textos novos presentes,
+zero "valor fechado", /brusque/ com canonical e index,follow, no sitemap, imagem de compartilhamento ok.
+Ajuste (29/11/2026): `llms.txt` voltou a ter "O que a Fluxa não faz" em tom neutro (a regra de não falar de
+limpeza/obra vale pra texto de venda, não pro llms.txt). Title de /quanto-custa/ = "Quanto custa: instalação de
+motobomba a partir de R$ 265 | Fluxa" (og:title igual). Checado: nenhum "motobomba de calor/hidromassagem/spa".
