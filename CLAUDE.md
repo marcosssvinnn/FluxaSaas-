@@ -4032,3 +4032,4 @@ Pedido do Marcos: esses casos ainda recebem uma sugestão de BTU/h; só **uso co
   capa: 79.900 → cascata+borda 119.800. Código ganha sufixo `-X<soma>` (1 hidro, 2 cascata, 4 borda); códigos sem
   sufixo seguem valendo. Resumo e mensagem do WhatsApp dizem "com cascata e borda infinita (+50%)"; vai em `p_dados.extras`.
 - Temperatura desejada: 26 a 40 °C (antes 32), dica "34 a 38 °C pra hidro e spa".
+**Publicado em 29/11/2026:** PR #5 na `dev`, `main` em `18dcfa8`, Netlify deploy `6b0c7d66d1cb29f25a3b3262`; conferido no ar (cascata+borda = 119.800, código -X6, comercial vai pro WhatsApp).
