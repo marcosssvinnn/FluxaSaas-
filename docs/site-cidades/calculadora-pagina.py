@@ -15,44 +15,70 @@ def seg(chave, opcoes, padrao):
 def sel(id_, opcoes, padrao):
     return f'<select id="{id_}">' + ''.join(f'<option value="{v}"{" selected" if v == padrao else ""}>{t}</option>' for v, t in opcoes) + '</select>'
 
-FORM = f'''<form class="card calc-form" id="calc" novalidate>
-        <fieldset class="calc-step"><legend><span class="calc-n">1</span>A piscina</legend>
-          <div class="range" style="margin-top:4px"><div class="range-h"><span>Formato</span></div>{seg('formato', [('retangular', 'Retangular'), ('redonda', 'Redonda ou oval')], 'retangular')}</div>
-          <div class="fields" id="c-medidas">
-            <div class="f"><label for="c-comp">Compr. (m)</label><input id="c-comp" type="text" inputmode="decimal" autocomplete="off" placeholder="8"></div>
-            <div class="f"><label for="c-larg">Largura (m)</label><input id="c-larg" type="text" inputmode="decimal" autocomplete="off" placeholder="4"></div>
-            <div class="f"><label for="c-prof">Prof. média (m)</label><input id="c-prof" type="text" inputmode="decimal" autocomplete="off" value="1.4"></div>
+def tiles(chave, opcoes, padrao, cls=''):
+    """cartões grandes de escolha (toque fácil no celular): opcoes = [(valor, título, dica)]"""
+    return f'<div class="cw-tiles {cls}" role="group">' + ''.join(
+        f'<button type="button" class="cw-tile" data-set="{chave}" data-val="{v}" aria-pressed="{"true" if v == padrao else "false"}"><b>{t}</b>{f"<small>{d}</small>" if d else ""}</button>'
+        for v, t, d in opcoes) + '</div>'
+
+WIZ = f"""<div class="cw" id="calc-wiz">
+      <ol class="cw-prog" aria-label="Etapas da calculadora">
+        <li class="on" data-p="1"><b>1</b><span>A piscina</span></li>
+        <li data-p="2"><b>2</b><span>Como você usa</span></li>
+        <li data-p="3"><b>3</b><span>Resultado</span></li>
+      </ol>
+      <form id="calc" class="cw-form" novalidate>
+        <div class="cw-step" data-step="1">
+          <h3 class="cw-q">Qual o tamanho da sua piscina?</h3>
+          <p class="cw-lbl">Formato</p>
+          {tiles('formato', [('retangular', 'Retangular', ''), ('redonda', 'Redonda ou oval', '')], 'retangular', 'cw-2')}
+          <div class="cw-med" id="c-medidas">
+            <div class="cw-in"><label for="c-comp">Comprimento</label><div class="cw-u"><input id="c-comp" type="text" inputmode="decimal" autocomplete="off" placeholder="8"><span>m</span></div></div>
+            <div class="cw-in"><label for="c-larg">Largura</label><div class="cw-u"><input id="c-larg" type="text" inputmode="decimal" autocomplete="off" placeholder="4"><span>m</span></div></div>
+            <div class="cw-in"><label for="c-prof">Profundidade média</label><div class="cw-u"><input id="c-prof" type="text" inputmode="decimal" autocomplete="off" value="1,4"><span>m</span></div></div>
           </div>
-          <div class="fields calc-2" id="c-volume" hidden>
-            <div class="f"><label for="c-litros">Volume (litros)</label><input id="c-litros" type="text" inputmode="numeric" autocomplete="off" placeholder="44800"></div>
-            <div class="f"><label for="c-area">Área da superfície (m²)</label><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"></div>
+          <div class="cw-med cw-med2" id="c-volume" hidden>
+            <div class="cw-in"><label for="c-litros">Volume</label><div class="cw-u"><input id="c-litros" type="text" inputmode="numeric" autocomplete="off" placeholder="44800"><span>litros</span></div></div>
+            <div class="cw-in"><label for="c-area">Área da superfície</label><div class="cw-u"><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"><span>m²</span></div></div>
           </div>
           <label class="calc-chk"><input type="checkbox" id="c-sabe"> Já sei o volume em litros</label>
           <label class="calc-chk"><input type="checkbox" id="c-especial"> Tem borda infinita, cascata ou hidromassagem, ou é de uso comercial</label>
-        </fieldset>
-        <fieldset class="calc-step"><legend><span class="calc-n">2</span>Onde e como usa</legend>
-          <div class="f calc-f"><label for="c-cidade">Cidade</label><select id="c-cidade"><option value="">Escolha a cidade</option></select></div>
-          <div class="range"><div class="range-h"><span>Ambiente</span></div>{seg('ambiente', [('aberta', 'Aberta'), ('coberta', 'Coberta ou fechada')], 'aberta')}</div>
-          <div class="f calc-f" id="c-vento-box"><label for="c-vento">Vento</label>{sel('c-vento', [('sem', 'Sem vento (muros ao redor)'), ('fraco', 'Fraco'), ('moderado', 'Moderado'), ('forte', 'Forte (litoral, morro, cobertura)')], 'fraco')}</div>
-          <div class="range"><div class="range-h"><span>Capa térmica todo dia?</span></div>{seg('capa', [('1', 'Sim'), ('0', 'Não')], '1')}</div>
-          <div class="f calc-f"><label for="c-epoca">Época de uso</label>{sel('c-epoca', [('ano', 'Ano inteiro'), ('fora-inverno', 'Fora do inverno'), ('verao', 'Só no verão')], 'ano')}</div>
-        </fieldset>
-        <fieldset class="calc-step"><legend><span class="calc-n">3</span>Temperatura</legend>
-          <div class="range"><div class="range-h"><label for="c-tdes">Temperatura desejada</label><b id="c-tdes-v">28 °C</b></div><input id="c-tdes" type="range" min="26" max="32" value="28">
+          <p class="cw-err" id="cw-err-1" role="alert" hidden></p>
+          <div class="cw-nav"><button type="button" class="btn btn-lar cw-next" data-go="2">Continuar →</button></div>
+        </div>
+        <div class="cw-step" data-step="2" hidden>
+          <h3 class="cw-q">Onde fica e como você usa?</h3>
+          <div class="cw-in cw-cid"><label for="c-cidade">Cidade</label><select id="c-cidade"><option value="">Escolha a cidade</option></select></div>
+          <p class="cw-lbl">A piscina é</p>
+          {tiles('ambiente', [('aberta', 'Aberta', 'ao ar livre'), ('coberta', 'Coberta ou fechada', 'dentro de casa ou com cobertura')], 'aberta', 'cw-2')}
+          <div id="c-vento-box">
+            <p class="cw-lbl">Vento no lugar</p>
+            {tiles('vento', [('sem', 'Sem vento', 'muros ao redor'), ('fraco', 'Fraco', 'bairro com casas'), ('moderado', 'Moderado', 'área aberta'), ('forte', 'Forte', 'beira-mar, morro, cobertura')], 'fraco', 'cw-4')}
+          </div>
+          <p class="cw-lbl">Usa capa térmica todo dia?</p>
+          {tiles('capa', [('1', 'Sim', 'cobre à noite'), ('0', 'Não', 'fica descoberta')], '1', 'cw-2')}
+          <p class="cw-lbl">Quando você usa a piscina</p>
+          {tiles('epoca', [('ano', 'O ano inteiro', ''), ('fora-inverno', 'Fora do inverno', ''), ('verao', 'Só no verão', '')], 'ano', 'cw-3')}
+          <div class="cw-temp"><div class="cw-temp-h"><label for="c-tdes">Temperatura que você quer</label><b id="c-tdes-v">28 °C</b></div>
+            <input id="c-tdes" type="range" min="26" max="32" value="28">
             <p class="calc-dica">27 a 29 °C pra lazer · 29 a 32 °C pra crianças e hidro</p></div>
-        </fieldset>
-      </form>'''
+          <p class="cw-err" id="cw-err-2" role="alert" hidden></p>
+          <div class="cw-nav"><button type="button" class="cw-back" data-go="1">← Voltar</button><button type="submit" class="btn btn-lar cw-next">Calcular</button></div>
+        </div>
+      </form>
+      <div class="cw-step cw-res" data-step="3" hidden>
+        <div class="out" id="calc-res" aria-live="polite"></div>
+        <div class="calc-maq" id="calc-maq" aria-live="polite"></div>
+        <div class="cw-nav cw-nav-fim"><button type="button" class="cw-back" data-go="1">← Refazer o cálculo</button></div>
+      </div>
+    </div>"""
 
 SECAO = f'''<section data-bg="a" data-dbg="a" data-o="1" class="sec" id="simulador" data-sec="simulador">
   <div class="wrap">
     <p class="eyebrow">Calculadora de bomba de calor</p>
     <h2>Quantos BTU/h a sua piscina precisa?</h2>
-    <p class="lead">Piscina aquecida não é luxo de verão. Coloca as medidas, a cidade e como você usa a piscina: a calculadora mostra quantos BTU/h ela precisa, e a gente te indica as máquinas que atendem. Antes de instalar, a gente confirma tudo no local.</p>
-    <div class="sim-grid">
-      {FORM}
-      <div class="out" id="calc-res" aria-live="polite"><p class="calc-msg">Preencha as medidas da piscina e a região pra ver quantos BTU/h ela precisa.</p></div>
-    </div>
-    <div class="calc-maq" id="calc-maq" aria-live="polite"></div>
+    <p class="lead">Piscina aquecida não é luxo de verão. Em duas etapas rápidas você descobre a potência que a sua piscina precisa, e a gente te mostra as máquinas que podemos sugerir. Antes de instalar, a gente confirma tudo no local.</p>
+    {WIZ}
     __PRECO__
   </div>
 </section>'''
@@ -172,6 +198,88 @@ BLOCO = MARCA + '''
 .calc-tab td.v{font-weight:800;color:var(--mar);white-space:nowrap}
 .calc-tab-nota{font-size:13px;color:#5A6470;margin:12px 0 0}
 @media(max-width:520px){.calc-tab{min-width:0;font-size:13.5px}.calc-tab th,.calc-tab td{padding:10px 8px}.calc-tab th{font-size:10.5px;letter-spacing:.04em}}
+/* passo a passo (29/11/2026) */
+.cw{max-width:980px;margin:36px auto 0;background:#fff;border:1px solid #E3DCCD;border-radius:26px;box-shadow:0 34px 70px -46px rgba(10,39,64,.5);overflow:hidden}
+.cw-prog{list-style:none;margin:0;padding:18px 32px;display:flex;gap:10px;background:#F7F4EE;border-bottom:1px solid #EAE3D6}
+.cw-prog li{flex:1;display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px;color:#8A8F96;min-width:0}
+.cw-prog li b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#E6E0D4;color:#5A6470;font-size:14px;flex:none;transition:background .2s}
+.cw-prog li span{white-space:nowrap}
+.cw-prog li:not(:last-child)::after{content:"";flex:1;height:2px;background:#E6E0D4;border-radius:2px;min-width:12px}
+.cw-prog li.on{color:var(--mar)} .cw-prog li.on b{background:var(--lar);color:#fff}
+.cw-prog li.ok{color:var(--mar)} .cw-prog li.ok b{background:var(--mar);color:#fff} .cw-prog li.ok::after{background:var(--mar)}
+.cw-step{padding:30px 34px 30px;animation:cwIn .25s ease-out}
+@keyframes cwIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cw-step{animation:none}}
+.cw-q{margin:0 0 6px;font-size:clamp(22px,2.6vw,28px);color:var(--mar);line-height:1.2}
+.cw-lbl{margin:22px 0 9px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5A6470}
+.cw-tiles{display:grid;gap:10px}
+.cw-2{grid-template-columns:repeat(2,minmax(0,1fr))}.cw-3{grid-template-columns:repeat(3,minmax(0,1fr))}.cw-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cw-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;padding:13px 16px;border-radius:14px;border:1.5px solid #E3DCCD;background:#fff;cursor:pointer;font:inherit;color:#111;min-height:58px;transition:border-color .15s,background .15s,box-shadow .15s}
+.cw-tile b{font-size:15.5px;font-weight:800;color:var(--mar)}
+.cw-tile small{font-size:12.5px;color:#5A6470;line-height:1.3}
+.cw-tile:hover{border-color:#C9BFAE}
+.cw-tile:focus-visible{outline:2px solid var(--lar);outline-offset:2px}
+.cw-tile[aria-pressed=true]{border-color:var(--mar);background:#F2F6F9;box-shadow:inset 0 0 0 1px var(--mar)}
+.cw-tile[aria-pressed=true] b::after{content:" ✓";color:var(--lar)}
+.cw-med{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.cw-med2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cw [hidden]{display:none!important}
+.cw-in{display:flex;flex-direction:column;gap:7px;min-width:0}
+.cw-in label{font-size:13px;font-weight:700;color:#2E3135}
+.cw-u{position:relative}
+.cw-u input{width:100%;box-sizing:border-box;font:inherit;font-size:20px;font-weight:700;padding:14px 58px 14px 16px;border:1.5px solid #E3DCCD;border-radius:14px;color:#111;background:#fff}
+.cw-u span{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:14px;color:#8A8F96;font-weight:700;pointer-events:none}
+.cw-u input:focus,.cw-cid select:focus{outline:2px solid var(--lar);outline-offset:1px;border-color:transparent}
+.cw .calc-chk{margin-top:14px}
+.cw-cid{margin-top:16px}
+.cw-cid select{font:inherit;font-size:17px;font-weight:600;padding:14px;border:1.5px solid #E3DCCD;border-radius:14px;background:#fff;color:#111;width:100%}
+.cw-temp{margin-top:24px}
+.cw-temp-h{display:flex;justify-content:space-between;align-items:baseline}
+.cw-temp-h label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5A6470}
+.cw-temp-h b{font-size:26px;color:var(--lar);white-space:nowrap;margin-left:12px}
+.cw-temp input[type=range]{width:100%;margin-top:8px;accent-color:var(--lar)}
+.cw-err{margin:16px 0 0;font-weight:700;color:#B3261E;font-size:14.5px}
+.cw-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px}
+.cw-nav .cw-next{margin-left:auto;min-width:200px;justify-content:center}
+.cw-back{background:none;border:0;font:inherit;font-weight:800;color:var(--mar);cursor:pointer;padding:12px 4px;text-decoration:underline;text-decoration-color:var(--lar);text-underline-offset:4px}
+.cw-res{padding:0 0 28px}
+.cw-res .out{border-radius:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:28px;padding:32px 34px}
+.cw-res .out .calc-resumo{margin-top:10px}
+.cw-res .calc-maq{padding:24px 34px 0;margin:0}
+.cw-res .cw-nav-fim{padding:0 34px;margin-top:20px}
+.cw-cta{background:linear-gradient(135deg,#FFF4E8,#fff 70%);border-color:#F3CFA8}
+.cw-cta .btn{margin-top:8px}
+.ind-res{border-radius:22px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:28px;padding:30px 32px}
+@media(max-width:900px){.cw-res .out,.ind-res{grid-template-columns:1fr;gap:18px}}
+@media(max-width:700px){
+ .cw{margin:24px 0 0;border-radius:22px}
+ .cw-prog{padding:14px 18px;gap:6px}
+ .cw-prog li{gap:6px;font-size:13px}
+ .cw-prog li{flex:1 1 0}
+ .cw-prog li.on{flex-grow:2.4}
+ .cw-prog li span{display:none}
+ .cw-prog li.on span{display:inline;overflow:hidden;text-overflow:ellipsis}
+ .cw-step{padding:22px 18px 24px}
+ .cw-med{gap:8px}
+ .cw-med .cw-in label{font-size:12px;line-height:1.2;min-height:2.4em;display:flex;align-items:flex-end}
+ .cw-u input{font-size:18px;padding:13px 28px 13px 12px}
+ .cw-u span{right:10px;font-size:13px}
+ .cw-med2 .cw-u input{padding-right:58px}
+ .cw-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cw-3{grid-template-columns:1fr}
+ .cw-tile{padding:12px 14px;min-height:54px}
+ .cw-nav .cw-next{flex:1;min-width:0}
+ .cw-res .out,.ind-res{padding:24px 18px}
+ .cw-res .calc-maq{padding:18px 18px 0}
+ .cw-res .cw-nav-fim{padding:0 18px}
+ .cw-cta .btn,.cw .calc-pers .btn{width:100%;justify-content:center;white-space:normal;text-align:center;line-height:1.25}
+ .cw-res .out .big{font-size:clamp(44px,14vw,60px)}
+ .cw-res .out .big small{font-size:17px;margin-left:4px}
+ .cw-res .kpis{grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr) minmax(0,1.2fr)}
+ .cw-res .kpis div{padding:11px 7px}
+ .cw-res .kpis span{font-size:8.5px;letter-spacing:.2px}
+ .cw-res .kpis b{font-size:14px;white-space:nowrap}
+}
 .calc-barra{display:none}
 @media(max-width:900px){.calc-barra{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:46;display:flex;align-items:center;gap:10px;background:var(--mar);color:#fff;border:0;border-radius:999px;padding:11px 18px;font:800 15px Montserrat,sans-serif;box-shadow:0 12px 28px -12px rgba(10,39,64,.6);cursor:pointer;white-space:nowrap}
  .calc-barra[hidden]{display:none}

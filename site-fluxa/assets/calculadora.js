@@ -109,7 +109,7 @@
   var waUrl = function (msg, local) { return root.fluxaWa ? root.fluxaWa(msg, local) : 'https://wa.me/5547999235475?text=' + encodeURIComponent(msg); };
   var store = function (k, val) { try { if (val === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(val)); } catch (x) { return null; } };
   var CFG = null, CAT = [], usada = false, ultimo = null;
-  var st = { formato: 'retangular', ambiente: 'aberta', capa: true };
+  var st = { formato: 'retangular', ambiente: 'aberta', capa: true, vento: 'fraco', epoca: 'ano', abriuForm: false };
   var v = (D.currentScript && D.currentScript.src.split('?v=')[1]) || '';
   var EQUIPE = /[?&]equipe\b/.test(location.search);   // ?equipe mostra os modelos direto (uso interno da Fluxa)
   var LEAD_KEY = 'fluxa_calc_lead';                       // depois do formulário, a pessoa não preenche de novo
@@ -122,17 +122,16 @@
     if (pagInd) return indicacao();
     $('c-cidade').innerHTML = '<option value="">Escolha a cidade</option>' +
       CFG.cidades.map(function (c, i) { return '<option value="' + i + '">' + esc(c.nome) + '</option>'; }).join('');
-    atualizar();
   }).catch(function () {
     var alvo = pagInd || $('calc-res');
-    alvo.innerHTML = '<p class="calc-msg">Não deu pra carregar agora. Chama a gente no WhatsApp que a gente te ajuda.</p>';
+    if (alvo) alvo.innerHTML = '<p class="calc-msg">Não deu pra carregar agora. Chama a gente no WhatsApp que a gente te ajuda.</p>';
   });
 
   function num(id) { var x = parseFloat(String($(id).value).replace(',', '.')); return isNaN(x) ? 0 : x; }
   function entrada() {
     return { formato: st.formato, sabeVolume: $('c-sabe').checked, comprimento: num('c-comp'), largura: num('c-larg'), profundidade: num('c-prof'),
       litros: num('c-litros'), area: num('c-area'), especial: $('c-especial').checked, cidade: $('c-cidade').value === '' ? undefined : +$('c-cidade').value,
-      ambiente: st.ambiente, vento: $('c-vento').value, capa: st.capa, epoca: $('c-epoca').value, tAtual: CFG.tAguaInicial, tDesejada: num('c-tdes') };
+      ambiente: st.ambiente, vento: st.vento, capa: st.capa, epoca: st.epoca, tAtual: CFG ? CFG.tAguaInicial : 20, tDesejada: num('c-tdes') };
   }
   function medidas(e) {
     var dim = function (x) { return Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); };
@@ -146,17 +145,17 @@
   function nomeMaq(c) { return (c.n > 1 ? c.n + ' × ' : '') + c.modelo.marca + ' ' + c.modelo.modelo; }
 
   function resumoHtml(e, r) {
-    return '<p class="calc-tit">Sua piscina precisa de</p>' +
+    return '<div class="cw-btu"><p class="calc-tit">Sua piscina precisa de</p>' +
       '<div class="big"><span>' + fmt(r.btu) + '</span><small>BTU/h</small></div>' +
+      '<p class="calc-resumo">' + esc(r.regiao.nome) + ' · ' + esc(medidas(e)) + ' · ' + (e.ambiente === 'coberta' ? 'coberta' : 'aberta') + ' · ' + (e.capa ? 'com capa' : 'sem capa') + ' · ' + esc(CFG.epoca[e.epoca].nome.toLowerCase()) + '</p></div>' +
       '<div class="kpis"><div><span>ÁREA</span><b>' + dec(r.area) + ' m²</b></div><div><span>VOLUME</span><b>' + dec(r.volume / 1000) + ' mil L</b></div>' +
-      '<div><span>TEMPERATURA</span><b>' + fmt(e.tDesejada) + ' °C</b></div></div>' +
-      '<p class="calc-resumo">' + esc(r.regiao.nome) + ' · ' + (e.ambiente === 'coberta' ? 'coberta' : 'aberta') + ' · ' + (e.capa ? 'com capa' : 'sem capa') + ' · ' + esc(CFG.epoca[e.epoca].nome.toLowerCase()) + '</p>';
+      '<div><span>TEMPERATURA</span><b>' + fmt(e.tDesejada) + ' °C</b></div></div>';
   }
 
   /* as máquinas sugeridas (depois do formulário, na página de indicação e no modo equipe) */
   function maquinasHtml(cs, e, r, local) {
     var base = msgBase(e, r), temLink = cs.some(function (c) { return c.modelo.link; });
-    return '<div class="calc-sug"><p class="calc-lead-t">' + (cs.length > 1 ? 'As ' + cs.length + ' máquinas' : 'A máquina') + ' que indicamos pra sua piscina</p>' +
+    return '<div class="calc-sug"><p class="calc-lead-t">' + (cs.length > 1 ? 'As ' + cs.length + ' máquinas' : 'A máquina') + ' que sugerimos pra sua piscina</p>' +
       '<p>Pelo que você informou, ' + (cs.length > 1 ? 'estas são as opções que melhor atendem' : 'esta é a opção que melhor atende') + ' os ' + fmt(r.btu) + ' BTU/h da sua piscina.' + (temLink ? ' Clica pra ver o preço e escolher a que cabe no seu bolso.' : ' Escolhe a que faz mais sentido pra você, e a gente instala.') + '</p></div>' +
       '<div class="maq-grid">' + cs.map(function (c, i) { return cardHtml(c, i, base, local, e); }).join('') + '</div>' +
       (temLink ? '<p class="calc-afil">Alguns links são de afiliado: podemos receber comissão, sem custo extra para você.</p>' : '') +
@@ -182,27 +181,32 @@
       (modelo ? ' data-modelo="' + esc(modelo) + '"' : '') + '><svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-chat"/></svg>' + esc(texto) + '</a>';
   }
 
-  /* o formulário que libera as máquinas */
-  function formHtml(cs, e, r) {
+  /* convite + formulário que libera as máquinas */
+  function conviteHtml(cs, e, r) {
     var n = cs.length, multi = n && cs[0].n > 1;
-    var titulo = multi ? 'Separamos uma combinação de ' + cs[0].n + ' máquinas iguais que atende a sua piscina'
-      : 'Separamos ' + (n === 1 ? '1 máquina que costuma atender' : n + ' máquinas que costumam atender') + ' piscinas como a sua';
-    return '<div class="calc-lead"><p class="calc-lead-t">' + titulo + '</p>' +
-      '<p>Coloca seu nome e WhatsApp pra ver os modelos e quanto custam. Leva menos de um minuto.</p>' +
+    var titulo = multi ? 'Achamos uma combinação de ' + cs[0].n + ' máquinas iguais pra sua piscina'
+      : 'Achamos ' + (n === 1 ? '1 máquina que dá conta' : n + ' máquinas que dão conta') + ' da sua piscina';
+    var alt = '<a class="lf-alt" href="' + esc(waUrl(msgBase(e, r) + '\nQuero receber as máquinas indicadas e o orçamento da instalação.', 'calculadora_maquinas')) + '" target="_blank" rel="noopener" data-calc-wa="calculadora_maquinas" data-n="' + n + '">Prefiro falar direto no WhatsApp →</a>';
+    if (!st.abriuForm) {
+      return '<div class="calc-lead cw-cta"><p class="calc-lead-t">' + titulo + '</p>' +
+        '<p>Veja os modelos que podemos sugerir pra você, com a capacidade de cada um e quanto tempo leva o primeiro aquecimento.</p>' +
+        '<button type="button" class="btn btn-lar" id="cw-ver">Veja as máquinas que sugerimos pra você →</button></div>';
+    }
+    return '<div class="calc-lead"><p class="calc-lead-t">Quase lá: pra onde a gente manda?</p>' +
+      '<p>Coloca seu nome e WhatsApp pra ver as máquinas. Se quiser, a gente também te ajuda a escolher e passa o orçamento da instalação.</p>' +
       '<form class="lead-form" id="lead-form" novalidate>' +
       '<div class="lf"><label for="lf-nome">Seu nome</label><input id="lf-nome" autocomplete="name" maxlength="80" required></div>' +
       '<div class="lf"><label for="lf-tel">WhatsApp com DDD</label><input id="lf-tel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(47) 99999-9999" maxlength="20" required></div>' +
       '<input type="text" id="lf-site" name="site" tabindex="-1" autocomplete="off" class="lf-hp" aria-hidden="true">' +
-      '<label class="calc-chk lf-ok"><input type="checkbox" id="lf-ok" required> Aceito que a Fluxa fale comigo pelo WhatsApp sobre a bomba de calor da minha piscina. <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></label>' +
+      '<label class="calc-chk lf-ok"><input type="checkbox" id="lf-ok" required><span>Aceito que a Fluxa fale comigo pelo WhatsApp sobre a bomba de calor da minha piscina. <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></span></label>' +
       '<p class="lf-erro" id="lf-erro" role="alert" hidden></p>' +
-      '<button class="btn btn-lar" type="submit" id="lf-env">Ver as máquinas indicadas</button></form>' +
-      '<a class="lf-alt" href="' + esc(waUrl(msgBase(e, r) + '\nQuero receber as máquinas indicadas e o orçamento da instalação.', 'calculadora_maquinas')) + '" target="_blank" rel="noopener" data-calc-wa="calculadora_maquinas" data-n="' + n + '">Prefiro falar direto no WhatsApp →</a></div>';
+      '<button class="btn btn-lar" type="submit" id="lf-env">Ver as máquinas sugeridas</button></form>' + alt + '</div>';
   }
 
   function enviarLead(ev) {
     ev.preventDefault();
     var erro = $('lf-erro'), bt = $('lf-env');
-    var nome = $('lf-nome').value.trim(), tel = $('lf-tel').value.replace(/\D/g, ''), cid = ultimo.r.regiao.nome;
+    var nome = $('lf-nome').value.trim(), tel = $('lf-tel').value.replace(/\D/g, '');
     if (tel.length > 11 && tel.indexOf('55') === 0) tel = tel.slice(2);
     var msg = nome.length < 2 ? 'Escreve o seu nome.' : (tel.length < 10 || tel.length > 11) ? 'Confere o WhatsApp com DDD, por exemplo (47) 99999-9999.'
       : !$('lf-ok').checked ? 'Marca o aceite pra gente poder falar com você.' : '';
@@ -213,7 +217,7 @@
     var src = {}; try { src = JSON.parse(sessionStorage.getItem('fluxa_src') || '{}'); } catch (x) {}
     if (D.referrer && D.referrer.indexOf(location.host) < 0) src.referrer = D.referrer.slice(0, 200);
     src.pagina = location.pathname;
-    var corpo = { p_empresa: CFG.leads.empresa, p_nome: nome, p_whatsapp: tel, p_cidade: cid, p_consentimento: true, p_origem: 'calculadora', p_utm: src,
+    var corpo = { p_empresa: CFG.leads.empresa, p_nome: nome, p_whatsapp: tel, p_cidade: r.regiao.nome, p_consentimento: true, p_origem: 'calculadora', p_utm: src,
       p_dados: { codigo: codificar(e), btu: r.btu, medidas: medidas(e), litros: Math.round(r.volume), area: Math.round(r.area * 10) / 10, cidade: r.regiao.nome,
         ambiente: e.ambiente, vento: e.vento, capa: e.capa, epoca: e.epoca, t_atual: e.tAtual, t_desejada: e.tDesejada },
       p_maquinas: cs.map(function (c) { return { marca: c.modelo.marca, modelo: c.modelo.modelo, n: c.n, cap: c.capUnit }; }) };
@@ -226,59 +230,70 @@
     };
     tentar(1).then(function (res) {
       if (res && res.ok === false) {
-        bt.disabled = false; bt.textContent = 'Ver as máquinas indicadas';
+        bt.disabled = false; bt.textContent = 'Ver as máquinas sugeridas';
         erro.textContent = res.erro === 'whatsapp' ? 'Confere o WhatsApp com DDD.' : res.erro === 'nome' ? 'Escreve o seu nome.' : 'Não deu pra enviar agora. Tenta de novo ou chama a gente no WhatsApp.';
         erro.hidden = false; return;
       }
       store(LEAD_KEY, { nome: nome, ts: Date.now() });
-      track('calculadora_lead', { btu: r.btu, maquinas: cs.length, cidade: cid });
+      track('calculadora_lead', { btu: r.btu, maquinas: cs.length, cidade: r.regiao.nome });
       liberar();
     }).catch(function () {
-      bt.disabled = false; bt.textContent = 'Ver as máquinas indicadas';
+      bt.disabled = false; bt.textContent = 'Ver as máquinas sugeridas';
       erro.innerHTML = 'Não deu pra enviar agora. Tenta de novo ou <a href="' + esc(waUrl(msgBase(e, r) + '\nQuero receber as máquinas indicadas.', 'calculadora_falha')) + '" target="_blank" rel="noopener">chama a gente no WhatsApp</a>.';
       erro.hidden = false; track('calculadora_lead_falhou');
     });
   }
-  function liberar() { st.liberado = true; atualizar(); var g = D.querySelector('#calc-maq .calc-sug'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function liberar() { st.liberado = true; mostrarMaquinas(); var g = D.querySelector('#calc-maq .calc-sug'); if (g) rolarPara(g); }
 
-  function atualizar() {
-    if (!CFG) return;
+  /* ---------- passo a passo ---------- */
+  var wiz = $('calc-wiz');
+  function rolarPara(el) { var t = el.getBoundingClientRect().top; if (t < 70 || t > innerHeight * 0.6) root.scrollTo({ top: root.scrollY + t - 90, behavior: 'smooth' }); }
+  function irPara(n) {
+    wiz.querySelectorAll('.cw-step').forEach(function (s) { s.hidden = +s.dataset.step !== n; });
+    wiz.querySelectorAll('.cw-prog li').forEach(function (li) { var p = +li.dataset.p; li.classList.toggle('on', p === n); li.classList.toggle('ok', p < n); });
+    rolarPara(wiz);
+    var alvo = wiz.querySelector('.cw-step[data-step="' + n + '"] input:not([type=checkbox]):not([type=range]), .cw-step[data-step="' + n + '"] select');
+    if (alvo && n < 3 && matchMedia('(min-width: 901px)').matches) alvo.focus({ preventScroll: true });
+  }
+  function erroEtapa(n, msg) { var el = $('cw-err-' + n); el.textContent = msg || ''; el.hidden = !msg; return !msg; }
+  function validar1() {
     var e = entrada();
-    $('c-medidas').hidden = e.sabeVolume; $('c-volume').hidden = !e.sabeVolume;
-    $('c-tdes-v').textContent = fmt(e.tDesejada) + ' °C';
-    $('c-vento-box').hidden = e.ambiente === 'coberta';
-    var falta = e.sabeVolume ? !(e.litros > 0 && e.area > 0) : !(e.comprimento > 0 && e.largura > 0 && e.profundidade > 0);
-    var res = $('calc-res'), maq = $('calc-maq');
-    if (falta || e.cidade === undefined) {
-      res.innerHTML = '<p class="calc-msg">Preencha as medidas da piscina e a cidade pra ver quantos BTU/h ela precisa.</p>';
-      maq.innerHTML = ''; ultimo = null; barraVis(); return;
-    }
+    if (e.sabeVolume) return erroEtapa(1, e.litros > 0 && e.area > 0 ? '' : 'Coloca o volume em litros e a área da superfície.');
+    return erroEtapa(1, e.comprimento > 0 && e.largura > 0 && e.profundidade > 0 ? '' : 'Coloca o comprimento, a largura e a profundidade média.');
+  }
+  function validar2() { return erroEtapa(2, entrada().cidade === undefined ? 'Escolhe a cidade da piscina.' : ''); }
+
+  function calcularTudo() {
+    if (!CFG) return;
+    var e = entrada(), res = $('calc-res'), maq = $('calc-maq');
     if (e.especial || (!e.sabeVolume && Math.max(e.comprimento, e.largura) > CFG.comprimentoMax)) {
       res.innerHTML = '<p class="calc-msg"><b>Para esse caso, fale com a gente.</b> Piscina grande, borda infinita, cascata, hidromassagem ou uso comercial pede um cálculo feito no local.</p>';
       var mEsp = 'Olá! Usei a calculadora do site. Minha piscina ' + (e.especial ? 'tem borda infinita, cascata ou hidromassagem, ou é de uso comercial' : 'tem mais de ' + CFG.comprimentoMax + ' m') + '. Quero ajuda pra escolher a bomba de calor.';
-      maq.innerHTML = botaoWa(mEsp, 'calculadora_especial', 'Falar com a gente no WhatsApp', null);
-      ultimo = null; barraVis(); return;
+      maq.innerHTML = '<div class="calc-lead">' + botaoWa(mEsp, 'calculadora_especial', 'Falar com a gente no WhatsApp', null) + '</div>';
+      ultimo = null; return;
     }
-    var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG), cs = esc_.cards, h = '';
+    var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG);
+    ultimo = { btu: r.btu, e: e, r: r, cards: esc_.cards, sobMedida: esc_.sobMedida };
     res.innerHTML = resumoHtml(e, r);
+    mostrarMaquinas();
+    track('calculadora_calculou', { btu: r.btu, cidade: r.regiao.nome });
+  }
+  function mostrarMaquinas() {
+    if (!ultimo) return;
+    var e = ultimo.e, r = ultimo.r, cs = ultimo.cards, h = '', maq = $('calc-maq');
     var liberado = EQUIPE || st.liberado || !!store(LEAD_KEY);
     if (cs.length && liberado) {
       h += (EQUIPE ? '<p class="calc-equipe">Modo equipe: modelos que a calculadora indica pra esse caso. Código: ' + esc(codificar(e)) + '</p>' : '') + maquinasHtml(cs, e, r, 'calculadora');
     } else if (cs.length) {
-      h += formHtml(cs, e, r);
+      h += conviteHtml(cs, e, r);
     } else {
-      h += '<div class="calc-lead"><p class="calc-lead-t">' + (esc_.sobMedida ? 'Pra essa piscina, o projeto é sob medida' : 'Quer saber quais máquinas atendem?') + '</p>' +
-        '<p>' + (esc_.sobMedida ? 'Nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. ' : '') + 'A gente dimensiona com você e passa o orçamento da instalação, sem custo.</p>' +
+      h += '<div class="calc-lead"><p class="calc-lead-t">' + (ultimo.sobMedida ? 'Pra essa piscina, o projeto é sob medida' : 'Quer saber quais máquinas atendem?') + '</p>' +
+        '<p>' + (ultimo.sobMedida ? 'Nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. ' : '') + 'A gente dimensiona com você e passa o orçamento da instalação, sem custo.</p>' +
         botaoWa(msgBase(e, r) + '\nQuero ajuda pra escolher a bomba de calor.', 'calculadora_sob_medida', 'Falar com a gente no WhatsApp', null) + '</div>';
     }
     h += '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p>';
-    var guarda = {}; ['lf-nome', 'lf-tel'].forEach(function (id) { if ($(id)) guarda[id] = $(id).value; });
-    if ($('lf-ok')) guarda.ok = $('lf-ok').checked;
-    maq.innerHTML = h;                                             // o que a pessoa já digitou no formulário volta logo abaixo
-    Object.keys(guarda).forEach(function (id) { if (id === 'ok') { if ($('lf-ok')) $('lf-ok').checked = guarda.ok; } else if ($(id)) $(id).value = guarda[id]; });
-    var lf = $('lead-form'); if (lf && !lf.dataset.ok) { lf.dataset.ok = 1; lf.addEventListener('submit', enviarLead); }
-    ultimo = { btu: r.btu, e: e, r: r, cards: cs };
-    barra.innerHTML = fmt(r.btu) + ' BTU/h <small>Ver resultado ↓</small>'; barraVis();
+    maq.innerHTML = h;
+    var lf = $('lead-form'); if (lf) lf.addEventListener('submit', enviarLead);
   }
 
   /* página secreta /indicacao/?c=CÓDIGO: a Fluxa manda esse link no WhatsApp */
@@ -286,7 +301,7 @@
     var cod = new URLSearchParams(location.search).get('c'), e = FluxaCalc.decodificar(cod);
     if (!e) { pagInd.innerHTML = '<p class="calc-msg">Esse link não está completo. Chama a gente no WhatsApp que a gente te manda de novo.</p>'; return; }
     var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG);
-    var cab = '<div class="out ind-res">' + resumoHtml(e, r) + '<p class="calc-resumo">Piscina de ' + esc(medidas(e)) + '</p></div>';
+    var cab = '<div class="out ind-res">' + resumoHtml(e, r) + '</div>';
     pagInd.innerHTML = cab + '<div class="calc-maq">' + (esc_.cards.length ? maquinasHtml(esc_.cards, e, r, 'indicacao')
       : '<div class="calc-lead"><p class="calc-lead-t">Pra essa piscina, o projeto é sob medida</p><p>A gente dimensiona com você.</p>' + botaoWa(msgBase(e, r) + '\nQuero ajuda pra escolher a bomba de calor.', 'indicacao_sob_medida', 'Falar com a gente no WhatsApp', null) + '</div>') +
       '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p></div>';
@@ -302,25 +317,28 @@
   }
   if (!form) return;
 
-  /* celular: barra com o BTU/h enquanto a pessoa preenche (o resultado fica embaixo do formulário) */
-  var barra = D.createElement('button'); barra.type = 'button'; barra.className = 'calc-barra'; barra.hidden = true;
-  D.body.appendChild(barra);
-  var vendoForm = false, vendoRes = false;
-  function barraVis() { barra.hidden = !(ultimo && vendoForm && !vendoRes); }
-  if ('IntersectionObserver' in root) {
-    new IntersectionObserver(function (es) { vendoForm = es[0].isIntersecting; barraVis(); }).observe(form);
-    new IntersectionObserver(function (es) { vendoRes = es[0].isIntersecting; barraVis(); }, { threshold: 0.35 }).observe($('calc-res'));
-  }
-  barra.addEventListener('click', function () { $('calc-res').scrollIntoView({ behavior: 'smooth', block: 'center' }); track('calculadora_ver_resultado'); });
-
-  form.addEventListener('input', function () { atualizar(); if (!usada) { usada = true; track('calculadora_usada'); } });
-  form.addEventListener('submit', function (ev) { ev.preventDefault(); });
-  form.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-set]'); if (!b) return;
-    var k = b.dataset.set, val = b.dataset.val;
-    st[k] = k === 'capa' ? val === '1' : val;
-    form.querySelectorAll('[data-set="' + k + '"]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
-    atualizar();
+  form.addEventListener('input', function () {
+    var e = entrada();
+    $('c-medidas').hidden = e.sabeVolume; $('c-volume').hidden = !e.sabeVolume;
+    $('c-tdes-v').textContent = fmt(e.tDesejada) + ' °C';
+    if (!usada) { usada = true; track('calculadora_usada'); }
+  });
+  form.addEventListener('submit', function (ev) { ev.preventDefault(); if (validar2()) { calcularTudo(); irPara(3); } });
+  form.addEventListener('keydown', function (ev) {   // Enter na etapa 1 avança, em vez de enviar
+    if (ev.key === 'Enter' && ev.target.closest('.cw-step[data-step="1"]')) { ev.preventDefault(); if (validar1()) irPara(2); }
+  });
+  wiz.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-set]');
+    if (b) {
+      var k = b.dataset.set, val = b.dataset.val;
+      st[k] = k === 'capa' ? val === '1' : val;
+      wiz.querySelectorAll('[data-set="' + k + '"]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+      if (k === 'ambiente') $('c-vento-box').hidden = val === 'coberta';
+      return;
+    }
+    var g = ev.target.closest('[data-go]');
+    if (g) { var n = +g.dataset.go; if (n === 2 && !validar1()) return; irPara(n); return; }
+    if (ev.target.closest('#cw-ver')) { st.abriuForm = true; mostrarMaquinas(); track('calculadora_ver_maquinas', { btu: ultimo ? ultimo.btu : 0 }); var n0 = $('lf-nome'); if (n0) n0.focus(); return; }
   });
   $('calc-maq').addEventListener('click', cliques);
 })(this);

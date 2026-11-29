@@ -61,7 +61,7 @@ sec = re.search(r'<section[^>]*id="simulador".*?</section>', T, re.S).group(0)
 sec = sec.replace('id="simulador" data-sec="simulador"', 'id="calculadora" data-sec="calculadora"', 1)
 sec = sub1(sec, r'<p class="eyebrow">[^<]*</p>\s*<h2>[^<]*</h2>\s*<p class="lead">.*?</p>',
            '<p class="eyebrow">Calculadora</p>\n    <h2>Calcule a bomba de calor da sua piscina.</h2>\n    '
-           '<p class="lead">Preenche as três etapas. O resultado aparece na hora, sem cadastro, e a gente te indica as máquinas que atendem pelo WhatsApp.</p>')
+           '<p class="lead">Duas etapas rápidas e o resultado aparece na hora, sem cadastro. Depois, a gente te mostra as máquinas que podemos sugerir.</p>')
 
 WA_MSG = 'Olá! Vim pela calculadora de bomba de calor da Fluxa.'
 P = T
@@ -189,8 +189,8 @@ def troca(p, a, b):   # só fora dos <script> (o JSON-LD guarda o texto puro)
     wr(p, ''.join(x.replace(a, b, 1) if i % 2 == 0 else x for i, x in enumerate(partes)))
 troca('index.html', 'href="trocador-de-calor/#simulador" data-ev="cta_simulador_card">Calcular a potência</a>',
       'href="calculadora-bomba-de-calor/" data-ev="cta_simulador_card">Calcular a potência</a>')
-troca('trocador-de-calor/index.html', 'e a gente te indica as máquinas que atendem. Antes de instalar, a gente confirma tudo no local.</p>',
-      'e a gente te indica as máquinas que atendem. Antes de instalar, a gente confirma tudo no local. <a href="../calculadora-bomba-de-calor/#como-calcula">Como a conta é feita →</a></p>')
+troca('trocador-de-calor/index.html', 'e a gente te mostra as máquinas que podemos sugerir. Antes de instalar, a gente confirma tudo no local.</p>',
+      'e a gente te mostra as máquinas que podemos sugerir. Antes de instalar, a gente confirma tudo no local. <a href="../calculadora-bomba-de-calor/#como-calcula">Como a conta é feita →</a></p>')
 troca('bomba-de-calor-nao-esquenta/index.html', 'A calculadora do site dá uma estimativa para a sua piscina.',
       'A <a href="../calculadora-bomba-de-calor/">calculadora de bomba de calor</a> dá uma estimativa para a sua piscina.')
 # o FAQPage (JSON-LD) guarda o mesmo texto, sem o link
