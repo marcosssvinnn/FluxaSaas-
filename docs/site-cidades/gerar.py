@@ -138,7 +138,7 @@ def pagina(T, c):
 
 def foot(T, pre):
     return sub1(r'<p class="foot-cities"><span>Onde a Fluxa atende:</span> .*?</p>',
-                f'<p class="foot-cities"><span>Onde a Fluxa atende:</span> {links(ORDEM, pre)} · Brusque</p>', T)
+                f'<p class="foot-cities"><span>Onde a Fluxa atende:</span> {links(ORDEM, pre)} · <a href="{pre}brusque/">Brusque</a></p>', T)
 
 modelo = open(MODELO, encoding='utf-8').read()
 for c in CIDADES:
@@ -158,7 +158,7 @@ for root, _, fs in os.walk(SITE):
         s = open(p, encoding='utf-8').read()
         if 'class="foot-cities"' not in s: continue
         pre = '' if rel == 'index.html' else ('/' if '..' not in re.search(r'<p class="foot-cities">.*?</p>', s, re.S).group(0) else '../')
-        s = foot(s, pre)
+        s = foot(s, pre)  # a página /brusque/ vem do brusque.py (rodar depois)
         if rel == 'index.html':
             novas = ['tijucas', 'governador-celso-ramos', 'penha', 'balneario-picarras']
             s = sub1(r'<p class="cities-l">São José · Biguaçu · Tijucas · Gov\. Celso Ramos · Brusque · Penha · Piçarras</p>',

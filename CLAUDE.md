@@ -3913,3 +3913,23 @@ status 200, `fluxa.css?v=1795956277`, textos novos e cartões de ação presente
 com "Project not found") e `--no-build` (a etapa de build não passa pelo proxy):
 `NODE_USE_ENV_PROXY=1 NETLIFY_AUTH_TOKEN=<token> npx netlify-cli deploy --prod --no-build --dir . --site fluxa-piscinas`
 rodado de dentro de `site-fluxa/`.
+
+### Brusque + "orçamento sem custo" (29/11/2026)
+Dois scripts idempotentes novos em `docs/site-cidades/`. Ordem completa de rodada:
+`gerar.py` → `nap.py` → `instalador.py` → `revisao4-design.py` → `revisao4-textos.py` → **`brusque.py`** → **`orcamento-sem-custo.py`**.
+- `brusque.py site-fluxa` — cria `/brusque/` a partir de `tijucas/` com texto PRÓPRIO (região ampliada: dia de rota
+  com data marcada, só instalação/troca/manutenção de bomba de calor, motobomba, filtro, gerador de cloro e sauna —
+  sem LED/painel —, deslocamento no orçamento); title/description/H1/canonical/`robots index,follow`; OG
+  `assets/og/cidade-brusque.png` (feito com `og.py`, fonte convertida do `montserrat.woff2`). Também: Brusque vira
+  link no rodapé de todas as páginas e nos blocos "Tijucas · Gov. Celso Ramos · Penha · Piçarras · Brusque";
+  entra nas "Cidades vizinhas" de Itajaí, Camboriú e Tijucas; sitemap; llms.txt. `gerar.py` já gera o rodapé com o link.
+- `orcamento-sem-custo.py site-fluxa` — **regra nova do Marcos: o site não promete mais "valor fechado pela foto".**
+  É "orçamento sem custo, pedido pelo WhatsApp"; a foto serve só pra identificar modelo/equivalente. Preços sempre
+  "a partir de" (motobomba R$ 265, filtro R$ 435, manutenção de bomba de calor R$ 495, instalação de bomba de calor
+  R$ 1.490 com material incluso). Botão principal do topo de toda página = "Pedir orçamento sem custo" (menos
+  `/parceiros/`, que é B2B e mantém "Falar sobre parceria"). Em `/quanto-custa/` a seção `#valor-fechado` virou
+  `#orcamento-sem-custo` ("Como funciona o orçamento.", 3 passos). O `data-wa="valor_fechado"` do botão dessa seção
+  ficou com o nome antigo de propósito (é só o nome do evento no analytics; não aparece pro cliente).
+Conferido em 1440/1024/390 (home, brusque, tijucas, quanto custa, instalador, não esquenta, bomba de calor,
+parceiros, itajaí): sem card sozinho, coluna vazia, botão em 2 linhas, rolagem lateral ou erro de console.
+FAQPage (JSON-LD) = HTML nas 143 perguntas.
