@@ -3907,3 +3907,9 @@ Jeito de escrever combinado: "a gente"/"a Fluxa" (nunca "nós/realizamos/oferece
 e verbo, porquê em meia frase, sem promessa absoluta. Fotos: só quando o Marcos mandar (sem banco/IA).
 Conferido em 1440/1024/390 px (home, não esquenta, parceiros, instalador, tijucas, quanto custa): sem
 card sozinho, sem coluna vazia, sem botão em 2 linhas, sem rolagem lateral, sem erro de console.
+Publicado no Netlify em 29/11/2026 (deploy `6b0c2209a25aa8202d28da70`) e conferido no ar: 8 páginas com
+status 200, `fluxa.css?v=1795956277`, textos novos e cartões de ação presentes, redirect `/sauna-spa` ok.
+**Publicar de uma sessão na nuvem (proxy):** usar `--site fluxa-piscinas` (pelo nome; pelo ID o CLI falha
+com "Project not found") e `--no-build` (a etapa de build não passa pelo proxy):
+`NODE_USE_ENV_PROXY=1 NETLIFY_AUTH_TOKEN=<token> npx netlify-cli deploy --prod --no-build --dir . --site fluxa-piscinas`
+rodado de dentro de `site-fluxa/`.
