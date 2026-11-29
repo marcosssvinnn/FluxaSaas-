@@ -4040,3 +4040,4 @@ Globaltech) calculam por metro de borda e largura de cascata. Conta física (8x4
 `extras.juntas` existe pra somar mais, hoje 0). 8x4 Itapema moderado sem capa: 79.900 → 143.700 com as duas.
 - Corrigido: `calculadora-pagina.py` duplicava o bloco de CSS a cada execução (cortava só até o comentário "passo a
   passo"); agora corta da 1ª marca até o fim do arquivo. `fluxa.css` voltou a ter uma cópia só.
+- Piscina coberta/fechada: as % de hidro/cascata/borda caem pela metade (`extras.fatorCoberta: 0.5`), pedido do Marcos.

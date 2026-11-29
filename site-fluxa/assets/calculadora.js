@@ -26,6 +26,7 @@
     var pPerdas = area * U * dT * fCapa;
     var pct = (e.extras || []).reduce(function (t, k) { return t + (cfg.extras && cfg.extras[k] ? cfg.extras[k].pct : 0); }, 0);
     if (cfg.extras && cfg.extras.juntas && (e.extras || []).indexOf('borda') >= 0 && e.extras.indexOf('cascata') >= 0) pct += cfg.extras.juntas['borda+cascata'] || 0;
+    if (coberta && cfg.extras && cfg.extras.fatorCoberta) pct = Math.round(pct * cfg.extras.fatorCoberta);   // fechada: sem vento, ar mais quente
     pPerdas += (pAquec + pPerdas) * pct / 100;   // hidro/cascata/borda: % a mais, como perda extra
     var btu = Math.ceil(Math.round((pAquec + pPerdas) * BTU * 1000) / 1000 / 100) * 100;
     return { area: area, volume: vol, tar: tar, pPerdas: pPerdas, btu: btu, regiao: reg, extrasPct: pct };

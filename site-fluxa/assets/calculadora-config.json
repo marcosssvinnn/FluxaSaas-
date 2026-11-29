@@ -143,7 +143,7 @@
  ],
  "tAguaInicial": 20,
  "extras": {
-  "_leia": "% a mais sobre a potência total, somados (borda + cascata = 80%). 'juntas' permite somar ainda mais quando tem as duas (hoje 0). Entra como perda extra, então também pesa no tempo do primeiro aquecimento.",
+  "_leia": "% a mais sobre a potência total, somados (borda + cascata = 80%). Piscina coberta/fechada: as % são multiplicadas por fatorCoberta (sem vento e ar mais quente, perde menos). 'juntas' soma mais quando tem as duas (hoje 0). Entra como perda extra, então também pesa no tempo do primeiro aquecimento.",
   "hidro": {
    "nome": "hidromassagem",
    "pct": 5
@@ -158,6 +158,7 @@
   },
   "juntas": {
    "borda+cascata": 0
-  }
+  },
+  "fatorCoberta": 0.5
  }
 }
