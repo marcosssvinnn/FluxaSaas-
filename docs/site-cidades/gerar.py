@@ -133,11 +133,12 @@ def pagina(T, c):
     # o resto (crumb, h1, pílula, eyebrows, passos) só troca o nome
     T = sub1(r'Bairros atendidos em Bombinhas', 'Bairros e praias atendidos em Bombinhas', T)
     T = T.replace('Bombinhas', n)
+    T = T.replace(f'bombinhas/">{n}</a>', 'bombinhas/">Bombinhas</a>')  # o link continua sendo de Bombinhas
     return T
 
 def foot(T, pre):
     return sub1(r'<p class="foot-cities"><span>Onde a Fluxa atende:</span> .*?</p>',
-                f'<p class="foot-cities"><span>Onde a Fluxa atende:</span> {links(ORDEM, pre)}</p>', T)
+                f'<p class="foot-cities"><span>Onde a Fluxa atende:</span> {links(ORDEM, pre)} · Brusque</p>', T)
 
 modelo = open(MODELO, encoding='utf-8').read()
 for c in CIDADES:

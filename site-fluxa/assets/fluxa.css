@@ -1115,3 +1115,16 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 /* /parceiros/: 5 cartões numa linha no desktop, 3+2 em tela média */
 @media(min-width:1101px){.steps.steps-5{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:701px) and (max-width:1100px){.steps.steps-5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* home: chamada "Comprou? A gente instala" logo depois dos serviços */
+.inst-call{display:flex;align-items:center;justify-content:space-between;gap:28px;margin-top:34px;padding:30px 34px;border-radius:var(--r);background:var(--mar);color:#fff}
+.inst-call .eyebrow{color:var(--lar)}
+.inst-call h3{color:#fff;font-size:clamp(22px,2.4vw,30px);margin:6px 0 10px}
+.inst-call p{color:rgba(255,255,255,.8);margin:0;max-width:620px}
+.inst-call-ctas{display:flex;flex-wrap:wrap;gap:12px;flex-shrink:0}
+@media(max-width:800px){.inst-call{flex-direction:column;align-items:flex-start;padding:24px 20px}.inst-call-ctas{width:100%}.inst-call-ctas .btn{flex:1 1 100%;justify-content:center}}
+
+/* /instalador-de-equipamentos-de-piscina/: o H1 é o título grande; preço dos cards visível no celular */
+.hero h1.h1-big{font-size:clamp(38px,6.2vw,84px);font-weight:900;line-height:.98;letter-spacing:-.035em;max-width:980px;margin-top:18px}
+.hero h1.h1-big b{color:var(--lar)!important;font-weight:900}
+#o-que-instala .os-card span:not(.ic-c){display:block}
