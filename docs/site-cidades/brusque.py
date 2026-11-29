@@ -22,7 +22,7 @@ DESC = ('Brusque: instalação, troca e manutenção de bomba de calor, motobomb
         'em dia de rota com data marcada. Deslocamento no orçamento.')
 BAIRROS = ['Centro', 'Azambuja', 'Santa Terezinha', 'Jardim Maluche', 'Águas Claras', 'Souza Cruz', 'São Luiz', 'Guarani']
 LOCAL = [
- 'No Centro, no Azambuja, no Santa Terezinha, no Jardim Maluche, no Águas Claras e nos outros bairros, a piscina costuma ficar em casa de moradia, usada pela família o ano todo. Longe do mar, o equipamento não sofre com maresia, mas trabalha mais horas por causa do uso fora da temporada.',
+ 'No Centro, no Azambuja, no Santa Terezinha, no Jardim Maluche, no Águas Claras e nos outros bairros, a piscina costuma ficar em casa de moradia, usada pela família o ano todo. Longe do mar, o equipamento não sofre com maresia, mas trabalha mais horas por causa do uso o ano inteiro.',
  'O inverno no Vale do Itajaí costuma ser mais frio do que no litoral, e por isso a bomba de calor é um dos pedidos mais comuns em Brusque. Antes de instalar, a gente confere se a motobomba e o filtro dão a vazão que ela pede e se o quadro elétrico comporta mais um circuito.',
  'O atendimento em Brusque é organizado por dia de rota. A gente junta os serviços da cidade numa data marcada com antecedência, e você fica sabendo o dia antes de confirmar.',
  'Como Brusque fica fora da faixa com ida inclusa, o deslocamento entra no orçamento e aparece separado do serviço. O orçamento é sem custo e é pedido pelo WhatsApp.',

@@ -3933,3 +3933,20 @@ Dois scripts idempotentes novos em `docs/site-cidades/`. Ordem completa de rodad
 Conferido em 1440/1024/390 (home, brusque, tijucas, quanto custa, instalador, não esquenta, bomba de calor,
 parceiros, itajaí): sem card sozinho, coluna vazia, botão em 2 linhas, rolagem lateral ou erro de console.
 FAQPage (JSON-LD) = HTML nas 143 perguntas.
+
+### Comunicação nova da Fluxa (29/11/2026) — `comunicacao-nova.py`
+Roda DEPOIS de `orcamento-sem-custo.py` (ordem completa: gerar → nap → instalador → revisao4-design →
+revisao4-textos → brusque → orcamento-sem-custo → **comunicacao-nova**). 2º argumento opcional = lista de páginas
+alteradas (separadas por vírgula) pra subir o `lastmod` delas no sitemap. Regras que o script aplica e que valem
+pra qualquer texto novo do site:
+- **Topo pelas dores** (home e serviços): piscina fria/aquecedor que não esquenta, motor queimou/piscina parada,
+  filtro perdendo pressão/retrolavagem toda hora, comprou pela internet e ninguém instala; "a gente indica o
+  modelo certo"; preço "a partir de" + orçamento sem custo; 90 dias de garantia na mão de obra.
+- **Foto = ajuda técnica**, nunca preço ("a gente identifica o equivalente"). Quando não basta, visita combinada.
+- **Relatório com fotos não é diferencial de topo/lista ✓** (virou "✓ A gente indica o modelo certo"); aparece
+  como "Não vai estar em casa? A gente manda foto de tudo." e ao acionar garantia. Exceção: `/parceiros/` (B2B).
+- **Sem apelo de verão/temporada** (revisão anual). "Casa de temporada/veraneio" e aquecida fora do verão podem.
+- **Preço sempre com o serviço**: instalação de motobomba R$ 265, troca de filtro R$ 435, manutenção de bomba
+  de calor R$ 495, instalação de bomba de calor R$ 1.490 com material. Sauna/cloro/LED sob orçamento.
+- "motobomba" pro motor (não "bomba"). `llms.txt` perdeu a seção "O que a Fluxa não faz" (limpeza/obra) — regra
+  do Marcos: não falar desses assuntos no site.
