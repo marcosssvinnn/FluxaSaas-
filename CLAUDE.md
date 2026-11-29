@@ -4006,3 +4006,16 @@ inputmode decimal) e, no celular, uma barra fixa mostra o BTU/h enquanto a pesso
 `fluxa-v114`, conferido no GitHub Pages) e site publicado no Netlify (deploy `6b0c7508f0c3343a5ecb9cc6`). Conferido
 no ar: /calculadora-bomba-de-calor/ (index), /indicacao/ (noindex, fora do sitemap), formulário e liberação das
 máquinas, app abrindo sem erro. Hosts liberados no ambiente da sessão: fluxapiscinas, supabase.co e github.io.
+
+### Calculadora só SC + passo a passo (29/11/2026, branch `claude/calculadora-sc`)
+Pedido do Marcos: "a gente só trabalha em Santa Catarina" e "a pessoa não vai botar um termômetro".
+- **Cidades em vez de regiões:** `calculadora-config.json → cidades` (12 cidades atendidas + "Outra cidade de SC",
+  todas `tar:10`); `calcular()` aceita `e.cidade` e ainda entende `e.regiao` (códigos antigos e testes do briefing).
+  Código novo `R80.40.140-S00A200-20.28` (`S##` = cidade); o formato antigo (dígito de região) continua decodificando.
+- **Sem "temperatura atual da água":** o primeiro aquecimento parte de `tAguaInicial: 20` °C (config).
+- **Passo a passo (`.cw`, em `calculadora-pagina.py`):** 1 A piscina (formato em botões, medidas com unidade,
+  volume opcional) → 2 Como você usa (cidade, aberta/coberta, vento, capa, época em botões + temperatura) → 3
+  Resultado (BTU/h + "Achamos N máquinas…" + botão "Veja as máquinas que sugerimos pra você →", que abre o
+  formulário de nome/WhatsApp; a cidade vai do cálculo). Validação por etapa, "← Voltar" e "Refazer o cálculo".
+  A barra fixa do celular saiu. Evento novo: `calculadora_ver_maquinas`. Testado em 1440 e 360 px sem rolagem
+  lateral nem erro de console; os 4 casos do briefing batem.
