@@ -1832,7 +1832,7 @@ async function atualizarDados(btn){
     else if(pid==='agendamentos'){ if(typeof loadAgendamentos==='function') await loadAgendamentos(); }
     else if(pid==='estoque'){ if(typeof loadEstoque==='function') await loadEstoque(); }
     else if(pid==='history'){ if(typeof loadHist==='function') await loadHist(); }
-    else if(pid==='crm'){ if(typeof loadHist==='function') await loadHist(); if(typeof renderCRM==='function') renderCRM(); }
+    else if(pid==='crm'){ if(typeof loadHist==='function') await loadHist(); if(typeof renderCRM==='function') renderCRM(); if(typeof loadLeadsSite==='function') loadLeadsSite(); }
     else if(pid==='minhas-os'){ if(typeof loadMinhasOS==='function') await loadMinhasOS(); }
     else if(typeof carregarClientesRemoto==='function'){ await carregarClientesRemoto(); }
     toast('✅ Dados atualizados');
@@ -2338,7 +2338,7 @@ function go(p){
     }
   }
   if(p==='history'){ initOrcMes(); loadHist(); _recebGarantirCarregado(); }
-  if(p==='crm'){ if(!_crmAtivo()){ toast('Funil desativado para esta empresa.'); go('painel'); return; } loadOSHist(); renderCRM(); }
+  if(p==='crm'){ if(!_crmAtivo()){ toast('Funil desativado para esta empresa.'); go('painel'); return; } loadOSHist(); renderCRM(); loadLeadsSite(); }
   if(p==='gestao'){ if(!flagAtiva('gestao')||!eGestor()){ toast('Acesso não disponível.'); go('painel'); return; } loadGestao(); }
   if(p==='form'){
     // Restaura rascunho APENAS quando se navega direto para a tela (nav/menu).
@@ -17732,6 +17732,98 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 // Kanban de orçamentos por etapa + follow-ups + histórico de contatos.
 // Colunas do banco (delta19): proximo_contato (date), crm_notas (jsonb), motivo_perda (text).
 // Kill-switch por empresa: empresas.config.flags.crm === false esconde o módulo (padrão: ligado).
+// ══════════════════════════════════════════════════
+//  LEADS DO SITE (calculadora de bomba de calor) — 29/11/2026
+//  Tabela leads_site (setup-v2-delta46.sql), gravada pelo site via RPC
+//  registrar_lead_site. Flag leads_site (só Fluxa). Aparece no topo do Funil.
+// ══════════════════════════════════════════════════
+let leadsSite = [];
+const LEADS_SITE_URL = 'https://www.fluxapiscinas.com.br';
+async function loadLeadsSite(){
+  const card=document.getElementById('crm-leads-card');
+  if(!card) return;
+  if(!flagAtiva('leads_site') || !db || !dbOk || !EMPRESA_ID){ card.style.display='none'; return; }
+  try{
+    const desde=new Date(Date.now()-60*864e5).toISOString();
+    const {data,error}=await db.from('leads_site').select('*').eq('empresa_id',EMPRESA_ID)
+      .in('status',['novo','contatado']).gte('created_at',desde).order('created_at',{ascending:false}).limit(60);
+    if(error) throw error;
+    leadsSite=data||[];
+  }catch(e){ console.warn('[loadLeadsSite]', e?.message||e); }
+  renderLeadsSite();
+}
+function _leadQuando(iso){
+  const min=Math.round((Date.now()-new Date(iso).getTime())/6e4);
+  if(min<60) return `há ${Math.max(1,min)} min`;
+  const h=Math.round(min/60); if(h<24) return `há ${h} h`;
+  const d=Math.round(h/24); return d===1?'ontem':`há ${d} dias`;
+}
+function _leadMsg(l){
+  const d=l.dados||{}, s=getSessao()||{}, primeiro=(l.nome||'').trim().split(/\s+/)[0]||'';
+  const quem=(s.nome||'').trim().split(/\s+/)[0];
+  const btu=d.btu?Number(d.btu).toLocaleString('pt-BR'):'';
+  const link=d.codigo?`${LEADS_SITE_URL}/indicacao/?c=${encodeURIComponent(d.codigo)}`:'';
+  return `Oi ${primeiro}! Aqui é ${quem?('o '+quem):'a equipe'} da Fluxa 👋\n`+
+    `Vi que você usou a nossa calculadora de bomba de calor`+(d.medidas?`: a sua piscina de ${d.medidas}`:'')+(btu?` precisa de cerca de ${btu} BTU/h`:'')+`.\n\n`+
+    (link?`Aqui estão as máquinas que a gente indica pra ela, com o link pra ver o preço:\n${link}\n\n`:'')+
+    `A instalação de bomba de calor sai a partir de R$ 1.490, com o material de instalação incluso, e o orçamento é sem custo. Quer que eu veja a instalação pra você?`;
+}
+function renderLeadsSite(){
+  const card=document.getElementById('crm-leads-card'), el=document.getElementById('crm-leads-lista');
+  if(!card||!el) return;
+  if(!flagAtiva('leads_site') || !leadsSite.length){ card.style.display='none'; return; }
+  card.style.display='';
+  const novos=leadsSite.filter(l=>l.status==='novo').length;
+  const n=document.getElementById('crm-leads-n'); if(n) n.textContent=novos?`· ${novos} novo${novos===1?'':'s'}`:'';
+  el.innerHTML=leadsSite.map(l=>{
+    const d=l.dados||{}, maq=(l.maquinas||[]).map(m=>(m.n>1?m.n+'× ':'')+m.marca+' '+m.modelo).join(' · ');
+    const tel=(l.whatsapp||'').replace(/^(\d{2})(\d{4,5})(\d{4})$/,'($1) $2-$3');
+    return `<div class="lead-site${l.status==='novo'?' lead-novo':''}">
+      <div class="lead-site-t"><b>${esc(l.nome)}</b> <span>${esc(l.cidade||'')} · ${esc(tel)} · ${_leadQuando(l.created_at)}</span>
+        <span class="lead-chip">${l.status==='novo'?'novo':'contatado'}</span></div>
+      <div class="lead-site-d">${d.btu?`<b>${Number(d.btu).toLocaleString('pt-BR')} BTU/h</b> · `:''}${esc(d.medidas||'')}${d.regiao?' · '+esc(d.regiao):''}</div>
+      ${maq?`<div class="lead-site-m">Viu: ${esc(maq)}</div>`:''}
+      <div class="lead-site-a">
+        <button class="tb tb-wa" data-act="leadWhatsApp" data-a="${esc(l.id)}">💬 WhatsApp</button>
+        <button class="tb" data-act="leadParaOrc" data-a="${esc(l.id)}">📝 Virar orçamento</button>
+        <button class="tb" data-act="leadDescartar" data-a="${esc(l.id)}" aria-label="Descartar lead">✕</button>
+      </div></div>`;
+  }).join('');
+}
+async function _leadStatus(id, status, extra){
+  const l=leadsSite.find(x=>x.id===id); if(!l) return;
+  const patch=Object.assign({status}, extra||{});
+  Object.assign(l, patch);
+  if(status==='orcamento'||status==='descartado') leadsSite=leadsSite.filter(x=>x.id!==id);
+  renderLeadsSite();
+  try{ const r=await dbUpdate('leads_site', patch, 'id', id); if(r&&r.error) throw r.error; }
+  catch(e){ console.warn('[leadStatus]', e?.message||e); toast('⚠️ Não salvou o status do lead. Tenta de novo.'); }
+}
+function leadWhatsApp(id){
+  const l=leadsSite.find(x=>x.id===id); if(!l) return;
+  enviarNotifWA(_leadMsg(l), l.whatsapp);
+  if(l.status==='novo') _leadStatus(id,'contatado',{contatado_em:new Date().toISOString()});
+}
+function leadParaOrc(id){
+  const l=leadsSite.find(x=>x.id===id); if(!l) return;
+  const d=l.dados||{};
+  novoOrc();
+  setTimeout(()=>{
+    setV('cli', l.nome||''); setV('tel-cli', l.whatsapp||'');
+    const nota=`Lead da calculadora do site (${new Date(l.created_at).toLocaleDateString('pt-BR')}).\n`+
+      `Piscina: ${d.medidas||'—'} · ${d.regiao||''} · ${d.btu?Number(d.btu).toLocaleString('pt-BR')+' BTU/h':''}\n`+
+      `Máquinas que viu: ${(l.maquinas||[]).map(m=>(m.n>1?m.n+'× ':'')+m.marca+' '+m.modelo).join(', ')||'—'}\n`+
+      (d.codigo?`Indicação: ${LEADS_SITE_URL}/indicacao/?c=${d.codigo}`:'');
+    setV('nota-interna', nota);
+    if(typeof upd==='function') upd();
+  }, 50);
+  _leadStatus(id,'orcamento');
+}
+function leadDescartar(id){
+  const l=leadsSite.find(x=>x.id===id); if(!l) return;
+  confirmar(`O lead de ${l.nome} sai da lista.`, ()=>_leadStatus(id,'descartado'), 'Descartar lead?');
+}
+
 function _crmAtivo(){ try{ return !(FLUXA_CONFIG.flags && FLUXA_CONFIG.flags.crm===false); }catch(e){ return true; } }
 
 const CRM_ETAPAS=[

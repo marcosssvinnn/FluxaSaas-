@@ -3956,3 +3956,49 @@ zero "valor fechado", /brusque/ com canonical e index,follow, no sitemap, imagem
 Ajuste (29/11/2026): `llms.txt` voltou a ter "O que a Fluxa não faz" em tom neutro (a regra de não falar de
 limpeza/obra vale pra texto de venda, não pro llms.txt). Title de /quanto-custa/ = "Quanto custa: instalação de
 motobomba a partir de R$ 265 | Fluxa" (og:title igual). Checado: nenhum "motobomba de calor/hidromassagem/spa".
+
+### Calculadora nova de bomba de calor (29/11/2026, briefing "nova calculadora de bomba de calor")
+`/trocador-de-calor/#simulador`. Arquivos:
+- `assets/calculadora.js` — cálculo (4 h por grau + perdas pela superfície; BTU/h arredondado pra cima na centena),
+  escolha dos modelos e tela. `calcular()`/`escolher()` também rodam no Node (module.exports) pros testes.
+- `assets/calculadora-config.json` — regiões (Tar), ajuste da época, U por vento, f_capa, tolerância 95%, limites.
+  Ajustável sem mexer no código.
+- `assets/catalogo-bombas.json` — gerado por `docs/site-cidades/catalogo.py <planilha.xlsx|.csv> site-fluxa` a
+  partir da planilha "Catálogo de bombas de calor inverter". Só aparecem modelos COM link de afiliado.
+- `docs/site-cidades/calculadora-pagina.py site-fluxa <v>` — monta a seção, tira o simulador antigo (kW) do
+  fluxa.js, CSS `/* Calculadora de bomba de calor */`, textos que falavam do simulador. Roda depois de comunicacao-nova.py.
+Eventos: `calculadora_usada`, `calculadora_mercadolivre` e `calculadora_whatsapp` (= Lead no Meta), com o modelo.
+WhatsApp = o do site (FLUXA.WHATSAPP). Os 4 casos do briefing batem com o catálogo de 37 modelos, links preenchidos
+e sem Destaque. **Não publicado**: a planilha ainda não tem nenhum link de afiliado nem foto (sem link, nenhuma
+máquina aparece). Decidido pelo Marcos (29/11): linha Terma Titanium removida da planilha e Destaque desmarcado em
+todos (planilha com 37 modelos; os 4 casos batem com o catálogo real).
+**Mudança do Marcos (29/11): a calculadora gera lead em vez de entregar o link.** O público vê só o BTU/h e
+"Encontramos N máquinas que atendem" (sem marca, modelo nem link — filtro interno), e o botão "Receber as máquinas no
+WhatsApp" (`data-calc-wa="calculadora_maquinas"`). A Fluxa manda os modelos, os links de afiliado e o orçamento na
+conversa. Pra equipe ver os modelos indicados: `/trocador-de-calor/?equipe#simulador` (cards completos, com o link do
+Mercado Livre quando a planilha tiver). A escolha usa o catálogo todo: link de afiliado não é mais exigido.
+**SEO + usabilidade da calculadora (29/11/2026):** página nova `/calculadora-bomba-de-calor/` (`calculadora-seo.py`,
+roda depois de `calculadora-pagina.py`): calculadora no topo + tabela de BTU/h por tamanho (calculada pela própria
+calculadora, litoral de SC) + como a conta é feita + o que muda a potência + 7 dúvidas (FAQPage) + WebApplication e
+BreadcrumbList no JSON-LD. Links internos: card da home, seção da calculadora em /trocador-de-calor/ e FAQ de
+"não esquenta". No sitemap (0.8) e no llms.txt. Usabilidade: campos de medida aceitam vírgula (type=text +
+inputmode decimal) e, no celular, uma barra fixa mostra o BTU/h enquanto a pessoa preenche (some ao ver o resultado).
+
+### Leads da calculadora → sistema (29/11/2026) — formulário + Funil + push, sem API paga do WhatsApp
+- **Banco (`setup-v2-delta46.sql`, aplicado pelo Marcos no SQL Editor e verificado de fora):** tabela `leads_site`
+  (RLS: gestor/master/vendas leem e atualizam; anon NÃO lê), RPC `registrar_lead_site(...)` com GRANT anon:
+  valida consentimento/nome/WhatsApp (10–11 dígitos), só aceita empresa com `config.flags.leads_site=true` (ligada
+  só na Fluxa), limita 3/dia por WhatsApp e 60/h por empresa, e dispara push "📥 Novo lead da calculadora" pro
+  gestor (padrão delta25/40, segredo no Vault). 1 lead de teste gravado: "TESTE do Claude, pode descartar".
+- **Site (`assets/calculadora.js`):** depois do BTU/h, "Separamos N máquinas que costumam atender piscinas como a
+  sua" + formulário (nome, WhatsApp, cidade, aceite LGPD, honeypot). Ao enviar, grava pela RPC (endereço e chave
+  pública em `calculadora-config.json` → `leads`) e mostra as máquinas como sugestão, com o quadro "Quer uma
+  indicação feita pra sua casa?". localStorage `fluxa_calc_lead` evita pedir de novo. Alternativa "Prefiro falar
+  direto no WhatsApp" leva o **código do cálculo** (ex.: `R80.40.140-6A110-20.28`, ver `codificar/decodificar`).
+  Eventos: `calculadora_lead` (conversão), `calculadora_lead_falhou`, `indicacao_vista`.
+- **Página secreta `/indicacao/?c=CÓDIGO`** (noindex, fora do sitemap, sem link no site): refaz a conta e mostra
+  as máquinas com link e "Quero que instale pra mim". É o link que a Fluxa manda pro cliente.
+- **App (`app.js`, painel "📥 Leads do site" no topo do Funil, flag `leads_site`):** lista leads novos/contatados
+  dos últimos 60 dias; "💬 WhatsApp" abre a conversa com mensagem pronta (BTU/h + link /indicacao/ + instalação a
+  partir de R$ 1.490) e marca "contatado"; "📝 Virar orçamento" abre um orçamento novo com nome, telefone e nota
+  interna do cálculo; "✕" descarta (com confirmação). sw v113→v114. Política de privacidade com parágrafo novo.

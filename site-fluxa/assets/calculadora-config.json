@@ -1,0 +1,104 @@
+{
+ "_leia": "Configuração da calculadora de bomba de calor (/trocador-de-calor/#simulador). Pode ajustar os números aqui sem mexer no código. tar = temperatura do ar de projeto no ano inteiro, em °C. Sudeste – capital e interior (13 °C) vem do banco de dados da Komeco; as outras linhas são estimativas iniciais.",
+ "regioes": [
+  {
+   "id": "norte",
+   "nome": "Norte",
+   "curto": "Norte",
+   "tar": 22
+  },
+  {
+   "id": "nordeste",
+   "nome": "Nordeste",
+   "curto": "Nordeste",
+   "tar": 20
+  },
+  {
+   "id": "centro-oeste",
+   "nome": "Centro-Oeste",
+   "curto": "Centro-Oeste",
+   "tar": 15
+  },
+  {
+   "id": "sudeste-litoral",
+   "nome": "Sudeste – litoral (RJ, ES, litoral de SP)",
+   "curto": "litoral do Sudeste",
+   "tar": 16
+  },
+  {
+   "id": "sudeste-interior",
+   "nome": "Sudeste – capital e interior de SP e MG",
+   "curto": "São Paulo",
+   "tar": 13
+  },
+  {
+   "id": "sul-litoral",
+   "nome": "Sul – litoral e capitais",
+   "curto": "litoral do Sul",
+   "tar": 10
+  },
+  {
+   "id": "serras",
+   "nome": "Serras (Sul, Campos do Jordão, Petrópolis)",
+   "curto": "serra",
+   "tar": 6
+  }
+ ],
+ "epoca": {
+  "ano": {
+   "nome": "Ano inteiro",
+   "msg": "uso o ano inteiro",
+   "ajuste": 0
+  },
+  "fora-inverno": {
+   "nome": "Fora do inverno",
+   "msg": "uso fora do inverno",
+   "ajuste": 5
+  },
+  "verao": {
+   "nome": "Só no verão",
+   "msg": "uso só no verão",
+   "ajuste": 9
+  }
+ },
+ "cobertaAjuste": 6,
+ "U": {
+  "sem": 10,
+  "fraco": 14,
+  "moderado": 18,
+  "forte": 24,
+  "coberta": 6
+ },
+ "fCapa": {
+  "aberta": 0.5,
+  "coberta": 0.8,
+  "sem": 1
+ },
+ "horasPorGrau": 4,
+ "tolerancia": 0.95,
+ "tarCapacidade15": 20,
+ "maxUnidades": 3,
+ "comprimentoMax": 25,
+ "deltaTMin": 2,
+ "avisoEletricoAmperes": 25,
+ "leads": {
+  "_leia": "Formulário da calculadora: grava o lead no sistema da Fluxa pela função registrar_lead_site (chave pública do navegador; a segurança está na função).",
+  "url": "https://auoklaiffalbdgazrbdu.supabase.co",
+  "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1b2tsYWlmZmFsYmRnYXpyYmR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzNDU5OTMsImV4cCI6MjA5OTkyMTk5M30.VvEhdTy0wsV0VkRM_rY6sYBSaVTRx9_Xb9WGfFMp-WY",
+  "empresa": "1b2b5a31-6af9-4a9e-b888-e41091f958f7",
+  "cidades": [
+   "Itapema",
+   "Balneário Camboriú",
+   "Camboriú",
+   "Porto Belo",
+   "Bombinhas",
+   "Itajaí",
+   "Navegantes",
+   "Tijucas",
+   "Governador Celso Ramos",
+   "Penha",
+   "Balneário Piçarras",
+   "Brusque"
+  ]
+ }
+}
