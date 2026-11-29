@@ -3971,4 +3971,9 @@ Eventos: `calculadora_usada`, `calculadora_mercadolivre` e `calculadora_whatsapp
 WhatsApp = o do site (FLUXA.WHATSAPP). Os 4 casos do briefing batem com o catálogo de 37 modelos, links preenchidos
 e sem Destaque. **Não publicado**: a planilha ainda não tem nenhum link de afiliado nem foto (sem link, nenhuma
 máquina aparece). Decidido pelo Marcos (29/11): linha Terma Titanium removida da planilha e Destaque desmarcado em
-todos (planilha com 37 modelos; os 4 casos batem com o catálogo real). Falta só: links de afiliado e fotos.
+todos (planilha com 37 modelos; os 4 casos batem com o catálogo real).
+**Mudança do Marcos (29/11): a calculadora gera lead em vez de entregar o link.** O público vê só o BTU/h e
+"Encontramos N máquinas que atendem" (com as marcas, sem modelo nem link), e o botão "Receber as máquinas no
+WhatsApp" (`data-calc-wa="calculadora_maquinas"`). A Fluxa manda os modelos, os links de afiliado e o orçamento na
+conversa. Pra equipe ver os modelos indicados: `/trocador-de-calor/?equipe#simulador` (cards completos, com o link do
+Mercado Livre quando a planilha tiver). A escolha usa o catálogo todo: link de afiliado não é mais exigido.

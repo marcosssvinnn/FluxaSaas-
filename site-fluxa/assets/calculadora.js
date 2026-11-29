@@ -36,7 +36,7 @@
   /* ---------- escolha dos modelos ---------- */
   function escolher(r, e, catalogo, cfg) {
     var col = r.tar < cfg.tarCapacidade15 ? 'cap15' : 'nominal';
-    var comLink = catalogo.filter(function (m) { return m.link; });
+    var comLink = catalogo;   // o link de afiliado não é mais exigido: os modelos vão pelo WhatsApp
     var marcas = [];
     comLink.forEach(function (m) { if (marcas.indexOf(m.marca) < 0) marcas.push(m.marca); });
     var item = function (m, n) {
@@ -85,6 +85,7 @@
   var CFG = null, CAT = [], usada = false, ultimo = null;
   var st = { formato: 'retangular', ambiente: 'aberta', capa: true };
   var v = (D.currentScript && D.currentScript.src.split('?v=')[1]) || '';
+  var EQUIPE = /[?&]equipe\b/.test(location.search);   // /trocador-de-calor/?equipe#simulador mostra os modelos pra equipe da Fluxa
 
   Promise.all([
     fetch('/assets/calculadora-config.json?v=' + v).then(function (r) { return r.json(); }),
@@ -135,21 +136,31 @@
       '<div class="kpis"><div><span>ÁREA</span><b>' + dec(r.area) + ' m²</b></div><div><span>VOLUME</span><b>' + dec(r.volume / 1000) + ' mil L</b></div>' +
       '<div><span>ÁGUA</span><b>' + fmt(e.tAtual) + ' → ' + fmt(e.tDesejada) + ' °C</b></div></div>' +
       '<p class="calc-resumo">' + esc(r.regiao.nome) + ' · ' + (e.ambiente === 'coberta' ? 'coberta' : 'aberta') + ' · ' + (e.capa ? 'com capa' : 'sem capa') + ' · ' + esc(CFG.epoca[e.epoca].nome.toLowerCase()) + '</p>';
-    var base = msgBase(e, r), h = '';
-    if (esc_.cards.length) {
-      h += '<div class="maq-grid">' + esc_.cards.map(function (c, i) { return cardHtml(c, i, base); }).join('') + '</div>' +
-        '<p class="calc-afil">Alguns links são de afiliado: podemos receber comissão, sem custo extra para você.</p>';
+    var base = msgBase(e, r), h = '', cs = esc_.cards;
+    var marcas = cs.map(function (c) { return c.modelo.marca; }), lista = marcas.length > 1 ? marcas.slice(0, -1).join(', ') + ' e ' + marcas[marcas.length - 1] : marcas.join('');
+    var msgMaq = base + '\nQuero receber as máquinas indicadas e o orçamento da instalação.';
+    if (EQUIPE && cs.length) {
+      h += '<p class="calc-equipe">Modo equipe: modelos que a calculadora indica pra esse caso.</p><div class="maq-grid">' + cs.map(function (c, i) { return cardHtml(c, i, base); }).join('') + '</div>';
+    } else if (cs.length) {
+      var titulo = cs[0].n > 1 ? 'Encontramos uma combinação de ' + cs[0].n + ' máquinas iguais que atende a sua piscina'
+        : 'Encontramos ' + (cs.length === 1 ? '1 máquina que atende' : cs.length + ' máquinas que atendem') + ' a sua piscina';
+      h += '<div class="calc-lead"><p class="calc-lead-t">' + titulo + '</p>' +
+        '<p>' + (lista ? 'De ' + (marcas.length > 1 ? 'marcas como ' : 'marca ') + esc(lista) + '. ' : '') + 'A gente te manda os modelos indicados, onde comprar e o orçamento da instalação, sem custo.</p>' +
+        botaoWa(msgMaq, 'calculadora_maquinas', 'Receber as máquinas no WhatsApp', null, cs.length) + '</div>';
     } else if (esc_.sobMedida) {
-      h += '<div class="maq-sob"><b>Projeto sob medida.</b> Pra essa piscina, nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. A gente dimensiona com você.</div>';
+      h += '<div class="calc-lead"><p class="calc-lead-t">Pra essa piscina, o projeto é sob medida</p><p>Nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. A gente dimensiona com você, sem custo.</p>' +
+        botaoWa(base + '\nQuero ajuda pra dimensionar o aquecimento.', 'calculadora_sob_medida', 'Falar com a gente no WhatsApp', null) + '</div>';
+    } else {
+      h += '<div class="calc-lead"><p class="calc-lead-t">Quer saber quais máquinas atendem?</p><p>A gente te manda os modelos indicados, onde comprar e o orçamento da instalação, sem custo.</p>' +
+        botaoWa(msgMaq, 'calculadora_maquinas', 'Receber as máquinas no WhatsApp', null) + '</div>';
     }
-    h += '<div class="calc-geral">' + botaoWa(base + '\nQuero ajuda antes de comprar.', 'calculadora_ajuda', 'Quero ajuda antes de comprar', null) +
-      '<p class="fine">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p></div>';
+    h += '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p>';
     maq.innerHTML = h;
     ultimo = { btu: r.btu };
   }
 
-  function botaoWa(msg, local, texto, modelo) {
-    return '<a class="btn btn-lar" href="' + esc(waUrl(msg, local)) + '" target="_blank" rel="noopener" data-calc-wa="' + local + '"' +
+  function botaoWa(msg, local, texto, modelo, n) {
+    return '<a class="btn btn-lar" href="' + esc(waUrl(msg, local)) + '" target="_blank" rel="noopener" data-calc-wa="' + local + '"' + (n ? ' data-n="' + n + '"' : '') +
       (modelo ? ' data-modelo="' + esc(modelo) + '"' : '') + '><svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-chat"/></svg>' + esc(texto) + '</a>';
   }
 
@@ -161,7 +172,7 @@
       (m.foto ? '<img src="' + esc(m.foto) + '" alt="' + esc(m.marca + ' ' + m.modelo) + '" loading="lazy" width="400" height="300">' : '<div class="maq-foto-vazia" aria-hidden="true"><svg class="fx-ic"><use href="/assets/icones-fluxa.svg#i-calor"/></svg></div>') +
       '<h3>' + esc(nome) + '</h3><p class="maq-cap">' + esc(cap) + ' · ' + esc(m.tensao) + '</p><p class="maq-h">' + esc(horas) + '</p>' +
       (FluxaCalc.avisoEletrico(m, CFG) ? '<p class="maq-aviso">Exige instalação elétrica dedicada; confira com o instalador.</p>' : '') +
-      '<a class="btn btn-ghost maq-ml" href="' + esc(m.link) + '" target="_blank" rel="sponsored nofollow noopener" data-modelo="' + esc(nome) + '">Ver preço no Mercado Livre</a>' +
+      (m.link ? '<a class="btn btn-ghost maq-ml" href="' + esc(m.link) + '" target="_blank" rel="sponsored nofollow noopener" data-modelo="' + esc(nome) + '">Ver no Mercado Livre</a>' : '<p class="maq-cap">Sem link de afiliado na planilha.</p>') +
       botaoWa(base + '\nModelo de interesse: ' + nome + '.\nQuero orçamento de instalação.', 'calculadora_modelo', 'Quero que instale pra mim', nome) + '</article>';
   }
 
@@ -176,7 +187,7 @@
   });
   $('calc-maq').addEventListener('click', function (ev) {
     var a = ev.target.closest('a'); if (!a) return;
-    var p = { modelo: a.dataset.modelo || '', btu: ultimo ? ultimo.btu : 0 };
+    var p = { modelo: a.dataset.modelo || '', btu: ultimo ? ultimo.btu : 0, maquinas: +(a.dataset.n || 0) };
     if (a.classList.contains('maq-ml')) track('calculadora_mercadolivre', p);
     else if (a.dataset.calcWa) { p.local = a.dataset.calcWa; track('calculadora_whatsapp', p); }
   });

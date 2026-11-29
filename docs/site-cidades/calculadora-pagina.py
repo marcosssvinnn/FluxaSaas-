@@ -48,7 +48,7 @@ SECAO = f'''<section data-bg="a" data-dbg="a" data-o="1" class="sec" id="simulad
   <div class="wrap">
     <p class="eyebrow">Calculadora de bomba de calor</p>
     <h2>Quantos BTU/h a sua piscina precisa?</h2>
-    <p class="lead">Piscina aquecida não é luxo de verão. Coloca as medidas, a região e como você usa a piscina: a calculadora mostra quantos BTU/h ela precisa e quais máquinas atendem. Antes de instalar, a gente confirma tudo no local.</p>
+    <p class="lead">Piscina aquecida não é luxo de verão. Coloca as medidas, a região e como você usa a piscina: a calculadora mostra quantos BTU/h ela precisa, e a gente te indica as máquinas que atendem. Antes de instalar, a gente confirma tudo no local.</p>
     <div class="sim-grid">
       {FORM}
       <div class="out" id="calc-res" aria-live="polite"><p class="calc-msg">Preencha as medidas da piscina e a região pra ver quantos BTU/h ela precisa.</p></div>
@@ -64,11 +64,14 @@ m = re.search(r'<section[^>]*id="simulador".*?</section>', s, re.S); assert m
 preco = re.search(r'<p class="sim-preco">.*?</p>', m.group(0), re.S).group(0)
 s = s[:m.start()] + SECAO.replace('__PRECO__', preco) + s[m.end():]
 s = re.sub(r'<script src="\.\./assets/calculadora\.js[^"]*" defer></script>\n?', '', s)
+# versão intermediária (1ª calculadora) -> texto final
+s = s.replace('quantos BTU/h a piscina precisa e quais máquinas atendem, e a gente indica o modelo certo', 'quantos BTU/h a piscina precisa, e a gente indica o modelo certo')
+s = s.replace('A calculadora mostra quantos BTU/h ela precisa e quais máquinas atendem, e a gente confere no local se a potência atende a sua piscina.', 'A calculadora mostra quantos BTU/h ela precisa, a gente indica as máquinas que atendem e confere no local se a potência serve pra sua piscina.')
 s = rep(s, '<script src="../assets/ferramentas.js', f'<script src="../assets/calculadora.js?v={VER}" defer></script>\n<script src="../assets/ferramentas.js', P)
 s = rep(s, 'Se ainda vai comprar, usa o simulador aqui embaixo pra saber a potência e a gente indica o modelo certo, pra você não errar na compra.',
-        'Se ainda vai comprar, usa a calculadora aqui embaixo pra saber quantos BTU/h a piscina precisa e quais máquinas atendem, e a gente indica o modelo certo, pra você não errar na compra.', P)
+        'Se ainda vai comprar, usa a calculadora aqui embaixo pra saber quantos BTU/h a piscina precisa, e a gente indica o modelo certo, pra você não errar na compra.', P)
 s = rep(s, 'O simulador dá uma faixa, e a gente confere no local se a potência atende a sua piscina.',
-        'A calculadora mostra quantos BTU/h ela precisa e quais máquinas atendem, e a gente confere no local se a potência atende a sua piscina.', P)
+        'A calculadora mostra quantos BTU/h ela precisa, a gente indica as máquinas que atendem e confere no local se a potência serve pra sua piscina.', P)
 s = rep(s, 'Por isso o simulador pergunta se a piscina tem capa.', 'Por isso a calculadora pergunta se a piscina tem capa.', P)
 s = rep(s, 'data-ev="cta_simulador">Simular potência →', 'data-ev="cta_simulador">Calcular a potência →', P)
 s = rep(s, '<a href="#simulador">Simulador</a>', '<a href="#simulador">Calculadora</a>', P)
@@ -78,7 +81,8 @@ s = rep(s, 'O simulador do site dá uma estimativa para a sua piscina.', 'A calc
 P = 'index.html'; s = rd(P)
 s = rep(s, 'data-ev="cta_simulador_card">Simular potência</a>', 'data-ev="cta_simulador_card">Calcular a potência</a>', P); wr(P, s)
 P = 'llms.txt'; s = rd(P)
-s = rep(s, 'aquecimento de piscina, simulador de potência, inverter x on/off', 'aquecimento de piscina, calculadora de potência em BTU/h com indicação de modelos, inverter x on/off', P); wr(P, s)
+s = s.replace('calculadora de potência em BTU/h com indicação de modelos', 'calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp)')
+s = rep(s, 'aquecimento de piscina, simulador de potência, inverter x on/off', 'aquecimento de piscina, calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp), inverter x on/off', P); wr(P, s)
 
 # 2. JS antigo do simulador sai do fluxa.js; evento novo conta como Lead no Meta
 P = 'assets/fluxa.js'; s = rd(P)
@@ -132,6 +136,14 @@ BLOCO = MARCA + '''
 #calc-res .kpis b{white-space:nowrap}
 .calc-tit{margin:0;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--lar)}
 @media(min-width:901px){.sim-grid > #calc-res{align-self:start;position:sticky;top:84px}}
+.calc-lead{background:#fff;border:1px solid #E3DCCD;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.calc-lead p{margin:0;font-size:15.5px;color:#2E3135}
+.calc-lead .calc-lead-t{font-size:20px;font-weight:800;color:var(--mar);line-height:1.25}
+.calc-lead .btn{margin-top:6px}
+.calc-nota{margin:12px 0 0;opacity:1!important;color:#5A6470}
+.calc-equipe{margin:0 0 10px;font-size:13px;font-weight:700;color:#8A4B00}
+@media(max-width:520px){.calc-lead .btn{width:100%;justify-content:center;font-size:14px;white-space:nowrap;padding-left:10px;padding-right:10px}}
+@media(max-width:380px){.calc-lead .btn{font-size:13px;gap:6px}.calc-lead .btn svg{width:16px;height:16px}}
 @media(max-width:520px){#calc-res .kpis b{font-size:13px}#calc-res .kpis div{padding:12px 10px}.maq .btn{font-size:14px}}
 '''
 if MARCA in css:
