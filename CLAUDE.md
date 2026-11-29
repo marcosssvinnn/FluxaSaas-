@@ -4063,3 +4063,4 @@ o teste usou imagem simulada.
   13 com foto (Komeco G2 + Fromtherm FTi). O catálogo continua com os 37; pôr `false` volta tudo. Com isso saem 2
   cards (uma por marca) e piscinas grandes usam 2–3 máquinas iguais (ex.: 10x5 sem capa vento forte = 2 × FTi-125).
   Os casos 3 e 4 do briefing citam KOBC-L/Nautilus/BR: com o catálogo inteiro (`soComFoto:false`) continuam batendo.
+**Publicado em 29/11/2026:** PR #7 na `dev`, `main` em `b8999df`, Netlify deploy `6b0caf2ebfc86f1ce9ef13db`; conferido no ar (soComFoto true, 13 fotos no catálogo, cards só Komeco G2/Fromtherm FTi). As fotos em si (CDN do ML) não deu pra ver daqui; o Marcos confere no celular.
