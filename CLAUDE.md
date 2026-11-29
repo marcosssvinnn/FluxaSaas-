@@ -4002,3 +4002,7 @@ inputmode decimal) e, no celular, uma barra fixa mostra o BTU/h enquanto a pesso
   dos últimos 60 dias; "💬 WhatsApp" abre a conversa com mensagem pronta (BTU/h + link /indicacao/ + instalação a
   partir de R$ 1.490) e marca "contatado"; "📝 Virar orçamento" abre um orçamento novo com nome, telefone e nota
   interna do cálculo; "✕" descarta (com confirmação). sw v113→v114. Política de privacidade com parágrafo novo.
+**Publicado em 29/11/2026:** PR #3 juntado na `dev`, `main` avançada até a `dev` (`6ba6c7b`, app no ar com sw
+`fluxa-v114`, conferido no GitHub Pages) e site publicado no Netlify (deploy `6b0c7508f0c3343a5ecb9cc6`). Conferido
+no ar: /calculadora-bomba-de-calor/ (index), /indicacao/ (noindex, fora do sitemap), formulário e liberação das
+máquinas, app abrindo sem erro. Hosts liberados no ambiente da sessão: fluxapiscinas, supabase.co e github.io.
