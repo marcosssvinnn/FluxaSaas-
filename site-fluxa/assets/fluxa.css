@@ -29,7 +29,7 @@ section{position:relative}
 @media(max-width:900px){.nav{display:none}}
 /* hero */
 .hero{background:var(--mar2);color:#fff;min-height:min(100vh,920px);display:flex;align-items:flex-end;overflow:hidden;padding:140px 0 72px}
-.hero-bg{position:absolute;inset:0;background:url(stock_villa_noite.webp) center/cover;opacity:.32}
+.hero-bg{position:absolute;inset:0;background:url(agua_hero.webp) center/cover;opacity:.32}
 .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,28,47,.55) 0%,rgba(7,28,47,.2) 40%,rgba(7,28,47,.95) 100%)}
 .hero-flow{position:absolute;right:-6%;top:8%;width:min(820px,78vw);color:var(--lar);opacity:.85;z-index:1}
 .hero .wrap{position:relative;z-index:2;width:100%}
@@ -1128,3 +1128,51 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 .hero h1.h1-big{font-size:clamp(38px,6.2vw,84px);font-weight:900;line-height:.98;letter-spacing:-.035em;max-width:980px;margin-top:18px}
 .hero h1.h1-big b{color:var(--lar)!important;font-weight:900}
 #o-que-instala .os-card span:not(.ic-c){display:block}
+
+/* Ajustes Revisão 4 */
+@media (min-width:701px){
+ /* F1 grades do tamanho certo */
+ .signs:has(>:nth-child(3):last-child),.steps:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .signs:has(>:nth-child(5):last-child),.steps.steps-5{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .signs:has(>:nth-child(5):last-child)>*,.steps.steps-5>*{grid-column:span 2}
+ .signs:has(>:nth-child(5):last-child)>:nth-child(4),.signs:has(>:nth-child(5):last-child)>:nth-child(5),.steps.steps-5>:nth-child(4),.steps.steps-5>:nth-child(5){grid-column:span 3}
+ /* F3 cards legíveis */
+ .steps.steps-5 .step{background:#fff!important;border:1px solid #E3DCCD!important}
+ .steps.steps-5 .step h3{color:#0A2740!important;opacity:1!important}
+ .steps.steps-5 .step p{color:#2E3135!important;opacity:1!important}
+ /* F2 seção dividida: texto + cartão de ação */
+ .sec-split .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);gap:64px;align-items:center}
+ .sec-split .wrap>.txt>.lead{max-width:none}
+ .act-card{background:#fff;border:1px solid #E3DCCD;border-radius:22px;padding:28px;box-shadow:0 24px 48px -30px rgba(10,39,64,.35);display:flex;flex-direction:column;gap:16px}
+ .sec[style*="--are"] .act-card{border-color:#fff}
+ .act-card .k{font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#0A2740;opacity:.7}
+ .act-card .price{display:flex;align-items:baseline;gap:8px;color:#0A2740}
+ .act-card .price small{font-size:13px;font-weight:600;color:#2E3135}
+ .act-card .price b{font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1}
+ .act-card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+ .act-card li{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #EAE3D6;font-size:15px;color:#111;font-weight:600}
+ .act-card li:last-child{border-bottom:1px solid #EAE3D6}
+ .act-card li .ic-c{width:38px;height:38px;flex:none;margin:0}
+ .act-card .btn{width:100%;justify-content:center}
+ .act-card .links{display:flex;flex-direction:column;gap:6px;font-size:14px}
+ .act-card .links a{color:#0A2740;font-weight:700;text-decoration:underline;text-decoration-color:#FF6A00;text-underline-offset:3px}
+ /* F5 texto das cidades */
+ .local-txt details{margin-top:6px}
+ .local-txt summary{font-weight:700;color:#0A2740;cursor:pointer;text-decoration:underline;text-decoration-color:#FF6A00;text-underline-offset:3px;list-style:none}
+ .local-txt summary::-webkit-details-marker{display:none}
+ /* F6 topo das páginas internas: subtítulo perto dos botões; bairros em texto corrido */
+ .hero:not(.hero-water) .sub+.hero-ctas{margin-top:28px}
+ .bairros{display:block;font-size:15px;line-height:1.7;font-weight:600;color:var(--mar)}
+}
+
+/* Celular: o cartão de ação vira bloco embaixo do texto */
+@media (max-width:700px){
+ .sec-split .act-card{margin-top:20px;background:#fff;border:1px solid #E3DCCD;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+ .act-card .k{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#0A2740}
+ .act-card .price b{font-size:32px;font-weight:800;color:#0A2740}
+ .act-card ul{list-style:none;margin:0;padding:0}
+ .act-card li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #EAE3D6;font-size:14.5px;font-weight:600}
+ .act-card li .ic-c{width:36px;height:36px;flex:none;margin:0}
+ .act-card .btn{width:100%;justify-content:center}
+ .act-card .links{display:flex;flex-direction:column;gap:6px;font-size:14px}
+}
