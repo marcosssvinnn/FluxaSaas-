@@ -9,7 +9,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 6.8
   },
   {
@@ -20,7 +20,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 10.7
   },
   {
@@ -31,7 +31,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 14.5
   },
   {
@@ -42,7 +42,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 18.74
   },
   {
@@ -53,7 +53,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 25.0
   },
   {
@@ -64,7 +64,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 33.0
   },
   {
@@ -75,7 +75,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 6.6
   },
   {
@@ -86,7 +86,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 8.1
   },
   {
@@ -97,7 +97,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 10.0
   },
   {
@@ -108,7 +108,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": 11.9
   },
   {
@@ -119,7 +119,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -130,7 +130,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -141,7 +141,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -152,7 +152,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -163,7 +163,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -174,7 +174,7 @@
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -185,7 +185,7 @@
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -196,7 +196,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -207,7 +207,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -218,7 +218,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -229,7 +229,7 @@
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -240,7 +240,7 @@
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -251,7 +251,7 @@
    "tensao": "Trifásico",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -262,7 +262,7 @@
    "tensao": "Trifásico",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -273,7 +273,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -284,7 +284,7 @@
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
-   "destaque": true,
+   "destaque": false,
    "corrente": null
   },
   {
@@ -407,83 +407,6 @@
    "foto": "",
    "destaque": false,
    "corrente": 15.7
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 1",
-   "nominal": 30496.0,
-   "cap15": 22900.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 2",
-   "nominal": 39324.0,
-   "cap15": 29500.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 3",
-   "nominal": 48537.0,
-   "cap15": 36400.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 4",
-   "nominal": 66024.0,
-   "cap15": 49500.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 5",
-   "nominal": 77412.0,
-   "cap15": 58100.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 6",
-   "nominal": 107141.0,
-   "cap15": 80400.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
-  },
-  {
-   "marca": "Nautilus",
-   "modelo": "Terma Titanium 7",
-   "nominal": 138831.0,
-   "cap15": 104100.0,
-   "tensao": "220 V mono",
-   "link": "",
-   "foto": "",
-   "destaque": false,
-   "corrente": null
   }
  ]
 }

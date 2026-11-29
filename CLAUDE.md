@@ -3970,5 +3970,5 @@ motobomba a partir de R$ 265 | Fluxa" (og:title igual). Checado: nenhum "motobom
 Eventos: `calculadora_usada`, `calculadora_mercadolivre` e `calculadora_whatsapp` (= Lead no Meta), com o modelo.
 WhatsApp = o do site (FLUXA.WHATSAPP). Os 4 casos do briefing batem com o catálogo de 37 modelos, links preenchidos
 e sem Destaque. **Não publicado**: a planilha ainda não tem nenhum link de afiliado nem foto (sem link, nenhuma
-máquina aparece). Pendências do Marcos: links/fotos; linha Terma Titanium (entrou depois do briefing e muda o caso 2
-pra Titanium 6); coluna Destaque marcada em toda Komeco/Fromtherm (muda a ordem dos cards).
+máquina aparece). Decidido pelo Marcos (29/11): linha Terma Titanium removida da planilha e Destaque desmarcado em
+todos (planilha com 37 modelos; os 4 casos batem com o catálogo real). Falta só: links de afiliado e fotos.
