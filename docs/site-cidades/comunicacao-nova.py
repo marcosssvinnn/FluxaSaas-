@@ -261,6 +261,6 @@ for p in alteradas:
 open(os.path.join(SITE, 'sitemap.xml'), 'w', encoding='utf-8').write(sm)
 import xml.dom.minidom; xml.dom.minidom.parse(os.path.join(SITE, 'sitemap.xml'))
 
-for ponto, v, n, ps in log: print(f'[{ponto}] {", ".join(ps)}\n   ANTES: {v[:200]}\n   DEPOIS: {n[:200]}')
+for ponto, v, n, ps in log: print(f'[{ponto}] {", ".join(ps)}\n   ANTES: {v.replace(chr(10)," ")}\n   DEPOIS: {n.replace(chr(10)," ")}')
 for x in problemas: print('NÃO ACHEI', x)
 print('arquivos alterados nesta rodada:', len(mudou))

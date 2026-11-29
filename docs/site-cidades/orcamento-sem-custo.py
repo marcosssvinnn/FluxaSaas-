@@ -182,6 +182,6 @@ for p in ALL:
         s = re.sub(r'<script type="application/ld\+json">(.*?)</script>', fix, s, flags=re.S)
     open(os.path.join(SITE, p), 'w', encoding='utf-8').write(s)
 
-for v, n, ps in log: print(f'[{len(ps)}] {v[:90]}\n    -> {n[:110]}\n    {", ".join(ps)}')
+for v, n, ps in log: print(f'[{len(ps)}] {v.replace(chr(10)," ")}\n    -> {n.replace(chr(10)," ")}\n    {", ".join(ps)}')
 print('BOTÕES DO TOPO:', botoes)
 for x in problemas: print('NÃO ACHEI', x)
