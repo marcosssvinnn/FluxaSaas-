@@ -31,14 +31,13 @@ FORM = f'''<form class="card calc-form" id="calc" novalidate>
           <label class="calc-chk"><input type="checkbox" id="c-especial"> Tem borda infinita, cascata ou hidromassagem, ou é de uso comercial</label>
         </fieldset>
         <fieldset class="calc-step"><legend><span class="calc-n">2</span>Onde e como usa</legend>
-          <div class="f calc-f"><label for="c-regiao">Região</label><select id="c-regiao"><option value="">Escolha a região</option></select></div>
+          <div class="f calc-f"><label for="c-cidade">Cidade</label><select id="c-cidade"><option value="">Escolha a cidade</option></select></div>
           <div class="range"><div class="range-h"><span>Ambiente</span></div>{seg('ambiente', [('aberta', 'Aberta'), ('coberta', 'Coberta ou fechada')], 'aberta')}</div>
           <div class="f calc-f" id="c-vento-box"><label for="c-vento">Vento</label>{sel('c-vento', [('sem', 'Sem vento (muros ao redor)'), ('fraco', 'Fraco'), ('moderado', 'Moderado'), ('forte', 'Forte (litoral, morro, cobertura)')], 'fraco')}</div>
           <div class="range"><div class="range-h"><span>Capa térmica todo dia?</span></div>{seg('capa', [('1', 'Sim'), ('0', 'Não')], '1')}</div>
           <div class="f calc-f"><label for="c-epoca">Época de uso</label>{sel('c-epoca', [('ano', 'Ano inteiro'), ('fora-inverno', 'Fora do inverno'), ('verao', 'Só no verão')], 'ano')}</div>
         </fieldset>
         <fieldset class="calc-step"><legend><span class="calc-n">3</span>Temperatura</legend>
-          <div class="f calc-f"><label for="c-tatual">Temperatura atual da água (°C)</label><input id="c-tatual" type="text" inputmode="decimal" autocomplete="off" value="20"></div>
           <div class="range"><div class="range-h"><label for="c-tdes">Temperatura desejada</label><b id="c-tdes-v">28 °C</b></div><input id="c-tdes" type="range" min="26" max="32" value="28">
             <p class="calc-dica">27 a 29 °C pra lazer · 29 a 32 °C pra crianças e hidro</p></div>
         </fieldset>
@@ -48,7 +47,7 @@ SECAO = f'''<section data-bg="a" data-dbg="a" data-o="1" class="sec" id="simulad
   <div class="wrap">
     <p class="eyebrow">Calculadora de bomba de calor</p>
     <h2>Quantos BTU/h a sua piscina precisa?</h2>
-    <p class="lead">Piscina aquecida não é luxo de verão. Coloca as medidas, a região e como você usa a piscina: a calculadora mostra quantos BTU/h ela precisa, e a gente te indica as máquinas que atendem. Antes de instalar, a gente confirma tudo no local.</p>
+    <p class="lead">Piscina aquecida não é luxo de verão. Coloca as medidas, a cidade e como você usa a piscina: a calculadora mostra quantos BTU/h ela precisa, e a gente te indica as máquinas que atendem. Antes de instalar, a gente confirma tudo no local.</p>
     <div class="sim-grid">
       {FORM}
       <div class="out" id="calc-res" aria-live="polite"><p class="calc-msg">Preencha as medidas da piscina e a região pra ver quantos BTU/h ela precisa.</p></div>

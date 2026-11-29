@@ -21,7 +21,7 @@ def br(x, d=0): return f'{x:,.{d}f}'.replace(',', 'X').replace('.', ',').replace
 # ---------- tabela pela própria calculadora ----------
 TAM = [(6, 3, 1.4), (7, 3.5, 1.4), (8, 4, 1.4), (9, 4.5, 1.4), (10, 5, 1.4), (12, 6, 1.5)]
 js = '''const C=require(process.argv[1]+'/assets/calculadora.js'),cfg=require(process.argv[1]+'/assets/calculadora-config.json');
-const b={formato:'retangular',sabeVolume:false,ambiente:'aberta',vento:'fraco',epoca:'ano',tDesejada:28,tAtual:20,regiao:'sul-litoral'};
+const b={formato:'retangular',sabeVolume:false,ambiente:'aberta',vento:'fraco',epoca:'ano',tDesejada:28,tAtual:cfg.tAguaInicial,cidade:0};
 console.log(JSON.stringify(%s.map(([c,l,p])=>{const x=Object.assign({},b,{comprimento:c,largura:l,profundidade:p});
 return [c,l,p,C.calcular(Object.assign({},x,{capa:true}),cfg).volume,C.calcular(Object.assign({},x,{capa:true}),cfg).btu,C.calcular(Object.assign({},x,{capa:false}),cfg).btu]})))''' % json.dumps(TAM)
 LIN = json.loads(subprocess.run(['node', '-e', js, os.path.abspath(SITE)], capture_output=True, text=True, check=True).stdout)
@@ -29,7 +29,7 @@ B8 = [l for l in LIN if l[0] == 8][0]
 
 FAQ = [
  ('Quantos BTU/h pra aquecer uma piscina de 8 x 4 m?',
-  f'No litoral de SC, uma piscina de 8 x 4 x 1,4 m, aberta, com capa térmica e vento fraco, precisa de cerca de {br(B8[4])} BTU/h pra ir de 20 °C a 28 °C e se manter assim o ano inteiro. Sem capa, sobe pra cerca de {br(B8[5])} BTU/h. Pra outro tamanho ou outra região, usa a calculadora desta página.'),
+  f'No litoral de SC, uma piscina de 8 x 4 x 1,4 m, aberta, com capa térmica e vento fraco, precisa de cerca de {br(B8[4])} BTU/h pra ir de 20 °C a 28 °C e se manter assim o ano inteiro. Sem capa, sobe pra cerca de {br(B8[5])} BTU/h. Pra outro tamanho ou outra cidade, usa a calculadora desta página.'),
  ('Como calcular a bomba de calor da piscina?',
   'Some duas partes: a potência pra subir a água 1 °C em até 4 horas (volume em litros × 1,163 ÷ 4, em watts) e o que a piscina perde pela superfície no dia mais frio de uso (área × um fator do vento × a diferença entre a água e o ar × um fator da capa). O total, multiplicado por 3,412, dá os BTU/h. É o que a calculadora faz.'),
  ('Qual a diferença entre BTU/h e kW?',
@@ -52,7 +52,7 @@ COMO = [
 MUDA = [
  ('i-escudo', 'Capa térmica', 'Usada todo dia, corta pela metade o que a piscina perde pela superfície.'),
  ('i-ruido', 'Vento', 'Litoral, morro e cobertura aumentam as perdas. Muro ao redor ajuda.'),
- ('i-pin', 'Região e época de uso', 'Quanto mais frio o ar no período em que você usa a piscina, maior a bomba de calor.'),
+ ('i-pin', 'Época de uso', 'Quanto mais frio o ar no período em que você usa a piscina, maior a bomba de calor. Usar o ano inteiro pede mais do que usar só fora do inverno.'),
  ('i-caixa', 'Piscina coberta', 'Perde bem menos calor, e o ar em volta é mais quente. A potência cai bastante.'),
 ]
 
@@ -66,7 +66,7 @@ sec = sub1(sec, r'<p class="eyebrow">[^<]*</p>\s*<h2>[^<]*</h2>\s*<p class="lead
 WA_MSG = 'Olá! Vim pela calculadora de bomba de calor da Fluxa.'
 P = T
 P = sub1(P, r'<title>.*?</title>', '<title>Calculadora de bomba de calor para piscina (BTU/h) | Fluxa</title>')
-DESC = 'Descubra quantos BTU/h a bomba de calor da sua piscina precisa pelas medidas, região, vento e capa térmica. Resultado na hora e sem cadastro.'
+DESC = 'Descubra quantos BTU/h a bomba de calor da sua piscina precisa pelas medidas, cidade, vento e capa térmica. Resultado na hora e sem cadastro.'
 P = sub1(P, r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{e(DESC)}">')
 P = sub1(P, r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{URL}">')
 P = sub1(P, r'<meta name="robots" content="[^"]*">', '<meta name="robots" content="index,follow,max-image-preview:large">')
@@ -105,7 +105,7 @@ MAIN = f'''<main>
     <p class="crumb"><a href="../">Fluxa</a> / <a href="../trocador-de-calor/">Bomba de calor</a> / Calculadora</p>
     <p class="hero-display sm">Quantos<br><span>BTU/h?</span></p>
     <h1>Calculadora de <b>bomba de calor para piscina</b>: quantos BTU/h a sua piscina precisa.</h1>
-    <p class="sub">Não sabe que potência comprar? Coloca as medidas, a região e como você usa a piscina. A calculadora faz a conta como os fabricantes: até 4 horas pra subir 1 °C, mais o que a piscina perde pela superfície. E a gente te indica as máquinas que atendem, sem custo.</p>
+    <p class="sub">Não sabe que potência comprar? Coloca as medidas, a cidade e como você usa a piscina. A calculadora faz a conta como os fabricantes: até 4 horas pra subir 1 °C, mais o que a piscina perde pela superfície. E a gente te indica as máquinas que atendem, sem custo.</p>
     <div class="hero-ctas">
       <a class="btn btn-lar" href="#calculadora" data-ev="cta_calcular">Calcular agora ↓</a>
       <a class="btn btn-ghost" {wa_attr(WA_MSG, "hero")}>Pedir orçamento sem custo</a>
@@ -120,7 +120,7 @@ MAIN = f'''<main>
   <div class="wrap">
     <p class="eyebrow">Referência rápida</p>
     <h2>Quantos BTU/h por tamanho de piscina.</h2>
-    <p class="lead">Piscina aberta no litoral de SC, vento fraco, água de 20 °C pra 28 °C e uso o ano inteiro. Pra outra região, piscina coberta ou outra temperatura, usa a calculadora.</p>
+    <p class="lead">Piscina aberta no litoral de SC, vento fraco, água de 20 °C pra 28 °C e uso o ano inteiro. Pra piscina coberta, outra cidade ou outra temperatura, usa a calculadora.</p>
     <div class="calc-tab-wrap"><table class="calc-tab">
       <thead><tr><th>Piscina</th><th>Volume</th><th>Com capa</th><th>Sem capa</th></tr></thead>
       <tbody>{linhas}</tbody>
@@ -205,7 +205,8 @@ if f'/{SLUG}/' not in sm:
     wr('sitemap.xml', sm)
 import xml.dom.minidom; xml.dom.minidom.parse(os.path.join(SITE, 'sitemap.xml'))
 L = rd('llms.txt')
-ln = f'- [Calculadora de bomba de calor]({URL}): quantos BTU/h a piscina precisa (medidas, região, vento, capa e temperatura), com tabela por tamanho de piscina; a Fluxa indica os modelos pelo WhatsApp.\n'
+ln = f'- [Calculadora de bomba de calor]({URL}): quantos BTU/h a piscina precisa (medidas, cidade, vento, capa e temperatura), com tabela por tamanho de piscina; a Fluxa indica os modelos pelo WhatsApp.\n'
+L = re.sub(r'^- \[Calculadora de bomba de calor\]\([^\n]*\n', '', L, flags=re.M)   # troca a linha se o texto mudou
 if ln not in L:
     a = '- [Motobomba e filtro]('
     assert a in L; L = L.replace(a, ln + a, 1); wr('llms.txt', L)
