@@ -137,7 +137,6 @@
       '<div><span>ÁGUA</span><b>' + fmt(e.tAtual) + ' → ' + fmt(e.tDesejada) + ' °C</b></div></div>' +
       '<p class="calc-resumo">' + esc(r.regiao.nome) + ' · ' + (e.ambiente === 'coberta' ? 'coberta' : 'aberta') + ' · ' + (e.capa ? 'com capa' : 'sem capa') + ' · ' + esc(CFG.epoca[e.epoca].nome.toLowerCase()) + '</p>';
     var base = msgBase(e, r), h = '', cs = esc_.cards;
-    var marcas = cs.map(function (c) { return c.modelo.marca; }), lista = marcas.length > 1 ? marcas.slice(0, -1).join(', ') + ' e ' + marcas[marcas.length - 1] : marcas.join('');
     var msgMaq = base + '\nQuero receber as máquinas indicadas e o orçamento da instalação.';
     if (EQUIPE && cs.length) {
       h += '<p class="calc-equipe">Modo equipe: modelos que a calculadora indica pra esse caso.</p><div class="maq-grid">' + cs.map(function (c, i) { return cardHtml(c, i, base); }).join('') + '</div>';
@@ -145,7 +144,7 @@
       var titulo = cs[0].n > 1 ? 'Encontramos uma combinação de ' + cs[0].n + ' máquinas iguais que atende a sua piscina'
         : 'Encontramos ' + (cs.length === 1 ? '1 máquina que atende' : cs.length + ' máquinas que atendem') + ' a sua piscina';
       h += '<div class="calc-lead"><p class="calc-lead-t">' + titulo + '</p>' +
-        '<p>' + (lista ? 'De ' + (marcas.length > 1 ? 'marcas como ' : 'marca ') + esc(lista) + '. ' : '') + 'A gente te manda os modelos indicados, onde comprar e o orçamento da instalação, sem custo.</p>' +
+        '<p>A gente te manda os modelos indicados, onde comprar e o orçamento da instalação, sem custo.</p>' +
         botaoWa(msgMaq, 'calculadora_maquinas', 'Receber as máquinas no WhatsApp', null, cs.length) + '</div>';
     } else if (esc_.sobMedida) {
       h += '<div class="calc-lead"><p class="calc-lead-t">Pra essa piscina, o projeto é sob medida</p><p>Nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. A gente dimensiona com você, sem custo.</p>' +
