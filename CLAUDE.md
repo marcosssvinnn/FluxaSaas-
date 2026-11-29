@@ -4033,3 +4033,10 @@ Pedido do Marcos: esses casos ainda recebem uma sugestão de BTU/h; só **uso co
   sufixo seguem valendo. Resumo e mensagem do WhatsApp dizem "com cascata e borda infinita (+50%)"; vai em `p_dados.extras`.
 - Temperatura desejada: 26 a 40 °C (antes 32), dica "34 a 38 °C pra hidro e spa".
 **Publicado em 29/11/2026:** PR #5 na `dev`, `main` em `18dcfa8`, Netlify deploy `6b0c7d66d1cb29f25a3b3262`; conferido no ar (cascata+borda = 119.800, código -X6, comercial vai pro WhatsApp).
+
+**Ajuste das porcentagens (29/11/2026, depois de pesquisa):** não há % padrão publicada; fabricantes (Aqua Plastic,
+Globaltech) calculam por metro de borda e largura de cascata. Conta física (8x4, borda num lado de 8 m, cascata de
+1 m) deu borda ~+28%, cascata ~+5%. **Marcos decidiu: borda +45%, cascata +35%, hidro +5%** (juntas = +80%;
+`extras.juntas` existe pra somar mais, hoje 0). 8x4 Itapema moderado sem capa: 79.900 → 143.700 com as duas.
+- Corrigido: `calculadora-pagina.py` duplicava o bloco de CSS a cada execução (cortava só até o comentário "passo a
+  passo"); agora corta da 1ª marca até o fim do arquivo. `fluxa.css` voltou a ter uma cópia só.

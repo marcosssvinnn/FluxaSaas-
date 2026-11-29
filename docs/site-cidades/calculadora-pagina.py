@@ -296,8 +296,10 @@ BLOCO = MARCA + '''
  .calc-barra small{font-weight:700;color:var(--lar);font-size:13px}}
 @media(max-width:520px){#calc-res .kpis b{font-size:13px}#calc-res .kpis div{padding:12px 10px}.maq .btn{font-size:14px}}
 '''
-if MARCA in css:
-    i = css.index(MARCA); j = css.find('\n/*', i + len(MARCA)); css = css[:i] + (css[j + 1:] if j >= 0 else '')
+# o bloco fica sempre no fim do arquivo: corta da 1ª marca até o fim (inclui sobras de versões antigas que duplicavam)
+cortes = [css.find(x) for x in (MARCA, '/* passo a passo (29/11/2026) */') if x in css]
+if cortes:
+    css = css[:min(cortes)]
 css = css.rstrip('\n') + '\n\n' + BLOCO
 wr(P, css)
 print('ok')
