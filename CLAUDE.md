@@ -3983,3 +3983,22 @@ calculadora, litoral de SC) + como a conta é feita + o que muda a potência + 7
 BreadcrumbList no JSON-LD. Links internos: card da home, seção da calculadora em /trocador-de-calor/ e FAQ de
 "não esquenta". No sitemap (0.8) e no llms.txt. Usabilidade: campos de medida aceitam vírgula (type=text +
 inputmode decimal) e, no celular, uma barra fixa mostra o BTU/h enquanto a pessoa preenche (some ao ver o resultado).
+
+### Leads da calculadora → sistema (29/11/2026) — formulário + Funil + push, sem API paga do WhatsApp
+- **Banco (`setup-v2-delta46.sql`, aplicado pelo Marcos no SQL Editor e verificado de fora):** tabela `leads_site`
+  (RLS: gestor/master/vendas leem e atualizam; anon NÃO lê), RPC `registrar_lead_site(...)` com GRANT anon:
+  valida consentimento/nome/WhatsApp (10–11 dígitos), só aceita empresa com `config.flags.leads_site=true` (ligada
+  só na Fluxa), limita 3/dia por WhatsApp e 60/h por empresa, e dispara push "📥 Novo lead da calculadora" pro
+  gestor (padrão delta25/40, segredo no Vault). 1 lead de teste gravado: "TESTE do Claude, pode descartar".
+- **Site (`assets/calculadora.js`):** depois do BTU/h, "Separamos N máquinas que costumam atender piscinas como a
+  sua" + formulário (nome, WhatsApp, cidade, aceite LGPD, honeypot). Ao enviar, grava pela RPC (endereço e chave
+  pública em `calculadora-config.json` → `leads`) e mostra as máquinas como sugestão, com o quadro "Quer uma
+  indicação feita pra sua casa?". localStorage `fluxa_calc_lead` evita pedir de novo. Alternativa "Prefiro falar
+  direto no WhatsApp" leva o **código do cálculo** (ex.: `R80.40.140-6A110-20.28`, ver `codificar/decodificar`).
+  Eventos: `calculadora_lead` (conversão), `calculadora_lead_falhou`, `indicacao_vista`.
+- **Página secreta `/indicacao/?c=CÓDIGO`** (noindex, fora do sitemap, sem link no site): refaz a conta e mostra
+  as máquinas com link e "Quero que instale pra mim". É o link que a Fluxa manda pro cliente.
+- **App (`app.js`, painel "📥 Leads do site" no topo do Funil, flag `leads_site`):** lista leads novos/contatados
+  dos últimos 60 dias; "💬 WhatsApp" abre a conversa com mensagem pronta (BTU/h + link /indicacao/ + instalação a
+  partir de R$ 1.490) e marca "contatado"; "📝 Virar orçamento" abre um orçamento novo com nome, telefone e nota
+  interna do cálculo; "✕" descarta (com confirmação). sw v113→v114. Política de privacidade com parágrafo novo.
