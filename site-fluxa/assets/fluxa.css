@@ -1165,6 +1165,17 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
  .bairros{display:block;font-size:15px;line-height:1.7;font-weight:600;color:var(--mar)}
 }
 
+/* F1b telas médias: 4 cards em 2x2 e 5 cards em 3+2 (sem card sozinho) */
+@media (min-width:701px) and (max-width:1180px){
+ .signs:has(>:nth-child(4):last-child),.os-grid:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .os-grid:has(>:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .os-grid:has(>:nth-child(5):last-child)>*{grid-column:span 2}
+ .os-grid:has(>:nth-child(5):last-child)>:nth-child(4),.os-grid:has(>:nth-child(5):last-child)>:nth-child(5){grid-column:span 3}
+}
+@media (max-width:700px){
+ .os-grid>:nth-child(odd):last-child{grid-column:1/-1}
+}
+
 /* Celular: o cartão de ação vira bloco embaixo do texto */
 @media (max-width:700px){
  .sec-split .act-card{margin-top:20px;background:#fff;border:1px solid #E3DCCD;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
