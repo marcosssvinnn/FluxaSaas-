@@ -4022,3 +4022,13 @@ Pedido do Marcos: "a gente só trabalha em Santa Catarina" e "a pessoa não vai 
 **Publicado em 29/11/2026:** PR #4 juntado na `dev`, `main` avançada (`4884f1f`) e site no Netlify (deploy
 `6b0c7b7c91d9d308d9fa19fe`). Conferido no ar em www.fluxapiscinas.com.br/calculadora-bomba-de-calor/ (1440 e 360 px):
 3 etapas, 79.900 BTU/h no caso de teste, formulário e máquinas, sem erro (o teste intercepta a RPC, não grava lead).
+
+### Calculadora: hidro/cascata/borda com % a mais + temperatura até 40 °C (29/11/2026, branch `claude/calculadora-extras`)
+Pedido do Marcos: esses casos ainda recebem uma sugestão de BTU/h; só **uso comercial** continua indo pro WhatsApp.
+- Etapa 1: botões opcionais "A piscina tem" (Hidromassagem, Cascata, Borda infinita, pode marcar vários). Etapa 2:
+  caixa "É de uso comercial" (→ "fale com a gente"). Piscina > `comprimentoMax` segue indo pro WhatsApp.
+- `calculadora-config.json → extras`: hidro +10%, cascata +20%, borda +30% (somados) sobre a potência total; entra
+  como perda extra (`pPerdas`), então pesa também no tempo do primeiro aquecimento. 8x4x1,4 Itapema moderado sem
+  capa: 79.900 → cascata+borda 119.800. Código ganha sufixo `-X<soma>` (1 hidro, 2 cascata, 4 borda); códigos sem
+  sufixo seguem valendo. Resumo e mensagem do WhatsApp dizem "com cascata e borda infinita (+50%)"; vai em `p_dados.extras`.
+- Temperatura desejada: 26 a 40 °C (antes 32), dica "34 a 38 °C pra hidro e spa".

@@ -42,7 +42,12 @@ WIZ = f"""<div class="cw" id="calc-wiz">
             <div class="cw-in"><label for="c-area">Área da superfície</label><div class="cw-u"><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"><span>m²</span></div></div>
           </div>
           <label class="calc-chk"><input type="checkbox" id="c-sabe"> Já sei o volume em litros</label>
-          <label class="calc-chk"><input type="checkbox" id="c-especial"> Tem borda infinita, cascata ou hidromassagem, ou é de uso comercial</label>
+          <p class="cw-lbl">A piscina tem <span class="cw-opc">(opcional, pode marcar mais de um)</span></p>
+          <div class="cw-tiles cw-3 cw-chips" role="group" aria-label="A piscina tem">
+            <button type="button" class="cw-tile" data-extra="hidro" aria-pressed="false"><b>Hidromassagem</b></button>
+            <button type="button" class="cw-tile" data-extra="cascata" aria-pressed="false"><b>Cascata</b></button>
+            <button type="button" class="cw-tile" data-extra="borda" aria-pressed="false"><b>Borda infinita</b></button>
+          </div>
           <p class="cw-err" id="cw-err-1" role="alert" hidden></p>
           <div class="cw-nav"><button type="button" class="btn btn-lar cw-next" data-go="2">Continuar →</button></div>
         </div>
@@ -60,8 +65,9 @@ WIZ = f"""<div class="cw" id="calc-wiz">
           <p class="cw-lbl">Quando você usa a piscina</p>
           {tiles('epoca', [('ano', 'O ano inteiro', ''), ('fora-inverno', 'Fora do inverno', ''), ('verao', 'Só no verão', '')], 'ano', 'cw-3')}
           <div class="cw-temp"><div class="cw-temp-h"><label for="c-tdes">Temperatura que você quer</label><b id="c-tdes-v">28 °C</b></div>
-            <input id="c-tdes" type="range" min="26" max="32" value="28">
-            <p class="calc-dica">27 a 29 °C pra lazer · 29 a 32 °C pra crianças e hidro</p></div>
+            <input id="c-tdes" type="range" min="26" max="40" value="28">
+            <p class="calc-dica">27 a 29 °C pra lazer · 30 a 32 °C pra crianças · 34 a 38 °C pra hidro e spa</p></div>
+          <label class="calc-chk"><input type="checkbox" id="c-comercial"> É de uso comercial (hotel, pousada, clube, academia)</label>
           <p class="cw-err" id="cw-err-2" role="alert" hidden></p>
           <div class="cw-nav"><button type="button" class="cw-back" data-go="1">← Voltar</button><button type="submit" class="btn btn-lar cw-next">Calcular</button></div>
         </div>
@@ -238,6 +244,7 @@ BLOCO = MARCA + '''
 .cw-temp-h label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5A6470}
 .cw-temp-h b{font-size:26px;color:var(--lar);white-space:nowrap;margin-left:12px}
 .cw-temp input[type=range]{width:100%;margin-top:8px;accent-color:var(--lar)}
+.cw-opc{text-transform:none;letter-spacing:0;font-weight:600;color:#8A8F96}
 .cw-err{margin:16px 0 0;font-weight:700;color:#B3261E;font-size:14.5px}
 .cw-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px}
 .cw-nav .cw-next{margin-left:auto;min-width:200px;justify-content:center}
@@ -267,6 +274,9 @@ BLOCO = MARCA + '''
  .cw-med2 .cw-u input{padding-right:58px}
  .cw-4{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cw-3{grid-template-columns:1fr}
+ .cw-chips{display:flex;flex-wrap:wrap;gap:8px}
+ .cw-chips .cw-tile{min-height:0;padding:11px 14px;border-radius:999px}
+ .cw-chips .cw-tile b{font-size:14.5px}
  .cw-tile{padding:12px 14px;min-height:54px}
  .cw-nav .cw-next{flex:1;min-width:0}
  .cw-res .out,.ind-res{padding:24px 18px}
