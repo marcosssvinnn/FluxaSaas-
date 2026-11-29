@@ -3860,3 +3860,56 @@ Fases entregues e em produção (sw v52→v72):
 ### Dívida de verificação
 Tudo testado com dados sintéticos + prova visual, verificado ao vivo em produção
 após cada promoção (cache limpo). Sem teste logado ponta a ponta com dados reais.
+
+---
+
+## 🌐 Site institucional (fluxapiscinas.com.br) — pasta `site-fluxa/`
+
+Desde 2026-11-28 o site público da Fluxa Piscinas fica guardado em `site-fluxa/`
+neste repo (só como cópia e histórico — **não faz parte do app**). Ele NÃO é
+publicado pelo GitHub: vive no **Netlify**, projeto `fluxa-piscinas`
+(site ID `3f28473f-821b-4c02-baa6-9a815f71d090`, domínio
+`www.fluxapiscinas.com.br`). Publicação = deploy direto da pasta `site-fluxa/`
+(`netlify deploy --dir site-fluxa` ou o conector Netlify). **Cada deploy de
+produção gasta 15 créditos do Netlify**. **Desde 2026-11-28 o Marcos autorizou
+publicar o site sem pedir ok a cada vez** ("pode sempre publicar") — mesmo assim,
+mostre o que mudou e confira o site no ar depois de cada publicação. A 1ª versão aqui é a cópia exata do
+que estava no ar em 28/11/2026. As páginas têm `rel=canonical` apontando pro
+domínio oficial, então a cópia servida pelo GitHub Pages não gera conteúdo
+duplicado no Google.
+
+### Páginas de cidade do site (2026-11-28)
+As 11 páginas de cidade (`site-fluxa/<cidade>/`) são geradas por
+`docs/site-cidades/gerar.py` a partir de `modelo-bombinhas-original.html` e do
+texto em `cidades.py` (um bloco por cidade). Para mudar o texto de uma cidade,
+edite `cidades.py` e rode `gerar.py site-fluxa docs/site-cidades/modelo-bombinhas-original.html`
+a partir de um `site-fluxa/` limpo (ele também reescreve o rodapé de cidades
+das outras páginas e os links da home), depois `sitemap.py site-fluxa/sitemap.xml`.
+`sim.py site-fluxa main` mede a semelhança de texto entre as cidades.
+⚠️ O site original foi feito com um `build.py` que NÃO está no repo (só existe
+na máquina do Marcos). Se ele for rodado de novo, sobrescreve estas mudanças.
+
+### Revisão 4 do site (29/11/2026) — design + textos em tom de conversa
+Dois scripts idempotentes em `docs/site-cidades/`, rodados nesta ordem e **depois** de
+`gerar.py`/`nap.py`/`instalador.py` (se as páginas de cidade forem regeneradas, rode os dois de novo):
+1. `revisao4-design.py site-fluxa` — foto do topo das páginas internas = `agua_hero.webp`; sem
+   `.hero-pills` e bairros em texto corrido nas cidades; `.local-txt` com 2 parágrafos visíveis e o
+   resto em `<details>Mais sobre CIDADE</details>`; seções `#antes` (instalador) e `#o-que-a-gente-faz`
+   (5 páginas de problema) viraram `sec-split` (texto + `aside.act-card` com preço, itens, botão
+   `data-wa="cartao_servico"` e os links do antigo "Veja também"); bloco CSS `/* Ajustes Revisão 4 */`
+   no fim do `fluxa.css` (grades 3/4/5 cards sem card sozinho, cards de Parceiros legíveis, topo com
+   28px entre subtítulo e botões).
+2. `revisao4-textos.py site-fluxa` — os 125 textos do Marcos (lista "fluxa-textos-novos.md") + regra
+   das cidades (subtítulo "A gente instala, troca e faz a manutenção de…", cards/passos/FAQ que eram só
+   lista) + FAQs fora da lista no mesmo jeito de escrever. No fim sincroniza o FAQPage (JSON-LD) com o
+   texto do HTML. Cada troca é texto antigo exato → novo; pula se o novo já está lá.
+Jeito de escrever combinado: "a gente"/"a Fluxa" (nunca "nós/realizamos/oferecemos"), frase com sujeito
+e verbo, porquê em meia frase, sem promessa absoluta. Fotos: só quando o Marcos mandar (sem banco/IA).
+Conferido em 1440/1024/390 px (home, não esquenta, parceiros, instalador, tijucas, quanto custa): sem
+card sozinho, sem coluna vazia, sem botão em 2 linhas, sem rolagem lateral, sem erro de console.
+Publicado no Netlify em 29/11/2026 (deploy `6b0c2209a25aa8202d28da70`) e conferido no ar: 8 páginas com
+status 200, `fluxa.css?v=1795956277`, textos novos e cartões de ação presentes, redirect `/sauna-spa` ok.
+**Publicar de uma sessão na nuvem (proxy):** usar `--site fluxa-piscinas` (pelo nome; pelo ID o CLI falha
+com "Project not found") e `--no-build` (a etapa de build não passa pelo proxy):
+`NODE_USE_ENV_PROXY=1 NETLIFY_AUTH_TOKEN=<token> npx netlify-cli deploy --prod --no-build --dir . --site fluxa-piscinas`
+rodado de dentro de `site-fluxa/`.
