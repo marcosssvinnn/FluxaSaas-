@@ -204,7 +204,8 @@
     var cap = (c.n > 1 ? c.n + ' × ' + fmt(c.capUnit) : fmt(c.capUnit)) + ' BTU/h' + (c.col === 'cap15' ? ' com ar a 15 °C' : '');
     var horas = c.horas > 0 ? 'Primeiro aquecimento: cerca de ' + fmt(Math.round(c.horas)) + ' h (água partindo de ' + fmt(e0.tAtual) + ' °C)' : 'A água já está na temperatura desejada';
     return '<article class="maq">' + (i === 0 ? '<span class="maq-selo">Mais indicada</span>' : '') +
-      (m.foto ? '<img src="' + esc(m.foto) + '" alt="' + esc(m.marca + ' ' + m.modelo) + '" loading="lazy" width="400" height="300">' : '<div class="maq-foto-vazia" aria-hidden="true"><svg class="fx-ic"><use href="/assets/icones-fluxa.svg#i-calor"/></svg></div>') +
+      (m.foto ? '<img src="' + esc(m.foto) + '" alt="' + esc(m.marca + ' ' + m.modelo) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' : '') +
+      '<div class="maq-foto-vazia"' + (m.foto ? ' hidden' : '') + ' aria-hidden="true"><svg class="fx-ic"><use href="/assets/icones-fluxa.svg#i-calor"/></svg></div>' +
       '<h3>' + esc(nome) + '</h3><p class="maq-cap">' + esc(cap) + ' · ' + esc(m.tensao) + '</p><p class="maq-h">' + esc(horas) + '</p>' +
       (FluxaCalc.avisoEletrico(m, CFG) ? '<p class="maq-aviso">Exige instalação elétrica dedicada; confira com o instalador.</p>' : '') +
       (m.link ? '<a class="btn btn-ghost maq-ml" href="' + esc(m.link) + '" target="_blank" rel="sponsored nofollow noopener" data-modelo="' + esc(nome) + '">Ver preço no Mercado Livre</a>' : '') +
@@ -346,6 +347,10 @@
     pagInd.addEventListener('click', cliques);
   }
 
+  D.addEventListener('error', function (ev) {
+    var im = ev.target;
+    if (im.tagName === 'IMG' && im.parentNode && im.parentNode.classList.contains('maq')) { var v = im.nextElementSibling; im.remove(); if (v) v.hidden = false; }
+  }, true);
   function cliques(ev) {
     var a = ev.target.closest('a'); if (!a) return;
     var p = { modelo: a.dataset.modelo || '', btu: ultimo ? ultimo.btu : 0, maquinas: +(a.dataset.n || 0) };

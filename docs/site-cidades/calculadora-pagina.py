@@ -151,6 +151,8 @@ BLOCO = MARCA + '''
 .maq{position:relative;background:#fff;border:1px solid #E3DCCD;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .maq img,.maq-foto-vazia{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:12px;background:#F4F1EA}
 .maq-foto-vazia{display:grid;place-items:center;color:var(--mar)}
+.maq img{background:#fff;border:1px solid #EFEAE0;box-sizing:border-box}
+.maq-foto-vazia[hidden]{display:none!important}
 .maq-foto-vazia svg{width:44px;height:44px;opacity:.5}
 .maq h3{margin:0;font-size:18px;color:var(--mar)}
 .maq-cap,.maq-h{margin:0;font-size:14px;color:#2E3135}
