@@ -3950,3 +3950,6 @@ pra qualquer texto novo do site:
   de calor R$ 495, instalação de bomba de calor R$ 1.490 com material. Sauna/cloro/LED sob orçamento.
 - "motobomba" pro motor (não "bomba"). `llms.txt` perdeu a seção "O que a Fluxa não faz" (limpeza/obra) — regra
   do Marcos: não falar desses assuntos no site.
+**Publicado no Netlify em 29/11/2026** (deploy `6b0c44f2073b3c6390816cc6`, branch `claude/site-brusque-orcamento`):
+Brusque + orçamento sem custo + comunicação nova. Conferido no ar: páginas com 200, textos novos presentes,
+zero "valor fechado", /brusque/ com canonical e index,follow, no sitemap, imagem de compartilhamento ok.
