@@ -4050,3 +4050,4 @@ Globaltech) calculam por metro de borda e largura de cascata. Conta física (8x4
   desligadas + dica no resultado. Temperatura máx. 38 °C, aviso a partir de 35 °C.
 - Código: `-XB80C10H4` (borda 8,0 m, cascata 1,0 m, 4 bocais); `-X<soma>` antigo decodifica com os padrões.
 - 8x4x1,4 Itapema moderado sem capa: base 79.900; borda 8 m + cascata 1 m = 109.700.
+**Publicado em 29/11/2026:** PR #6 na `dev`, `main` em `6956e8a`, Netlify deploy `6b0c9eb21c913088775c2627`; conferido no ar (borda 8 m + cascata 1 m = 109.700, código -XB80C10, sem erro).
