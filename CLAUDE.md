@@ -4044,9 +4044,9 @@ Globaltech) calculam por metro de borda e largura de cascata. Conta física (8x4
 
 **Refeito por metro, com a pesquisa do Marcos (29/11/2026)** — substitui as % acima (ainda não publicado):
 - Borda: metros × `bordaBtuM` 2.480 BTU/h (simulador Komeco; padrão = comprimento da piscina). Cascata: largura ×
-  `cascataBtuM` 2.480 (fontes vão de 124 Komeco a 19.800 Fromtherm; começa igual à borda, calibrar). Hidro: bocais ×
+  `cascataBtuM` 10.000 (fontes vão de 124 Komeco a 19.800 Fromtherm; meio-termo escolhido pelo Marcos, calibrar). Hidro: bocais ×
   tabela Fromtherm (189 kcal/h a 27 °C + 17,23/°C; padrão 4 bocais). Somados ao total, sem vento nem capa; coberta ×0,8.
 - Tanque de compensação: +5% do volume no 1º aquecimento (Komeco). 1º aquecimento conta com borda/cascata/hidro
   desligadas + dica no resultado. Temperatura máx. 38 °C, aviso a partir de 35 °C.
 - Código: `-XB80C10H4` (borda 8,0 m, cascata 1,0 m, 4 bocais); `-X<soma>` antigo decodifica com os padrões.
-- 8x4x1,4 Itapema moderado sem capa: base 79.900; borda 8 m + cascata 1 m = 102.200.
+- 8x4x1,4 Itapema moderado sem capa: base 79.900; borda 8 m + cascata 1 m = 109.700.
