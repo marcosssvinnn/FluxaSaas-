@@ -4033,3 +4033,20 @@ Pedido do Marcos: esses casos ainda recebem uma sugestão de BTU/h; só **uso co
   sufixo seguem valendo. Resumo e mensagem do WhatsApp dizem "com cascata e borda infinita (+50%)"; vai em `p_dados.extras`.
 - Temperatura desejada: 26 a 40 °C (antes 32), dica "34 a 38 °C pra hidro e spa".
 **Publicado em 29/11/2026:** PR #5 na `dev`, `main` em `18dcfa8`, Netlify deploy `6b0c7d66d1cb29f25a3b3262`; conferido no ar (cascata+borda = 119.800, código -X6, comercial vai pro WhatsApp).
+
+**Ajuste das porcentagens (29/11/2026, depois de pesquisa):** não há % padrão publicada; fabricantes (Aqua Plastic,
+Globaltech) calculam por metro de borda e largura de cascata. Conta física (8x4, borda num lado de 8 m, cascata de
+1 m) deu borda ~+28%, cascata ~+5%. **Marcos decidiu: borda +45%, cascata +35%, hidro +5%** (juntas = +80%;
+`extras.juntas` existe pra somar mais, hoje 0). 8x4 Itapema moderado sem capa: 79.900 → 143.700 com as duas.
+- Corrigido: `calculadora-pagina.py` duplicava o bloco de CSS a cada execução (cortava só até o comentário "passo a
+  passo"); agora corta da 1ª marca até o fim do arquivo. `fluxa.css` voltou a ter uma cópia só.
+- Piscina coberta/fechada: as % de hidro/cascata/borda caem pela metade (`extras.fatorCoberta: 0.5`), pedido do Marcos.
+
+**Refeito por metro, com a pesquisa do Marcos (29/11/2026)** — substitui as % acima (ainda não publicado):
+- Borda: metros × `bordaBtuM` 2.480 BTU/h (simulador Komeco; padrão = comprimento da piscina). Cascata: largura ×
+  `cascataBtuM` 10.000 (fontes vão de 124 Komeco a 19.800 Fromtherm; meio-termo escolhido pelo Marcos, calibrar). Hidro: bocais ×
+  tabela Fromtherm (189 kcal/h a 27 °C + 17,23/°C; padrão 4 bocais). Somados ao total, sem vento nem capa; coberta ×0,8.
+- Tanque de compensação: +5% do volume no 1º aquecimento (Komeco). 1º aquecimento conta com borda/cascata/hidro
+  desligadas + dica no resultado. Temperatura máx. 38 °C, aviso a partir de 35 °C.
+- Código: `-XB80C10H4` (borda 8,0 m, cascata 1,0 m, 4 bocais); `-X<soma>` antigo decodifica com os padrões.
+- 8x4x1,4 Itapema moderado sem capa: base 79.900; borda 8 m + cascata 1 m = 109.700.
