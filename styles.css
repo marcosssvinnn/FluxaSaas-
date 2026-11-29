@@ -673,9 +673,23 @@
     .audio-rc-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--gray);margin-bottom:2px}
     .audio-rc-val{font-size:14px;color:var(--c2)}
 
+/* Leads do site (calculadora) — no topo do Funil — 29/11/2026 */
+.crm-leads-n{font-weight:700;color:var(--c1);text-transform:none;letter-spacing:0}
+.lead-site{border:1px solid var(--bd,#e5e7eb);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fff}
+.lead-site.lead-novo{border-color:var(--c1);box-shadow:inset 3px 0 0 var(--c1)}
+.lead-site-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.lead-site-t b{font-size:15px;color:var(--c2)}
+.lead-site-t span{font-size:12.5px;color:#6b7280}
+.lead-site-t .lead-chip{margin-left:auto;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f3f4f6;color:#374151}
+.lead-novo .lead-chip{background:var(--c1);color:#fff}
+.lead-site-d{font-size:13.5px;margin-top:4px;color:#111827}
+.lead-site-m{font-size:12.5px;margin-top:2px;color:#6b7280}
+.lead-site-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.lead-site-a .tb{min-height:40px}
+
     /* ── PRINT ── */
     .pdoc{display:none}
-    @media print{
+@media print{
       *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
       @page{margin:0;size:A4}
       .pdoc.print-active+.pdoc.print-active{page-break-before:always}
