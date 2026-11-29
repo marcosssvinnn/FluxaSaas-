@@ -4059,3 +4059,7 @@ preenchido) do JSON da pesquisa de preços ao `catalogo-bombas.json`, casando ma
 Mini, Nautilus inteira. FTi-105/125 TRI vieram no arquivo mas não estão no catálogo. Card: foto com fundo branco;
 se a foto não carregar, volta o ícone (listener de `error` na captura). O CDN do ML é bloqueado nesta sessão, então
 o teste usou imagem simulada.
+- **Só modelos com foto (pedido do Marcos):** `calculadora-config.json → soComFoto: true` faz `escolher()` usar só os
+  13 com foto (Komeco G2 + Fromtherm FTi). O catálogo continua com os 37; pôr `false` volta tudo. Com isso saem 2
+  cards (uma por marca) e piscinas grandes usam 2–3 máquinas iguais (ex.: 10x5 sem capa vento forte = 2 × FTi-125).
+  Os casos 3 e 4 do briefing citam KOBC-L/Nautilus/BR: com o catálogo inteiro (`soComFoto:false`) continuam batendo.

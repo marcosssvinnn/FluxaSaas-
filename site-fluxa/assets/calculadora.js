@@ -55,7 +55,7 @@
   /* ---------- escolha dos modelos ---------- */
   function escolher(r, e, catalogo, cfg) {
     var col = r.tar < cfg.tarCapacidade15 ? 'cap15' : 'nominal';
-    var comLink = catalogo;   // o link de afiliado não é mais exigido: os modelos vão pelo WhatsApp
+    var comLink = cfg.soComFoto ? catalogo.filter(function (m) { return m.foto; }) : catalogo;   // soComFoto: só indica modelo com foto (config)
     var marcas = [];
     comLink.forEach(function (m) { if (marcas.indexOf(m.marca) < 0) marcas.push(m.marca); });
     var item = function (m, n) {
