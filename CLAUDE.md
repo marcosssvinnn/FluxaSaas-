@@ -3953,3 +3953,6 @@ pra qualquer texto novo do site:
 **Publicado no Netlify em 29/11/2026** (deploy `6b0c44f2073b3c6390816cc6`, branch `claude/site-brusque-orcamento`):
 Brusque + orçamento sem custo + comunicação nova. Conferido no ar: páginas com 200, textos novos presentes,
 zero "valor fechado", /brusque/ com canonical e index,follow, no sitemap, imagem de compartilhamento ok.
+Ajuste (29/11/2026): `llms.txt` voltou a ter "O que a Fluxa não faz" em tom neutro (a regra de não falar de
+limpeza/obra vale pra texto de venda, não pro llms.txt). Title de /quanto-custa/ = "Quanto custa: instalação de
+motobomba a partir de R$ 265 | Fluxa" (og:title igual). Checado: nenhum "motobomba de calor/hidromassagem/spa".

@@ -217,7 +217,13 @@ R('motobomba', 'llms.txt', '[Bomba e filtro](', '[Motobomba e filtro](')
 R('motobomba', 'llms.txt', '): bomba queimada, o que conferir', '): motobomba queimada, o que conferir')
 R('motobomba', 'llms.txt', 'troca de bomba queimada', 'troca de motobomba queimada')
 R('motobomba', 'llms.txt', 'instalação de bomba e filtro novos', 'instalação de motobomba e filtro novos')
-R('regras', 'llms.txt', '## O que a Fluxa não faz\n- Limpeza de piscina.\n- Construção ou reforma de piscina.\n\n', '')
+# llms.txt: a regra de não falar de limpeza/obra vale pra texto de venda; aqui fica uma linha neutra (pedido do Marcos)
+NEUTRO = '## O que a Fluxa não faz\nA Fluxa atende só instalação, troca e manutenção de equipamentos de piscina, spa e sauna. Não faz limpeza nem construção de piscina.\n\n'
+R('regras', 'llms.txt', '## O que a Fluxa não faz\n- Limpeza de piscina.\n- Construção ou reforma de piscina.\n\n', NEUTRO)
+if NEUTRO not in cache['llms.txt']:  # versão em que a seção já tinha sido removida
+    cache['llms.txt'] = cache['llms.txt'].replace('## Onde atende\n', NEUTRO + '## Onde atende\n', 1)
+R(5, Q, '<title>Quanto custa instalar equipamento de piscina: a partir de R$ 265 | Fluxa</title>', '<title>Quanto custa: instalação de motobomba a partir de R$ 265 | Fluxa</title>')
+R(5, Q, '<meta property="og:title" content="Quanto custa: a partir de R$ 265 · Fluxa">', '<meta property="og:title" content="Quanto custa: instalação de motobomba a partir de R$ 265 · Fluxa">')
 
 # =============== grava + FAQPage (JSON-LD) = HTML + lastmod ===============
 def txt(h): return html.unescape(re.sub(r'<[^>]+>', '', h)).strip()

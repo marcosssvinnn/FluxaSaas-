@@ -9,6 +9,9 @@
 - Spa: instala os equipamentos do spa (motobomba, aquecedor, filtro) e retira para manutenção. Não instala o spa em si.
 - Gerador de cloro (sal), iluminação LED, painéis e comandos (quadro de comando, timer e controle pelo celular).
 
+## O que a Fluxa não faz
+A Fluxa atende só instalação, troca e manutenção de equipamentos de piscina, spa e sauna. Não faz limpeza nem construção de piscina.
+
 ## Onde atende
 - Todos os serviços: Itapema, Balneário Camboriú, Camboriú, Porto Belo, Bombinhas, Itajaí, Navegantes.
 - Instalação, troca e manutenção de equipamentos, por dia de rota: Tijucas, Governador Celso Ramos, Penha, Balneário Piçarras, Brusque.
