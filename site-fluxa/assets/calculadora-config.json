@@ -141,5 +141,20 @@
    "tar": 10
   }
  ],
- "tAguaInicial": 20
+ "tAguaInicial": 20,
+ "extras": {
+  "_leia": "% a mais sobre a potência total, somados (ex.: cascata + borda = 50%). Entra como perda extra, então também pesa no tempo do primeiro aquecimento.",
+  "hidro": {
+   "nome": "hidromassagem",
+   "pct": 10
+  },
+  "cascata": {
+   "nome": "cascata",
+   "pct": 20
+  },
+  "borda": {
+   "nome": "borda infinita",
+   "pct": 30
+  }
+ }
 }
