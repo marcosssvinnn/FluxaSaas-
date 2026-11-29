@@ -3956,3 +3956,19 @@ zero "valor fechado", /brusque/ com canonical e index,follow, no sitemap, imagem
 Ajuste (29/11/2026): `llms.txt` voltou a ter "O que a Fluxa não faz" em tom neutro (a regra de não falar de
 limpeza/obra vale pra texto de venda, não pro llms.txt). Title de /quanto-custa/ = "Quanto custa: instalação de
 motobomba a partir de R$ 265 | Fluxa" (og:title igual). Checado: nenhum "motobomba de calor/hidromassagem/spa".
+
+### Calculadora nova de bomba de calor (29/11/2026, briefing "nova calculadora de bomba de calor")
+`/trocador-de-calor/#simulador`. Arquivos:
+- `assets/calculadora.js` — cálculo (4 h por grau + perdas pela superfície; BTU/h arredondado pra cima na centena),
+  escolha dos modelos e tela. `calcular()`/`escolher()` também rodam no Node (module.exports) pros testes.
+- `assets/calculadora-config.json` — regiões (Tar), ajuste da época, U por vento, f_capa, tolerância 95%, limites.
+  Ajustável sem mexer no código.
+- `assets/catalogo-bombas.json` — gerado por `docs/site-cidades/catalogo.py <planilha.xlsx|.csv> site-fluxa` a
+  partir da planilha "Catálogo de bombas de calor inverter". Só aparecem modelos COM link de afiliado.
+- `docs/site-cidades/calculadora-pagina.py site-fluxa <v>` — monta a seção, tira o simulador antigo (kW) do
+  fluxa.js, CSS `/* Calculadora de bomba de calor */`, textos que falavam do simulador. Roda depois de comunicacao-nova.py.
+Eventos: `calculadora_usada`, `calculadora_mercadolivre` e `calculadora_whatsapp` (= Lead no Meta), com o modelo.
+WhatsApp = o do site (FLUXA.WHATSAPP). Os 4 casos do briefing batem com o catálogo de 37 modelos, links preenchidos
+e sem Destaque. **Não publicado**: a planilha ainda não tem nenhum link de afiliado nem foto (sem link, nenhuma
+máquina aparece). Pendências do Marcos: links/fotos; linha Terma Titanium (entrou depois do briefing e muda o caso 2
+pra Titanium 6); coluna Destaque marcada em toda Komeco/Fromtherm (muda a ordem dos cards).

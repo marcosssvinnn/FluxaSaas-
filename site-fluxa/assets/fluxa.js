@@ -36,7 +36,7 @@ window.FLUXA = {
   var pagina = D.body.dataset.page || 'home';
 
   /* eventos: dataLayer (GTM), GA4 e Meta Pixel quando ativos */
-  var META = { whatsapp_click:'Contact', phone_click:'Contact', simulador_whatsapp:'Lead', teste_whatsapp:'Lead' };
+  var META = { whatsapp_click:'Contact', phone_click:'Contact', simulador_whatsapp:'Lead', teste_whatsapp:'Lead', calculadora_whatsapp:'Lead' };
   function track(name, p){
     p = p || {}; p.origem = origem(); p.pagina = pagina;
     dataLayer.push(Object.assign({event:name}, p));
@@ -128,30 +128,6 @@ window.FLUXA = {
     });
   }
 
-  /* simulador de aquecimento: mostra uma FAIXA de potência, não um número exato */
-  if(D.getElementById('s-c')){
-    var st = {capa:true}, used = false;
-    var n = function(id){ var v = parseFloat(String(D.getElementById(id).value).replace(',','.')); return isNaN(v)?0:v; };
-    var fmt = function(x){ return x.toLocaleString('pt-BR'); };
-    var calc = function(){
-      var c=n('s-c'), l=n('s-l'), p=n('s-p'), t=n('s-t');
-      var area=Math.max(1,c*l), vol=area*Math.max(.5,p);
-      var kw=Math.max(5,area*(st.capa?.38:.55)*Math.max(.8,(t-20)/8));
-      var lo=Math.max(4,Math.round(kw*.85)), hi=Math.round(kw*1.15);
-      var h=Math.round(vol*1.163*Math.max(1,t-20)/kw*1.2);
-      D.getElementById('s-tv').textContent=t+' °C';
-      D.getElementById('r-lo').textContent=lo; D.getElementById('r-hi').textContent=hi;
-      D.getElementById('r-a').textContent=fmt(+area.toFixed(1))+' m²'; D.getElementById('r-v').textContent=fmt(+vol.toFixed(1))+' mil L'; D.getElementById('r-h').textContent=Math.round(h*.8)+'–'+Math.round(h*1.25)+' h';
-      st.msg='Olá! Fiz a simulação no site da Fluxa: piscina '+c+' x '+l+' m, profundidade '+p+' m, '+t+' °C, '+(st.capa?'com':'sem')+' capa térmica. Deu entre '+lo+' e '+hi+' kW. Podem confirmar no local antes da instalação?';
-      st.kw=Math.round(kw);
-    };
-    ['s-c','s-l','s-p','s-t'].forEach(function(id){ D.getElementById(id).addEventListener('input', function(){ calc(); if(!used){ used=true; track('simulador_usado'); } }); });
-    D.querySelectorAll('[data-capa]').forEach(function(b){ b.addEventListener('click', function(){
-      st.capa = b.dataset.capa==='1'; D.querySelectorAll('[data-capa]').forEach(function(x){ x.setAttribute('aria-pressed', x===b); }); calc();
-    }); });
-    D.getElementById('sim-send').addEventListener('click', function(e){ e.preventDefault(); track('simulador_whatsapp',{kw:st.kw}); W.open(wa(st.msg, 'simulador'), '_blank', 'noopener'); });
-    calc();
-  }
 
   /* ver mais dúvidas */
   D.querySelectorAll('[data-more]').forEach(function(bt){ bt.addEventListener('click', function(){
