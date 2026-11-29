@@ -4019,3 +4019,6 @@ Pedido do Marcos: "a gente só trabalha em Santa Catarina" e "a pessoa não vai 
   formulário de nome/WhatsApp; a cidade vai do cálculo). Validação por etapa, "← Voltar" e "Refazer o cálculo".
   A barra fixa do celular saiu. Evento novo: `calculadora_ver_maquinas`. Testado em 1440 e 360 px sem rolagem
   lateral nem erro de console; os 4 casos do briefing batem.
+**Publicado em 29/11/2026:** PR #4 juntado na `dev`, `main` avançada (`4884f1f`) e site no Netlify (deploy
+`6b0c7b7c91d9d308d9fa19fe`). Conferido no ar em www.fluxapiscinas.com.br/calculadora-bomba-de-calor/ (1440 e 360 px):
+3 etapas, 79.900 BTU/h no caso de teste, formulário e máquinas, sem erro (o teste intercepta a RPC, não grava lead).
