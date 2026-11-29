@@ -3977,3 +3977,9 @@ todos (planilha com 37 modelos; os 4 casos batem com o catálogo real).
 WhatsApp" (`data-calc-wa="calculadora_maquinas"`). A Fluxa manda os modelos, os links de afiliado e o orçamento na
 conversa. Pra equipe ver os modelos indicados: `/trocador-de-calor/?equipe#simulador` (cards completos, com o link do
 Mercado Livre quando a planilha tiver). A escolha usa o catálogo todo: link de afiliado não é mais exigido.
+**SEO + usabilidade da calculadora (29/11/2026):** página nova `/calculadora-bomba-de-calor/` (`calculadora-seo.py`,
+roda depois de `calculadora-pagina.py`): calculadora no topo + tabela de BTU/h por tamanho (calculada pela própria
+calculadora, litoral de SC) + como a conta é feita + o que muda a potência + 7 dúvidas (FAQPage) + WebApplication e
+BreadcrumbList no JSON-LD. Links internos: card da home, seção da calculadora em /trocador-de-calor/ e FAQ de
+"não esquenta". No sitemap (0.8) e no llms.txt. Usabilidade: campos de medida aceitam vírgula (type=text +
+inputmode decimal) e, no celular, uma barra fixa mostra o BTU/h enquanto a pessoa preenche (some ao ver o resultado).

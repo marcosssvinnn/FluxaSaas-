@@ -122,13 +122,13 @@
     var res = $('calc-res'), maq = $('calc-maq');
     if (falta || !e.regiao) {
       res.innerHTML = '<p class="calc-msg">Preencha as medidas da piscina e a região pra ver quantos BTU/h ela precisa.</p>';
-      maq.innerHTML = ''; ultimo = null; return;
+      maq.innerHTML = ''; ultimo = null; barraVis(); return;
     }
     if (e.especial || (!e.sabeVolume && Math.max(e.comprimento, e.largura) > CFG.comprimentoMax)) {
       res.innerHTML = '<p class="calc-msg"><b>Para esse caso, fale com a gente.</b> Piscina grande, borda infinita, cascata, hidromassagem ou uso comercial pede um cálculo feito no local.</p>';
       var mEsp = 'Olá! Usei a calculadora do site. Minha piscina ' + (e.especial ? 'tem borda infinita, cascata ou hidromassagem, ou é de uso comercial' : 'tem mais de ' + CFG.comprimentoMax + ' m') + '. Quero ajuda pra escolher a bomba de calor.';
       maq.innerHTML = botaoWa(mEsp, 'calculadora_especial', 'Falar com a gente no WhatsApp', null);
-      ultimo = null; return;
+      ultimo = null; barraVis(); return;
     }
     var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG);
     res.innerHTML = '<p class="calc-tit">Sua piscina precisa de</p>' +
@@ -156,6 +156,7 @@
     h += '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p>';
     maq.innerHTML = h;
     ultimo = { btu: r.btu };
+    barra.innerHTML = fmt(r.btu) + ' BTU/h <small>Ver resultado ↓</small>'; barraVis();
   }
 
   function botaoWa(msg, local, texto, modelo, n) {
@@ -174,6 +175,18 @@
       (m.link ? '<a class="btn btn-ghost maq-ml" href="' + esc(m.link) + '" target="_blank" rel="sponsored nofollow noopener" data-modelo="' + esc(nome) + '">Ver no Mercado Livre</a>' : '<p class="maq-cap">Sem link de afiliado na planilha.</p>') +
       botaoWa(base + '\nModelo de interesse: ' + nome + '.\nQuero orçamento de instalação.', 'calculadora_modelo', 'Quero que instale pra mim', nome) + '</article>';
   }
+
+  /* celular: barra com o BTU/h enquanto a pessoa preenche (o resultado fica embaixo do formulário) */
+  var barra = D.createElement('button'); barra.type = 'button'; barra.className = 'calc-barra'; barra.hidden = true;
+  D.body.appendChild(barra);
+  var vendoForm = false, vendoRes = false;
+  function barraVis() { barra.hidden = !(ultimo && vendoForm && !vendoRes); }
+  if ('IntersectionObserver' in root) {
+    new IntersectionObserver(function (es) { es.forEach(function (x) { if (x.target === form) vendoForm = x.isIntersecting; else vendoRes = x.isIntersecting; }); barraVis(); })
+      .observe(form);
+    new IntersectionObserver(function (es) { vendoRes = es[0].isIntersecting; barraVis(); }, { threshold: 0.35 }).observe($('calc-res'));
+  }
+  barra.addEventListener('click', function () { $('calc-res').scrollIntoView({ behavior: 'smooth', block: 'center' }); track('calculadora_ver_resultado'); });
 
   form.addEventListener('input', function () { atualizar(); if (!usada) { usada = true; track('calculadora_usada'); } });
   form.addEventListener('submit', function (ev) { ev.preventDefault(); });

@@ -19,13 +19,13 @@ FORM = f'''<form class="card calc-form" id="calc" novalidate>
         <fieldset class="calc-step"><legend><span class="calc-n">1</span>A piscina</legend>
           <div class="range" style="margin-top:4px"><div class="range-h"><span>Formato</span></div>{seg('formato', [('retangular', 'Retangular'), ('redonda', 'Redonda ou oval')], 'retangular')}</div>
           <div class="fields" id="c-medidas">
-            <div class="f"><label for="c-comp">Compr. (m)</label><input id="c-comp" type="number" inputmode="decimal" min="1" max="25" step="0.1" placeholder="8"></div>
-            <div class="f"><label for="c-larg">Largura (m)</label><input id="c-larg" type="number" inputmode="decimal" min="1" max="15" step="0.1" placeholder="4"></div>
-            <div class="f"><label for="c-prof">Prof. média (m)</label><input id="c-prof" type="number" inputmode="decimal" min="0.4" max="3" step="0.1" value="1.4"></div>
+            <div class="f"><label for="c-comp">Compr. (m)</label><input id="c-comp" type="text" inputmode="decimal" autocomplete="off" placeholder="8"></div>
+            <div class="f"><label for="c-larg">Largura (m)</label><input id="c-larg" type="text" inputmode="decimal" autocomplete="off" placeholder="4"></div>
+            <div class="f"><label for="c-prof">Prof. média (m)</label><input id="c-prof" type="text" inputmode="decimal" autocomplete="off" value="1.4"></div>
           </div>
           <div class="fields calc-2" id="c-volume" hidden>
-            <div class="f"><label for="c-litros">Volume (litros)</label><input id="c-litros" type="number" inputmode="numeric" min="1000" step="100" placeholder="44800"></div>
-            <div class="f"><label for="c-area">Área da superfície (m²)</label><input id="c-area" type="number" inputmode="decimal" min="1" step="0.1" placeholder="32"></div>
+            <div class="f"><label for="c-litros">Volume (litros)</label><input id="c-litros" type="text" inputmode="numeric" autocomplete="off" placeholder="44800"></div>
+            <div class="f"><label for="c-area">Área da superfície (m²)</label><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"></div>
           </div>
           <label class="calc-chk"><input type="checkbox" id="c-sabe"> Já sei o volume em litros</label>
           <label class="calc-chk"><input type="checkbox" id="c-especial"> Tem borda infinita, cascata ou hidromassagem, ou é de uso comercial</label>
@@ -38,7 +38,7 @@ FORM = f'''<form class="card calc-form" id="calc" novalidate>
           <div class="f calc-f"><label for="c-epoca">Época de uso</label>{sel('c-epoca', [('ano', 'Ano inteiro'), ('fora-inverno', 'Fora do inverno'), ('verao', 'Só no verão')], 'ano')}</div>
         </fieldset>
         <fieldset class="calc-step"><legend><span class="calc-n">3</span>Temperatura</legend>
-          <div class="f calc-f"><label for="c-tatual">Temperatura atual da água (°C)</label><input id="c-tatual" type="number" inputmode="decimal" min="5" max="35" step="1" value="20"></div>
+          <div class="f calc-f"><label for="c-tatual">Temperatura atual da água (°C)</label><input id="c-tatual" type="text" inputmode="decimal" autocomplete="off" value="20"></div>
           <div class="range"><div class="range-h"><label for="c-tdes">Temperatura desejada</label><b id="c-tdes-v">28 °C</b></div><input id="c-tdes" type="range" min="26" max="32" value="28">
             <p class="calc-dica">27 a 29 °C pra lazer · 29 a 32 °C pra crianças e hidro</p></div>
         </fieldset>
@@ -144,6 +144,17 @@ BLOCO = MARCA + '''
 .calc-equipe{margin:0 0 10px;font-size:13px;font-weight:700;color:#8A4B00}
 @media(max-width:520px){.calc-lead .btn{width:100%;justify-content:center;font-size:14px;white-space:nowrap;padding-left:10px;padding-right:10px}}
 @media(max-width:380px){.calc-lead .btn{font-size:13px;gap:6px}.calc-lead .btn svg{width:16px;height:16px}}
+.calc-tab-wrap{margin-top:28px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.calc-tab{width:100%;min-width:480px;border-collapse:collapse;background:#fff;border:1px solid #E3DCCD;border-radius:16px;overflow:hidden;font-size:15px}
+.calc-tab th{background:var(--mar);color:#fff;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:12px 16px}
+.calc-tab td{padding:12px 16px;border-top:1px solid #EAE3D6;color:#111}
+.calc-tab td.v{font-weight:800;color:var(--mar);white-space:nowrap}
+.calc-tab-nota{font-size:13px;color:#5A6470;margin:12px 0 0}
+@media(max-width:520px){.calc-tab{min-width:0;font-size:13.5px}.calc-tab th,.calc-tab td{padding:10px 8px}.calc-tab th{font-size:10.5px;letter-spacing:.04em}}
+.calc-barra{display:none}
+@media(max-width:900px){.calc-barra{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:46;display:flex;align-items:center;gap:10px;background:var(--mar);color:#fff;border:0;border-radius:999px;padding:11px 18px;font:800 15px Montserrat,sans-serif;box-shadow:0 12px 28px -12px rgba(10,39,64,.6);cursor:pointer;white-space:nowrap}
+ .calc-barra[hidden]{display:none}
+ .calc-barra small{font-weight:700;color:var(--lar);font-size:13px}}
 @media(max-width:520px){#calc-res .kpis b{font-size:13px}#calc-res .kpis div{padding:12px 10px}.maq .btn{font-size:14px}}
 '''
 if MARCA in css:
