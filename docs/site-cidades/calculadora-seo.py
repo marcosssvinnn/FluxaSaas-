@@ -210,3 +210,44 @@ if ln not in L:
     a = '- [Motobomba e filtro]('
     assert a in L; L = L.replace(a, ln + a, 1); wr('llms.txt', L)
 print('ok', len(LIN), 'linhas na tabela')
+
+# ---------- página secreta /indicacao/?c=CÓDIGO (fora do Google, sem link no site) ----------
+IND_URL = f'{BASE}/indicacao/'
+I = rd('trocador-de-calor/index.html')
+I = sub1(I, r'<title>.*?</title>', '<title>Máquinas indicadas pra sua piscina | Fluxa</title>', 'indicacao')
+I = sub1(I, r'<meta name="description" content="[^"]*">', '<meta name="description" content="As bombas de calor que a Fluxa indica pra sua piscina, a partir do cálculo de BTU/h.">', 'indicacao')
+I = sub1(I, r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{IND_URL}">', 'indicacao')
+I = sub1(I, r'<meta name="robots" content="[^"]*">', '<meta name="robots" content="noindex,nofollow">', 'indicacao')
+I = sub1(I, r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="Máquinas indicadas pra sua piscina · Fluxa">', 'indicacao')
+I = sub1(I, r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="As bombas de calor que a Fluxa indica pra sua piscina.">', 'indicacao')
+I = sub1(I, r'<meta property="og:url" content="[^"]*">', f'<meta property="og:url" content="{IND_URL}">', 'indicacao')
+I = re.sub(r'<style>\.hero-bg\{background-image:url\([^)]*\)\}</style>\n?', '', I)
+I = sub1(I, r'<script type="application/ld\+json">.*?</script>\n?', '', 'indicacao')
+I = sub1(I, r'<body data-page="[^"]*">', '<body data-page="indicacao">', 'indicacao')
+I = sub1(I, r'<div class="subnav-row chips">.*?</div>\n?</header>', '</header>', 'indicacao')
+I = I.replace(' aria-current="page"', '')
+IND_MAIN = f'''<main>
+<section class="hero" id="inicio" data-sec="hero">
+  <div class="hero-bg" role="img" aria-label="Água de piscina"></div>
+  <div class="wrap">
+    <p class="hero-display sm">Sua bomba<br><span>de calor.</span></p>
+    <h1>As máquinas que a Fluxa indica <b>pra sua piscina</b>.</h1>
+    <p class="sub">A partir das medidas que você passou, separamos as bombas de calor que dão conta da sua piscina. Escolhe a que cabe no seu bolso, e a gente cuida da instalação.</p>
+  </div>
+</section>
+<section data-bg="a" data-dbg="a" class="sec" id="maquinas" data-sec="indicacao" style="background:var(--are)">
+  <div class="wrap">
+    <div id="indicacao" aria-live="polite"><p class="calc-msg">Carregando as máquinas…</p></div>
+    <p class="sim-preco"><b>Instalação de bomba de calor a partir de R$&nbsp;1.490</b>, com o material de hidráulica e elétrica incluso: ligação na tubulação existente, circuito próprio com disjuntor, programação e teste. A mão de obra tem 90 dias de garantia. <a href="../quanto-custa/#o-que-entra">O que entra no valor →</a></p>
+  </div>
+</section>
+</main>'''
+I = sub1(I, r'<main[^>]*>.*?</main>', IND_MAIN, 'indicacao')
+I = re.sub(r'data-msg="Olá! Vim pela página de bomba de calor da Fluxa\."', 'data-msg="Olá! Recebi a indicação das máquinas da Fluxa."', I)
+I = re.sub(r'href="https://wa\.me/[^"]*" (data-wa="[^"]*") data-msg="([^"]*)"',
+           lambda m: f'href="https://wa.me/5547999235475?text={__import__("urllib.parse").parse.quote(html.unescape(m.group(2)), safe="")}" {m.group(1)} data-msg="{m.group(2)}"', I)
+assert 'id="indicacao"' in I and 'calculadora.js' in I and 'noindex' in I
+os.makedirs(os.path.join(SITE, 'indicacao'), exist_ok=True)
+wr('indicacao/index.html', I)
+assert '/indicacao/' not in rd('sitemap.xml')
+print('indicacao ok')

@@ -77,7 +77,7 @@ s = rep(s, 'data-ev="cta_simulador">Simular potência →', 'data-ev="cta_simula
 s = rep(s, '<a href="#simulador">Simulador</a>', '<a href="#simulador">Calculadora</a>', P)
 wr(P, s)
 P = 'bomba-de-calor-nao-esquenta/index.html'; s = rd(P)
-s = rep(s, 'O simulador do site dá uma estimativa para a sua piscina.', 'A calculadora do site dá uma estimativa para a sua piscina.', P); wr(P, s)
+s = s.replace('O simulador do site dá uma estimativa para a sua piscina.', 'A calculadora do site dá uma estimativa para a sua piscina.'); wr(P, s)  # calculadora-seo.py troca depois por um link
 P = 'index.html'; s = rd(P)
 s = rep(s, 'data-ev="cta_simulador_card">Simular potência</a>', 'data-ev="cta_simulador_card">Calcular a potência</a>', P); wr(P, s)
 P = 'llms.txt'; s = rd(P)
@@ -144,6 +144,28 @@ BLOCO = MARCA + '''
 .calc-equipe{margin:0 0 10px;font-size:13px;font-weight:700;color:#8A4B00}
 @media(max-width:520px){.calc-lead .btn{width:100%;justify-content:center;font-size:14px;white-space:nowrap;padding-left:10px;padding-right:10px}}
 @media(max-width:380px){.calc-lead .btn{font-size:13px;gap:6px}.calc-lead .btn svg{width:16px;height:16px}}
+.lead-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;margin-top:6px}
+.lf{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lf label{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2E3135}
+.lf input,.lf select{font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:#111;width:100%;box-sizing:border-box}
+.lf input:focus,.lf select:focus{outline:2px solid var(--lar);outline-offset:1px}
+.lf-hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0}
+.lead-form .lf-ok,.lead-form .lf-erro,.lead-form .btn{grid-column:1/-1}
+.lead-form .lf-ok{margin-top:2px;font-size:13.5px}
+.lead-form .lf-ok a{color:var(--mar)}
+.lf-erro{margin:0;font-size:14px;font-weight:700;color:#B3261E}
+.lf-erro a{color:#B3261E}
+.lead-form .btn{justify-self:start}
+.lead-form .btn[disabled]{opacity:.6;cursor:wait}
+.lf-alt{font-size:14px;font-weight:700;color:var(--mar);text-decoration:underline;text-decoration-color:var(--lar);text-underline-offset:3px;margin-top:4px}
+.calc-sug{margin-bottom:16px}
+.calc-sug p,.calc-pers p{margin:0;font-size:15.5px;color:#2E3135}
+.calc-sug .calc-lead-t,.calc-pers .calc-lead-t{font-size:20px;font-weight:800;color:var(--mar);line-height:1.25;margin-bottom:6px}
+.calc-pers{margin-top:18px;background:#fff;border:1px solid #E3DCCD;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.calc-pers .btn{margin-top:6px}
+.ind-res{margin-bottom:20px}
+@media(max-width:700px){.lead-form{grid-template-columns:1fr}.lead-form .btn{justify-self:stretch;justify-content:center}.calc-pers .btn{width:100%;justify-content:center;white-space:nowrap;font-size:14px}}
+.maq-foto-vazia{aspect-ratio:16/5!important}
 .calc-tab-wrap{margin-top:28px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .calc-tab{width:100%;min-width:480px;border-collapse:collapse;background:#fff;border:1px solid #E3DCCD;border-radius:16px;overflow:hidden;font-size:15px}
 .calc-tab th{background:var(--mar);color:#fff;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:12px 16px}
