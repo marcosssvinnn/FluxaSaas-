@@ -3394,7 +3394,20 @@ function _orcEdicaoRegistrar(id){
   if(!id||String(id).startsWith('local_')) return; // local_* já é reenviado inteiro pelo _reenviarOrcamentosLocais
   const m=_orcPendLer(); m[id]=Date.now(); _orcPendSalvar(m);
 }
-async function _orcEdicaoEnviar(id, avisar){
+// Uma edição por orçamento de cada vez: antes, abrir o app disparava o mesmo
+// reenvio por vários caminhos ao mesmo tempo (loadHist, sync automático, voltar
+// pro app) e o mesmo orçamento subia 7 vezes em paralelo — lento e arriscado.
+const _orcEdicaoEmVoo=new Map();
+function _orcEdicaoEnviar(id, avisar){
+  const ant=_orcEdicaoEmVoo.get(id);
+  // Já tem um envio em andamento: espera ele e manda de novo só se ainda houver
+  // edição pendente (ex.: o usuário salvou outra vez no meio).
+  const p=(ant?ant.catch(()=>{}).then(()=>_orcEdicaoEnviarAgora(id, avisar)):_orcEdicaoEnviarAgora(id, avisar))
+    .finally(()=>{ if(_orcEdicaoEmVoo.get(id)===p) _orcEdicaoEmVoo.delete(id); });
+  _orcEdicaoEmVoo.set(id,p);
+  return p;
+}
+async function _orcEdicaoEnviarAgora(id, avisar){
   const m=_orcPendLer(); const carimbo=m[id]; if(!carimbo) return true;
   if(!(dbOk&&db)){ if(avisar) toast('📴 Sem conexão — a edição ficou salva neste aparelho e sobe quando a internet voltar.'); return false; }
   const rec=(todosOrc||[]).find(x=>x.id===id)||lsOrcLer().find(x=>x.id===id);
@@ -3417,7 +3430,10 @@ async function _orcEdicaoEnviar(id, avisar){
 }
 async function _orcEdicoesReenviar(){
   let ok=true;
-  for(const id of Object.keys(_orcPendLer())){ if(!(await _orcEdicaoEnviar(id,false))) ok=false; }
+  for(const id of Object.keys(_orcPendLer())){
+    if(_orcEdicaoEmVoo.has(id)) continue; // já está subindo
+    if(!(await _orcEdicaoEnviar(id,false))) ok=false;
+  }
   return ok;
 }
 
@@ -5502,10 +5518,23 @@ async function salvarPagamento(){
 // Reenvia ao banco OS que ficaram presas só no aparelho (id local_*) — mesma lógica
 // de _reenviarOrcamentosLocais (achado de auditoria: OS não tinha esse reenvio,
 // diferente de orçamento/vistoria/agendamento — ficava presa pra sempre no aparelho).
+// Trava: loadOSHist e o sync automático chamavam isto ao mesmo tempo e a mesma
+// OS local podia ser gravada 2+ vezes no banco (duplicada).
+let _reenvioOSRodando=false;
 async function _reenviarOSLocais(soLocal){
   if(!dbOk||!db||!soLocal||!soLocal.length) return false;
+  if(_reenvioOSRodando) return false;
+  _reenvioOSRodando=true;
+  try{ return await _reenviarOSLocaisAgora(soLocal); }
+  finally{ _reenvioOSRodando=false; }
+}
+async function _reenviarOSLocaisAgora(soLocal){
   let mudou=false;
-  for(const rec of soLocal){
+  for(const rec0 of soLocal){
+    // Relê do aparelho: outro reenvio pode já ter gravado esta OS (id trocado)
+    const atual=JSON.parse(ls('fluxa_os_hist')||'[]').find(x=>x.id===rec0.id);
+    if(!atual || !(String(atual.id).startsWith('local_')||atual._pendUpd)) continue;
+    const rec=atual;
     try{
       // Sobe as fotos base64 pro Storage ANTES de enviar. Sem isto, o reenvio ia
       // com a base64 INTEIRA no payload (MBs) e o insert/update falhava/timeout,
@@ -16830,13 +16859,31 @@ function orcTemEntregaPendente(orc){
 // trava a linha do orçamento (FOR UPDATE), então uma 2ª chamada concorrente
 // espera a 1ª terminar e lê o estado já atualizado. Offline (ou se a RPC
 // falhar) cai no cálculo local antigo, como fallback.
+// Orçamento sem produto do estoque e sem reserva antiga não mexe no estoque —
+// antes, cada edição de qualquer orçamento chamava o servidor e recarregava o
+// estoque inteiro (chegou a 20 recargas seguidas ao abrir o app).
+function _orcMexeNoEstoque(orc){
+  if((orc.servicos||[]).some(s=>s&&s.produto_id)) return true;
+  const ref=':orc:'+orc.id;
+  return (typeof todosMovEstoque!=='undefined'?todosMovEstoque:[]).some(m=>m&&String(m.ref||'').includes(ref));
+}
+let _estoqueRecargaTimer=null, _estoqueRecargaPromise=null;
+function _recarregarEstoqueLogo(){
+  if(_estoqueRecargaPromise) return _estoqueRecargaPromise;
+  _estoqueRecargaPromise=new Promise(res=>{
+    clearTimeout(_estoqueRecargaTimer);
+    _estoqueRecargaTimer=setTimeout(()=>{ Promise.resolve(loadEstoque()).catch(e=>console.warn('[estoque recarga]', e?.message||e)).finally(()=>{ _estoqueRecargaPromise=null; res(); }); }, 600);
+  });
+  return _estoqueRecargaPromise;
+}
 async function sincronizarReservaOrcamento(orc){
   if(!orc||!orc.id) return;
+  if(!_orcMexeNoEstoque(orc)) return;
   if(dbOk && db && !String(orc.id).startsWith('local_')){
     try{
       const {error} = await db.rpc('rpc_sincronizar_reserva_orcamento', {p_orc_id: orc.id});
       if(error) throw error;
-      await loadEstoque();
+      await _recarregarEstoqueLogo();
       return;
     }catch(e){ console.warn('[sincronizarReservaOrcamento RPC]', e?.message||e); }
   }
