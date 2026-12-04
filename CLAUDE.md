@@ -4064,3 +4064,42 @@ o teste usou imagem simulada.
   cards (uma por marca) e piscinas grandes usam 2–3 máquinas iguais (ex.: 10x5 sem capa vento forte = 2 × FTi-125).
   Os casos 3 e 4 do briefing citam KOBC-L/Nautilus/BR: com o catálogo inteiro (`soComFoto:false`) continuam batendo.
 **Publicado em 29/11/2026:** PR #7 na `dev`, `main` em `b8999df`, Netlify deploy `6b0caf2ebfc86f1ce9ef13db`; conferido no ar (soComFoto true, 13 fotos no catálogo, cards só Komeco G2/Fromtherm FTi). As fotos em si (CDN do ML) não deu pra ver daqui; o Marcos confere no celular.
+
+## Sessão 2026-12-03 — bugs de orçamento + Parceiros/bonificação + "aguardando" + Google Agenda (branch `claude/correcoes-e-parceiros`)
+
+Pedido do Marcos: arrumar os bugs antes de mexer na parte de orçamento por IA. sw `v114→v115`.
+
+**Bugs corrigidos**
+- **Preço errado (orçamento do Júnior):** `parseFloat("1.490")` = 1,49. Novo `numBR(v)` (lê "1.490", "1.490,00", "149,5", "0.500") e `numParaCampo(v)` (escreve de volta no campo com vírgula). Usado em todos os campos de dinheiro: preço do item, desconto, entrada, baixa, venda balcão, produto (preço/custo), custo do movimento, importação, calculadora/gestão.
+- **"Editei e voltou":** a edição subia em background sem aviso e o `loadHist` seguinte sobrescrevia com a linha velha do banco. Agora toda edição vira "pendente" (`fluxa_orc_edit_pend`, `_orcEdicaoRegistrar/_orcEdicaoEnviar/_orcEdicoesReenviar`): o merge do `loadHist` mantém os campos locais enquanto a edição não sobe, reenvio no sync de 90 s/visibilidade, toast quando falha, conta no indicador de sincronização. Campos em `_ORC_CAMPOS_EDIT`.
+- **Desconto em % voltava como R$:** grava `desconto_tipo`/`desconto_valor`; `_orcRestaurarDesconto(o)` em abrir/duplicar.
+- **Gráfico de faturamento:** aprovado conta no mês da `data_aprovacao`; nova série verde "Recebido" (parcelas pagas).
+- **Card "Bem-vinda… vamos configurar":** some com ≥3 orçamentos; "dispensar" agora vale pra empresa (`CFG.onboarding_dispensado`), não só pro aparelho.
+- **Mobile:** KPIs do Histórico vazavam 63 px pra direita (grid `1fr` sem `min-width:0`) — corrigido.
+
+**Parceiros e bonificação** (flag `gestao`): tabela `parceiros` (bonificação por parceiro: % do aprovado, valor fixo ou nenhuma). No orçamento, origem "Parceiro / Construtora" ou "Indicação" mostra "Quem indicou?" + "+ Novo" (`orc-parceiro`, grava `parceiro_id`). Gestão → aba **🤝 Parceiros**: indicações, aprovadas, vendido, bonificação a pagar/paga, botão "✓ Paguei" (grava `bonificacao_paga_em/valor` no orçamento pelo caminho seguro `_orcPatchSeguro`). Histórico mostra "🤝 nome".
+
+**Aprovado aguardando:** "⏸ Ainda não dá pra agendar" (cartão do orçamento, botão ⏸ no histórico, e no modal de aprovação) com motivo (equipamento / cliente definir data / entrada / outro) + previsão. Sai do alerta "sem OS" e do lote de agendamento, continua no KPI "Aprovado sem OS" ("· N aguardando"); vira urgente quando a previsão passa; limpa sozinho ao criar a OS.
+
+**Google Agenda:** botão "📅 Pôr no Google Agenda" (cartão do orçamento com OS agendada + "📅 Agenda" no Hist. OS) abre o "criar evento" do Google preenchido (`_gcalLinkOS`: título, data/hora com 2 h ou `duracao_min`, técnico, serviços, endereço). Sem OAuth — usa a conta Google logada no aparelho. Sincronização automática (sem clicar) exigiria OAuth/Edge Function — fica pra depois.
+
+**Migração `setup-v2-delta47.sql` — APLICADA em 03/12/2026** pelo conector Supabase do claude.ai (verificado: 7 colunas, RLS ligada, 4 policies, anon lê 0). Policies no padrão `meu_perfil(empresa_id)` (igual leads_site/orcamentos): tabela `parceiros` com RLS (vendas lê/cadastra, gestor edita) + colunas em `orcamentos` (`parceiro_id`, `bonificacao_paga_em/valor`, `desconto_tipo/valor`, `aguardando_motivo/previsao`). Até rodar, os wrappers tiram as colunas e os parceiros ficam só no aparelho (reenviados no `loadParceiros` depois).
+
+Testado com Playwright (offline, 1280 e 375 px): bonificação 5% de 1.490 = 74,50; marcar pago; seletor no form (abrir/novo/duplicar); cartões aguardando/agendada; link do Google Agenda; sem erro de console; sem rolagem lateral. Falta teste logado de verdade.
+
+**Acesso ao banco nas sessões na nuvem:** desde 03/12/2026 o conector **Supabase** está ligado no claude.ai — o Claude roda SQL/migração direto (`mcp__Supabase__execute_sql` / `apply_migration`, projeto `auoklaiffalbdgazrbdu`), sem PAT e sem pedir pro Marcos.
+
+✅ **Corrigido em 03/12/2026 (`setup-v2-delta48.sql`, aplicado):** policies de `recebimentos` (delta35) e `vistoria_rascunhos` (delta34) usavam `empresa_id IN (SELECT empresa_id FROM minhas_empresas())` — `minhas_empresas()` devolve `SETOF uuid` sem coluna `empresa_id`, então o Postgres resolvia pra coluna da própria tabela e o filtro de empresa virava sempre verdadeiro. Em `recebimentos` o `meu_perfil()` segurava; em **`vistoria_rascunhos` não havia segunda trava (qualquer usuário de qualquer empresa lia/gravava rascunho alheio)** — com 1 empresa e 0 rascunhos no banco, nada exposto. Trocado pra `SELECT minhas_empresas()`. Testado simulando sessão: dono vê 3 recebimentos e grava rascunho; usuário de fora vê 0 e não grava. **Regra:** nunca escrever `SELECT empresa_id FROM minhas_empresas()` — o certo é `SELECT minhas_empresas()` (ou só `meu_perfil(empresa_id)`).
+
+### Login: UMA tela de acesso (03/12/2026, sw v115→v116)
+Reclamação do Marcos: "duas telas de login, uma com nome + 4 números, outra com e-mail + senha". Causas achadas:
+- `esconderTelaAuth()` MOSTRAVA a etapa nome+PIN — no boot com sessão ela piscava enquanto o auto-login rodava.
+- Fallbacks (boot sem auto-login, `authSubmit` sem vínculo, `escolherEmpresa` com >1 empresa, `fazerLogout`) caíam no nome+PIN.
+- `_bootstrapTecnico` abria o nome+PIN sozinho a partir do cache do aparelho.
+- Depois de entrar por e-mail vindo da tela de login, o boot tinha parado cedo (`semSessaoDeConta`) e nada carregava/navegava.
+Regra nova: **a tela de acesso é sempre e-mail+senha**. Nome+PIN só (a) pelo link do funcionário `#e/<slug>` ou (b) pelo
+link "Sou funcionário · entrar com nome e PIN" na própria tela de conta, que só aparece se o aparelho conhece a empresa e
+ela não está em `login_simples` (`_podeLoginFuncionario`, lê `fluxa:<emp>:empresa_cfg` direto). `fazerLogout` = `authLogout`
+(sai da conta e recarrega); menu "Trocar usuário" virou "Sair". Depois de entrar por e-mail com o boot incompleto, recarrega
+(`window._bootIncompleto`). "Gestor" genérico (PIN da empresa) só no modo antigo (`auth_perfil=false`). Auto-login guarda o
+último vínculo (`fluxa_membro_cache`) pra abrir sem internet.

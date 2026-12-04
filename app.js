@@ -333,26 +333,10 @@ function atualizarBadgeUsuario(){
 }
 
 function fazerLogout(){
-  const _sbLogout=document.getElementById('sidebar');
-  if(_sbLogout){ _sbLogout.classList.add('s-hidden'); }
-  closeSidebar();
-  document.body.classList.add('no-sbar');
-  clearSessao();
-  // Opção A (flag on): a persona é uma SESSÃO real → trocar de usuário encerra a
-  // sessão do funcionário. (Voltar a ser o dono/gestor = login pela conta, e-mail+senha.)
-  if((_authPerfilAtivo()||_loginSimples()) && db){ try{ db.auth.signOut(); authUser=null; }catch(e){ console.warn('[fazerLogout:signOut]', e?.message||e); } }
-  loginUserSelecionado=null;
-  // Login simples: sair = voltar pra UMA tela só (e-mail+senha), sem nome+PIN.
-  if(_loginSimples()){ mostrarTelaAuth(); return; }
-  // Resetar passos
-  const su=document.getElementById('login-step-users');
-  const sp=document.getElementById('login-step-pin');
-  const sl=document.getElementById('login-step-loja');
-  if(su) su.style.display='';
-  if(sp) sp.classList.remove('show');
-  if(sl) sl.classList.remove('show');
-  document.getElementById('login-overlay').style.display='flex';
-  renderLoginUsers();
+  // Sair é sempre sair da conta: encerra a sessão e volta pra tela de acesso
+  // ÚNICA (e-mail+senha). Recarregar limpa a memória (sem vazar dados entre pessoas).
+  try{ closeSidebar(); }catch(e){ console.warn('[fazerLogout]', e?.message||e); }
+  authLogout();
 }
 
 // ══════════════════════════════════════════════════
@@ -456,7 +440,7 @@ async function _loginRealFuncionario(usuarioId, pin, authVer){
 // empresa por link (#e/<slug>) ou por cache de um login anterior, e mostra a etapa
 // nome+PIN direto (em vez da tela de conta e-mail/senha). Retorna true se conseguiu.
 // Só nomes vêm do servidor (usuarios_para_login, sem PIN). Ver docs/opcao-a-fase2.md.
-async function _bootstrapTecnico(){
+async function _bootstrapTecnico(forcar){
   if(!_authPerfilAtivo() || !db) return false;
   try{
     let empId=null, empSlug=null, empNome=null, branding=null;
@@ -466,7 +450,7 @@ async function _bootstrapTecnico(){
       if(error || !data || !data.length) return false;
       empId=data[0].id; empSlug=m[1]; empNome=data[0].nome; branding=data[0].branding||{};
       try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
-    } else if(ls('fluxa_empresa_id') && ls('fluxa_empresa_slug')){
+    } else if(forcar && ls('fluxa_empresa_id') && ls('fluxa_empresa_slug')){
       empId=ls('fluxa_empresa_id'); empSlug=ls('fluxa_empresa_slug');
       try{ const c=JSON.parse(ls('empresa_cfg')||'{}'); empNome=c.nome; branding={nome:c.nome,appName:c.appName,cor:c.cor,cor2:c.cor2,tagline:c.tagline,logoB64:c.logoB64,sub:c.sub}; }catch(e){}
     } else return false;
@@ -516,12 +500,42 @@ function mostrarTelaAuth(){
   const u=document.getElementById('login-step-users'); if(u) u.style.display='none';
   const sl=document.getElementById('login-step-loja'); if(sl) sl.classList.remove('show');
   const r=document.getElementById('login-step-recuperar'); if(r) r.style.display='none';
+  const fl=document.getElementById('auth-func-wrap'); if(fl) fl.style.display=_podeLoginFuncionario()?'':'none';
   document.getElementById('login-overlay').style.display='flex';
+}
+// O link "Sou funcionário (nome + PIN)" só aparece quando faz sentido: aparelho
+// que já conhece a empresa, empresa que usa funcionários internos e não está
+// em "login simples". Lê do cache porque roda antes do contexto carregar.
+function _podeLoginFuncionario(){
+  try{
+    const emp=localStorage.getItem('fluxa_empresa_id');
+    if(!emp || !localStorage.getItem('fluxa_empresa_slug')) return false;
+    // Lê o cache da empresa direto pela chave dela (EMPRESA_ID pode estar vazio aqui).
+    const cfg=JSON.parse(localStorage.getItem('fluxa:'+emp+':empresa_cfg')||'null');
+    if(!cfg) return false; // sem saber a regra da empresa, não oferece o atalho
+    const flags=cfg.flags||{};
+    return !flags.login_simples && flags.auth_perfil!==false;
+  }catch(e){ console.warn('[podeLoginFuncionario]', e?.message||e); return false; }
+}
+async function entrarComoFuncionario(){
+  const err=document.getElementById('auth-err'); if(err) err.textContent='';
+  if(authUser && !_authPerfilAtivo()){
+    // Modo antigo (personas sob a conta do dono): troca de persona direto.
+    try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
+    mostrarTelaFuncionario(); renderLoginUsers(); return;
+  }
+  if(!(await _bootstrapTecnico(true))){ if(err) err.textContent='Não deu pra abrir o acesso de funcionário agora. Confira a internet ou entre com e-mail.'; }
 }
 // Esconde a tela de conta e revela a etapa interna (usuário + PIN).
 function esconderTelaAuth(){
+  // Só esconde a tela de conta. NÃO mostra mais o nome+PIN aqui: no boot isso
+  // fazia a "segunda tela de login" piscar enquanto o auto-login ainda rodava.
+  const a=document.getElementById('login-step-auth'); if(a) a.style.display='none';
+}
+function mostrarTelaFuncionario(){
   const a=document.getElementById('login-step-auth'); if(a) a.style.display='none';
   const u=document.getElementById('login-step-users'); if(u) u.style.display='';
+  document.getElementById('login-overlay').style.display='flex';
 }
 
 function authToggleModo(){
@@ -596,12 +610,13 @@ async function authSubmit(){
     // Quem autenticou com e-mail+senha já provou quem é — entra direto como
     // gestor da empresa, sem passar pela tela de PIN interno (essa é só para
     // perfis criados DEPOIS pelo gestor: vendas/técnico/gestores adicionais).
-    if(await _autoLoginMembroDaConta()) return;
-    // Login simples: nunca cai no nome+PIN. Se o vínculo de membro falhar (raro),
-    // mostra a própria tela de conta com um aviso em vez da etapa interna.
-    if(_loginSimples()){ mostrarTelaAuth(); err.textContent='Não foi possível entrar nesta empresa com esta conta.'; return; }
-    try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
-    renderLoginUsers();
+    if(await _autoLoginMembroDaConta()){
+      // O boot tinha parado na tela de login (sem carregar dados nem abrir tela).
+      // Recarrega: a conta já está salva, então entra direto e carrega tudo.
+      if(window._bootIncompleto){ setTimeout(()=>location.reload(), 50); }
+      return;
+    }
+    mostrarTelaAuth(); err.textContent='Esta conta não tem acesso a esta empresa. Fale com o responsável.';
   }catch(e){
     console.warn('[authSubmit]', e?.message||e);
     err.textContent=_msgAuthErro(e);
@@ -881,9 +896,14 @@ async function escolherEmpresa(id){
   const emp=_empresasDisponiveis.find(e=>e.id===id); if(!emp) return;
   await _ativarEmpresa(emp);
   const sl=document.getElementById('login-step-loja'); if(sl) sl.classList.remove('show');
-  esconderTelaAuth();
-  try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
-  renderLoginUsers();
+  // Quem escolheu a empresa já entrou com e-mail+senha: entra direto (sem PIN).
+  if(await _autoLoginMembroDaConta()){
+    if(window._bootIncompleto){ setTimeout(()=>location.reload(), 50); }
+    else go(_telaInicialPerfil(getSessao()));
+    return;
+  }
+  mostrarTelaAuth();
+  const _ae=document.getElementById('auth-err'); if(_ae) _ae.textContent='Esta conta não tem acesso a essa empresa.';
 }
 
 // ══════════════════════════════════════════════════
@@ -1143,7 +1163,9 @@ function renderLoginUsers(){
   _loginUsersCache = todosUsuarios.filter(u=>u.ativo!==false);
   // Adiciona gestor legado se não houver master/gestor individual
   const temIndividual = _loginUsersCache.some(u=>u.perfil==='master'||u.perfil==='gestor');
-  if(!temIndividual) _loginUsersCache.push({id:'__gestor__',nome:'Gestor',perfil:'gestor',loja_id:null,loja_nome:null,pin:null});
+  // "Gestor" genérico (PIN da empresa) só no modo antigo, em que as personas
+  // rodam sob a conta do dono. No login por pessoa o dono entra pelo e-mail.
+  if(!temIndividual && authUser && !_authPerfilAtivo()) _loginUsersCache.push({id:'__gestor__',nome:'Gestor',perfil:'gestor',loja_id:null,loja_nome:null,pin:null});
   // Atualiza sugestões se o input já tem texto
   const inp = document.getElementById('login-nome-input');
   if(inp && inp.value.trim()) loginNomeInput(inp.value);
@@ -1590,6 +1612,7 @@ function lsOrcProxNum(){ return lsOrcLer().reduce((a,o)=>Math.max(a,o.numero||0)
     // de tenant deve rodar aqui (sem empresa, sem conectar/sincronizar banco) —
     // era isso que gerava "acesso restrito" e avisos de UUID nulo na tela de login.
     semSessaoDeConta = true;
+    window._bootIncompleto = true; // o boot parou na tela de login: depois de entrar, recarrega pro boot completo
     // Técnico no próprio aparelho (link #e/<slug> ou cache): mostra nome+PIN direto.
     // Senão, tela de conta (e-mail/senha) normal.
     if(!(await _bootstrapTecnico())) mostrarTelaAuth();
@@ -1623,13 +1646,13 @@ function lsOrcProxNum(){ return lsOrcLer().reduce((a,o)=>Math.max(a,o.numero||0)
         // Sessão interna (sessionStorage) não sobrevive a fechar a aba, mas a
         // conta (Supabase Auth) sim — quem já provou quem é por e-mail+senha
         // entra direto como membro da empresa, sem PIN.
-      } else if(_loginSimples()){
-        // Login simples: UMA tela só (e-mail+senha), nunca nome+PIN.
-        mostrarTelaAuth();
       } else {
-        try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
-        renderLoginUsers();
-        document.getElementById('login-overlay').style.display='flex';
+        // Tela de acesso ÚNICA. (Antes caía no nome+PIN — a "segunda tela de login".)
+        mostrarTelaAuth();
+        const _ae=document.getElementById('auth-err');
+        if(_ae && authUser) _ae.textContent = navigator.onLine===false
+          ? 'Sem internet agora. Conecte e entre de novo.'
+          : 'Entre de novo com seu e-mail e senha.';
       }
     }
   }
@@ -2185,7 +2208,7 @@ function setDbSt(ok, txt){
 // SALVO (nada pendente) · SALVANDO (sync em curso) · PENDENTE (espera conexão).
 function _syncPendentes(){
   const p={};
-  try{ p.orcamentos=(todosOrc||[]).filter(o=>String(o.id).startsWith('local_')).length; }catch(e){}
+  try{ p.orcamentos=(todosOrc||[]).filter(o=>String(o.id).startsWith('local_')).length+Object.keys(_orcPendLer()).length; }catch(e){ console.warn('[syncPendentes] orc', e?.message||e); }
   try{ p.os=(todosOS||[]).filter(o=>String(o.id).startsWith('local_')).length; }catch(e){}
   try{ p.vistorias=((typeof lsVisLer==='function'?lsVisLer():[])||[]).filter(v=>v&&v._pendingSync===true).length; }catch(e){}
   try{ p.locais=((typeof locaisVistoria!=='undefined'?locaisVistoria:[])||[]).filter(l=>l&&l._pendingSync===true).length; }catch(e){}
@@ -2341,6 +2364,7 @@ function go(p){
   if(p==='crm'){ if(!_crmAtivo()){ toast('Funil desativado para esta empresa.'); go('painel'); return; } loadOSHist(); renderCRM(); loadLeadsSite(); }
   if(p==='gestao'){ if(!flagAtiva('gestao')||!eGestor()){ toast('Acesso não disponível.'); go('painel'); return; } loadGestao(); }
   if(p==='form'){
+    if(flagAtiva('gestao')) _parcGarantirCarregado();
     // Restaura rascunho APENAS quando se navega direto para a tela (nav/menu).
     // Nunca ao editar (abrirOrc), criar novo (novoOrc) ou duplicar — esses fluxos
     // já preencheram os campos e o rascunho antigo sobrescrevia com dados de outro orçamento.
@@ -2496,6 +2520,100 @@ async function criarOSjunto(dados, orcNum){
   }catch(e){ console.error('criarOSjunto:',e); toast('⚠️ Erro ao gerar o documento: '+e.message); }
 }
 
+// ══════════════════════════════════════════════════
+//  APROVADO "AGUARDANDO" + GOOGLE AGENDA — delta47
+// ══════════════════════════════════════════════════
+// Nem todo aprovado dá pra agendar na hora (equipamento chegando, cliente vai
+// definir a data, esperando a entrada). Marcar como "aguardando" tira o
+// orçamento do alerta "sem OS" sem perder ele de vista: fica com o motivo e a
+// previsão, e volta a pedir atenção quando a previsão passa.
+const _AGUARD_MOTIVOS=['Aguardando equipamento chegar','Cliente vai definir a data','Aguardando pagamento da entrada'];
+function _orcAguardando(o){ return !!(o && o.status==='aprovado' && o.aguardando_motivo); }
+function _orcAguardandoVencido(o){ return _orcAguardando(o) && o.aguardando_previsao && o.aguardando_previsao<_hojeLocal(); }
+function abrirAguardandoOrc(id){
+  const o=(todosOrc||[]).find(x=>x.id===id); if(!o) return;
+  const mid='rd-modal-aguard';
+  const atual=o.aguardando_motivo||'';
+  const ehOutro=atual&&!_AGUARD_MOTIVOS.includes(atual);
+  abrirModal({id:mid, corpo:`
+    <div class="rd-modal-title">Ainda não dá pra agendar</div>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:10px">#${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(o.cliente||'')}. Fica separado como "aguardando" e não entra no alerta de "sem OS".</div>
+    <div class="fl"><label>Por quê?</label><select id="aguard-motivo" onchange="document.getElementById('aguard-outro-wrap').style.display=this.value==='outro'?'':'none'">
+      ${_AGUARD_MOTIVOS.map(m=>`<option value="${esc(m)}"${m===atual?' selected':''}>${esc(m)}</option>`).join('')}
+      <option value="outro"${ehOutro?' selected':''}>Outro motivo</option></select></div>
+    <div class="fl" id="aguard-outro-wrap" style="${ehOutro?'':'display:none'}"><label>Qual?</label><input id="aguard-outro" type="text" maxlength="80" value="${esc(ehOutro?atual:'')}"></div>
+    <div class="fl"><label>Previsão (quando voltar a olhar)</label><input id="aguard-prev" type="date" value="${esc(o.aguardando_previsao||'')}"></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap">
+      <div>${atual?`<button type="button" class="rd-btn rd-btn-secondary" onclick="orcTirarAguardando('${esc(id)}')">Tirar de aguardando</button>`:''}</div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="rd-btn rd-btn-secondary" onclick="fecharModalGenerico('${mid}')">Cancelar</button>
+        <button type="button" class="rd-btn rd-btn-primary" id="aguard-ok">Salvar</button>
+      </div>
+    </div>`});
+  document.getElementById('aguard-ok').onclick=()=>{
+    let motivo=gV('aguard-motivo');
+    if(motivo==='outro') motivo=(gV('aguard-outro')||'').trim();
+    if(!motivo){ toast('⚠️ Escreva o motivo'); return; }
+    _orcPatchSeguro(id, {aguardando_motivo:motivo, aguardando_previsao:gV('aguard-prev')||null});
+    fecharModalGenerico(mid);
+    toast('⏸ Marcado como aguardando');
+    _orcAposMudarAguardando(id);
+  };
+}
+function orcTirarAguardando(id){
+  _orcPatchSeguro(id, {aguardando_motivo:null, aguardando_previsao:null});
+  fecharModalGenerico('rd-modal-aguard');
+  toast('Voltou pra lista de "sem OS"');
+  _orcAposMudarAguardando(id);
+}
+function _orcAposMudarAguardando(id){
+  const o=(todosOrc||[]).find(x=>x.id===id);
+  if(o && editId===id){ try{ _orcMontarCartaoOS(o); }catch(e){ console.warn('[aguard cartao]', e?.message||e); } }
+  if(document.getElementById('page-history')?.classList.contains('on')){ try{ renderTabela(); }catch(e){ console.warn('[aguard tabela]', e?.message||e); } }
+}
+function _aprovOSAguardar(){
+  const id=document.getElementById('aprov-os-orc-id')?.value;
+  fecharAprovOS();
+  if(id) setTimeout(()=>abrirAguardandoOrc(id), 380);
+}
+
+// Google Agenda: abre o "criar evento" do Google já preenchido (sem
+// integração/OAuth — funciona com a conta Google que estiver logada no
+// celular/computador). Hora vazia = evento de dia inteiro.
+function _gcalLinkOS(os){
+  if(!os) return '';
+  const p2=n=>String(n).padStart(2,'0');
+  const dia=(os.data_servico||'').slice(0,10);
+  let dates='';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(dia)){
+    const ymd=dia.replace(/-/g,'');
+    const hm=/^(\d{1,2}):(\d{2})/.exec(os.hora||'');
+    if(hm){
+      const ini=new Date(dia+'T'+p2(hm[1])+':'+hm[2]+':00');
+      const fim=new Date(ini.getTime()+(parseInt(os.duracao_min)||120)*60000);
+      const fmt=d=>d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00';
+      dates=fmt(ini)+'/'+fmt(fim);
+    }else{
+      const d2=new Date(dia+'T12:00:00'); d2.setDate(d2.getDate()+1);
+      dates=ymd+'/'+d2.getFullYear()+p2(d2.getMonth()+1)+p2(d2.getDate());
+    }
+  }
+  const svcs=(os.servicos||[]).map(s=>'• '+(s.desc||s.d||'')).filter(x=>x.length>2);
+  const num='OS #'+String(os.numero||'').padStart(3,'0');
+  const titulo=(svcs.length?String((os.servicos[0].desc||os.servicos[0].d||'')).slice(0,50):'Serviço')+' — '+(os.cliente||'');
+  const det=[num, os.tecnico?'Técnico: '+os.tecnico:'', os.tel_cliente?'Tel: '+os.tel_cliente:'', svcs.length?'':'', ...svcs].filter(Boolean).join('\n');
+  const q=new URLSearchParams({action:'TEMPLATE', text:titulo, details:det, location:os.local_servico||'', ctz:'America/Sao_Paulo'});
+  if(dates) q.set('dates', dates);
+  return 'https://calendar.google.com/calendar/render?'+q.toString();
+}
+function abrirGoogleAgendaOS(osId){
+  const os=(todosOS||[]).find(x=>String(x.id)===String(osId));
+  if(!os){ toast('⚠️ OS não encontrada'); return; }
+  if(!os.data_servico) toast('Essa OS ainda não tem data — o evento vai abrir sem data.');
+  const w=window.open(_gcalLinkOS(os), '_blank', 'noopener');
+  if(!w) location.href=_gcalLinkOS(os);
+}
+
 // ── Modal: Criar OS a partir da aprovação do orçamento ──
 function _perguntarCriarOS(orc){
   document.getElementById('aprov-os-orc-id').value=orc.id;
@@ -2552,6 +2670,8 @@ async function _criarOSDeOrcamento(orc, data, hora, tec, opts){
     numStr=String(n).padStart(3,'0'); offline=true;
   }
   logAcao('os_criada',`#${numStr} via ${opts.origem||'aprovação'} do orçamento #${String(orc.numero||'?').padStart(3,'0')}`);
+  // Agendou: não está mais "aguardando".
+  if(orc.aguardando_motivo){ try{ _orcPatchSeguro(orc.id, {aguardando_motivo:null, aguardando_previsao:null}); }catch(e){ console.warn('[aguard limpar]', e?.message||e); } }
   return {numStr, offline, id};
 }
 // "Serviço feito sem OS": aprovei, fiz, e quero mandar o relatório agora.
@@ -2610,7 +2730,8 @@ async function criarOSdeAprovacao(){
 function _limparCamposOrc(){
   editId=null; fotosB64=[];
   svcs=[{id:Date.now(),d:'',p:''}];
-  ['cli','cli-id','loc','tel-cli','cpf-cli','cnpj-cli','obs','escopo','data-svc','data-orc','nota-interna','origem-cli','origem-cli-outro','pag-parcelas','pag-entrada'].forEach(id=>setV(id,''));
+  ['cli','cli-id','loc','tel-cli','cpf-cli','cnpj-cli','obs','escopo','data-svc','data-orc','nota-interna','origem-cli','origem-cli-outro','orc-parceiro','pag-parcelas','pag-entrada'].forEach(id=>setV(id,''));
+  { const pw=document.getElementById('orc-parceiro-wrap'); if(pw) pw.style.display='none'; }
   updOrigemCli();
   setV('pag','A combinar'); setV('val','5'); setV('disc-v',''); setV('disc-t','R$');
   setV('orc-loja', lojaAtiva||LOJA_PADRAO_ID);
@@ -2674,7 +2795,7 @@ function editPP(d){
 }
 function savePP(d,inp){
   const k=safeKey(d), disp=document.getElementById('pd-'+k);
-  const v=parseFloat(inp.value.replace(',','.'))||0;
+  const v=numBR(inp.value);
   salvarPrecoPreset(d,v>0?String(v):'');
   inp.style.display='none';
   if(disp){ disp.style.display=''; if(v>0){disp.textContent=brl(v);disp.classList.remove('empty');}else{disp.textContent='Definir preço';disp.classList.add('empty');} }
@@ -2712,14 +2833,13 @@ function renderSvcs(){
 function updSvc(inp){ const s=svcs.find(x=>x.id===parseFloat(inp.dataset.id)); if(s) s[inp.dataset.f]=inp.value; upd(); }
 function updSvcQty(inp){ const s=svcs.find(x=>x.id===parseFloat(inp.dataset.id)); if(s){ s.qty=parseInt(inp.value)||1; renderSvcs(); upd(); } }
 function updSvcP(inp){
-  const raw=inp.value.replace(',','.').replace(/[^\d.]/g,'');
+  const v=numBR(inp.value);
   const s=svcs.find(x=>x.id===parseFloat(inp.dataset.id));
-  if(s) s.p=raw||'';
+  if(s) s.p=v>0?String(v):'';
   upd();
 }
 function fmtP(inp){
-  const raw=inp.value.replace(',','.').replace(/[^\d.]/g,'');
-  const v=parseFloat(raw)||0;
+  const v=numBR(inp.value);
   const s=svcs.find(x=>x.id===parseFloat(inp.dataset.id));
   if(s) s.p=v>0?String(v):'';
   inp.value=v>0?v.toFixed(2).replace('.',','):'';
@@ -2853,9 +2973,25 @@ function removerFotoOrc(idx){
 //  CÁLCULOS
 // ──────────────────────────────────────────────────
 function sub(){ return svcs.reduce((a,s)=>a+gP(s),0); }
-function disc(st){ const v=parseFloat(gV('disc-v'))||0,t=gV('disc-t'); if(v<=0) return 0; return t==='%'?st*v/100:Math.min(v,st); }
+function disc(st){ const v=numBR(gV('disc-v')),t=gV('disc-t'); if(v<=0) return 0; return t==='%'?st*v/100:Math.min(v,st); }
 function tot(){ const s=sub(); return Math.max(0,s-disc(s)); }
 function brl(v){ return 'R$ '+v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+// Lê valor digitado no padrão brasileiro. Antes, "1.490" ou "1.490,00" virava 1,49
+// (trocava só a 1ª vírgula e o parseFloat parava no 2º ponto). Regras:
+// com vírgula → pontos são milhar ("1.490,50"→1490.5); sem vírgula → vários pontos
+// = milhar ("1.000.000"); um ponto seguido de exatamente 3 dígitos = milhar
+// ("1.490"→1490); senão é decimal ("149.5"→149.5, "0.500"→0.5).
+function numBR(v){
+  if(typeof v==='number') return isFinite(v)?v:0;
+  let s=String(v==null?'':v).trim().replace(/[^\d.,-]/g,'');
+  if(!s) return 0;
+  if(s.indexOf(',')>=0){ s=s.replace(/\./g,''); const i=s.lastIndexOf(','); s=s.slice(0,i).replace(/,/g,'')+'.'+s.slice(i+1); }
+  else { const pt=s.split('.'); if(pt.length>2) s=pt.join(''); else if(pt.length===2 && pt[1].length===3 && /[1-9]/.test(pt[0])) s=pt.join(''); }
+  const n=parseFloat(s); return isFinite(n)?n:0;
+}
+// Número → texto pra campo editável ("1490.5" → "1490,50"); nunca com ponto,
+// senão o numBR leria "12.345" (desconto quebrado) como milhar ao reabrir.
+function numParaCampo(v,casas){ const n=numBR(v); if(!n) return ''; return casas==null?String(n).replace('.',','):n.toFixed(casas).replace('.',','); }
 
 // ──────────────────────────────────────────────────
 //  ATUALIZAR UI
@@ -2873,7 +3009,7 @@ function updPag(){
   if(fParc) fParc.style.display=temParc?'block':'none';
 }
 function formatPagamento(pag, total){
-  const entrada=parseFloat((gV('pag-entrada')||'0').replace(',','.'))||0;
+  const entrada=numBR(gV('pag-entrada'));
   const parcelas=parseInt(gV('pag-parcelas'))||2;
   if(pag==='boleto-parc'){
     const vParc=total/parcelas;
@@ -3141,6 +3277,49 @@ async function orcSyncUpdate(id, payload){ return dbUpdate('orcamentos', payload
 const _orcSyncInFlight = new Set();
 // Reenvia ao banco orçamentos que ficaram presos só no aparelho (id local_*),
 // ex.: criados enquanto o insert falhava pela coluna origem_cliente ausente.
+// ── Edições pendentes de orçamento (bug "editei e voltou") ──
+// Editar um orçamento já sincronizado grava no aparelho e manda o UPDATE em
+// segundo plano. Antes, se esse UPDATE falhasse (ou ainda não tivesse chegado,
+// ou o app estivesse offline), o próximo loadHist puxava a linha do banco por
+// cima e a edição sumia em silêncio. Agora a edição fica marcada como pendente
+// (só o id + carimbo; os dados ficam no próprio registro local) até o banco
+// confirmar: o loadHist preserva a versão local e reenvia; falha avisa.
+const LS_ORC_EDIT_PEND='fluxa_orc_edit_pend';
+const _ORC_CAMPOS_EDIT=['cliente','cliente_id','local_servico','tel_cliente','cnpj','cpf_cliente','loja_id','origem_cliente','parceiro_id','servicos','subtotal','desconto','desconto_tipo','desconto_valor','total','pagamento','pag_cod','pag_parcelas','pag_entrada','validade_dias','validade_data','data_servico','escopo','obs','municipio_servico_ibge','ocultar_valores','foto_base64','nota_interna','bonificacao_paga_em','bonificacao_paga_valor','aguardando_motivo','aguardando_previsao'];
+function _orcPendLer(){ try{ return JSON.parse(ls(LS_ORC_EDIT_PEND)||'{}')||{}; }catch(e){ console.warn('[orcPend] leitura', e?.message||e); return {}; } }
+function _orcPendSalvar(m){ try{ lsSet(LS_ORC_EDIT_PEND, JSON.stringify(m||{})); }catch(e){ console.warn('[orcPend] gravação', e?.message||e); } }
+function _orcPick(rec){ const o={}; _ORC_CAMPOS_EDIT.forEach(k=>{ if(rec&&k in rec) o[k]=rec[k]; }); return o; }
+function _orcEdicaoRegistrar(id){
+  if(!id||String(id).startsWith('local_')) return; // local_* já é reenviado inteiro pelo _reenviarOrcamentosLocais
+  const m=_orcPendLer(); m[id]=Date.now(); _orcPendSalvar(m);
+}
+async function _orcEdicaoEnviar(id, avisar){
+  const m=_orcPendLer(); const carimbo=m[id]; if(!carimbo) return true;
+  if(!(dbOk&&db)){ if(avisar) toast('📴 Sem conexão — a edição ficou salva neste aparelho e sobe quando a internet voltar.'); return false; }
+  const rec=(todosOrc||[]).find(x=>x.id===id)||lsOrcLer().find(x=>x.id===id);
+  if(!rec){ delete m[id]; _orcPendSalvar(m); return true; }
+  try{
+    const campos=_orcPick(rec);
+    const fotosUp=await _fotosParaStorage(campos.foto_base64, id, 'orcamentos-fotos');
+    const payload={...campos, foto_base64: fotosUp&&fotosUp.length?JSON.stringify(fotosUp):null};
+    const r=await orcSyncUpdate(id, payload);
+    if(r&&r.error) throw new Error(r.error.message||'erro no update');
+    const m2=_orcPendLer(); if(m2[id]===carimbo){ delete m2[id]; _orcPendSalvar(m2); }
+    try{ _atualizarIndicadorSync(); }catch(e){ console.warn('[orcPend] indicador', e?.message||e); }
+    return true;
+  }catch(e){
+    console.warn('[orcEdicaoEnviar] não subiu:', e?.message||e);
+    if(avisar) toast('⚠️ A edição ficou salva neste aparelho, mas não subiu pro servidor. Vamos tentar de novo sozinhos.');
+    try{ _atualizarIndicadorSync(); }catch(e2){ console.warn('[orcPend] indicador', e2?.message||e2); }
+    return false;
+  }
+}
+async function _orcEdicoesReenviar(){
+  let ok=true;
+  for(const id of Object.keys(_orcPendLer())){ if(!(await _orcEdicaoEnviar(id,false))) ok=false; }
+  return ok;
+}
+
 async function _reenviarOrcamentosLocais(soLocal){
   if(!dbOk||!db||!soLocal||!soLocal.length) return false;
   // Guard central: nunca reenvia um tempId cujo insert já está EM VOO (salvarApenas).
@@ -3177,8 +3356,8 @@ async function salvarApenas(){
     const camposBase={
       cliente:dados.cli, cliente_id:dados.cliId||await _autoSalvarCliente(dados.cli,dados.tel,dados.loc,dados.cnpj,dados.loja_id,dados.cpf)||null, local_servico:dados.loc, tel_cliente:dados.tel, cnpj:dados.cnpj||null, cpf_cliente:dados.cpf||null,
       loja_id:dados.loja_id||LOJA_PADRAO_ID,
-      origem_cliente:dados.origem||null,
-      servicos:dados.svcs, subtotal:dados.sub, desconto:dados.desc, total:dados.tot,
+      origem_cliente:dados.origem||null, parceiro_id:dados.parceiroId||null,
+      servicos:dados.svcs, subtotal:dados.sub, desconto:dados.desc, desconto_tipo:dados.descTipo, desconto_valor:dados.descValor, total:dados.tot,
       pagamento:dados.pagFormatado, pag_cod:dados.pag, pag_parcelas:dados.pagParcelas, pag_entrada:dados.pagEntrada,
       validade_dias:dados.dias, validade_data:dados.vData,
       data_servico:dados.dataSvc, escopo:dados.escopo, obs:dados.obs,
@@ -3196,18 +3375,11 @@ async function salvarApenas(){
       lsOrcUpsert(updated);
       const idx=todosOrc.findIndex(x=>x.id===editId);
       if(idx>=0) todosOrc[idx]=updated; else todosOrc.unshift(updated);
-      // 2. Tenta sincronizar com BD (sem bloquear)
-      if(dbOk&&db&&!String(editId).startsWith('local_')){
-        (async()=>{
-          try{
-            // Sobe fotos pro Storage antes de gravar — a linha no banco fica leve
-            // (URL, não base64). Se o upload falhar, a foto continua local (base64).
-            const fotosUp = await _fotosParaStorage(camposBase.foto_base64, editId, 'orcamentos-fotos');
-            const payload = {...camposBase, foto_base64: fotosUp&&fotosUp.length?JSON.stringify(fotosUp):null};
-            const r = await orcSyncUpdate(editId, payload);
-            if(r.error) console.warn('[salvarApenas] update falhou:', r.error.message);
-          }catch(e){ console.warn('[salvarApenas] update erro:', e?.message||e); }
-        })();
+      // 2. Marca a edição como pendente e sincroniza com o BD (sem bloquear).
+      //    Enquanto o banco não confirmar, o loadHist não sobrescreve a edição.
+      if(!String(editId).startsWith('local_')){
+        _orcEdicaoRegistrar(editId);
+        const _idEd=editId; _orcEdicaoEnviar(_idEd, true);
       }
       await _autoSalvarCliente(dados.cli, dados.tel, dados.loc, dados.cnpj, dados.loja_id, dados.cpf);
       toast('✅ Orçamento atualizado!');
@@ -3275,8 +3447,8 @@ async function gerarPDF(){
   const camposBase={
     cliente:dados.cli, cliente_id:dados.cliId||await _autoSalvarCliente(dados.cli,dados.tel,dados.loc,dados.cnpj,dados.loja_id,dados.cpf)||null, local_servico:dados.loc, tel_cliente:dados.tel, cnpj:dados.cnpj||null, cpf_cliente:dados.cpf||null,
     loja_id:dados.loja_id||LOJA_PADRAO_ID,
-    origem_cliente:dados.origem||null,
-    servicos:dados.svcs, subtotal:dados.sub, desconto:dados.desc, total:dados.tot,
+    origem_cliente:dados.origem||null, parceiro_id:dados.parceiroId||null,
+    servicos:dados.svcs, subtotal:dados.sub, desconto:dados.desc, desconto_tipo:dados.descTipo, desconto_valor:dados.descValor, total:dados.tot,
     pagamento:dados.pagFormatado, pag_cod:dados.pag, pag_parcelas:dados.pagParcelas, pag_entrada:dados.pagEntrada,
     validade_dias:dados.dias, validade_data:dados.vData,
     data_servico:dados.dataSvc, escopo:dados.escopo, obs:dados.obs,
@@ -3295,15 +3467,9 @@ async function gerarPDF(){
     lsOrcUpsert(updated);
     const idx=todosOrc.findIndex(x=>x.id===editId);
     if(idx>=0) todosOrc[idx]=updated;
-    if(dbOk&&db&&!String(editId).startsWith('local_')){
-      (async()=>{
-        try{
-          const fotosUp = await _fotosParaStorage(camposBase.foto_base64, editId, 'orcamentos-fotos');
-          const payload = {...camposBase, foto_base64: fotosUp&&fotosUp.length?JSON.stringify(fotosUp):null};
-          const r = await orcSyncUpdate(editId, payload);
-          if(r.error) console.warn('[gerarPDF] update falhou:', r.error.message);
-        }catch(e){ console.warn('[gerarPDF] update erro:', e?.message||e); }
-      })();
+    if(!String(editId).startsWith('local_')){
+      _orcEdicaoRegistrar(editId);
+      const _idEd=editId; _orcEdicaoEnviar(_idEd, true);
     }
   } else {
     // Novo: salva local primeiro, depois sincroniza BD
@@ -3357,6 +3523,8 @@ function updOrigemCli(){
   const sel=gV('origem-cli');
   const wrap=document.getElementById('origem-cli-outro-wrap');
   if(wrap) wrap.style.display=(sel==='outro')?'':'none';
+  const pw=document.getElementById('orc-parceiro-wrap');
+  if(pw){ const vis=_orcParceiroVisivel(); pw.style.display=vis?'':'none'; if(vis) _orcParceiroPopular(); }
 }
 function setOrigemCli(valor){
   const sel=document.getElementById('origem-cli');
@@ -3380,12 +3548,14 @@ function coletarForm(){
   return { cli:gV('cli')||'—', cliId:gV('cli-id')||null, loc:gV('loc'), tel:gV('tel-cli'), cnpj:gV('cnpj-cli'), cpf:gV('cpf-cli'),
     loja_id:gV('orc-loja')||LOJA_PADRAO_ID,
     origem:getOrigemCli(),
+    parceiroId:_orcParceiroVisivel()?(gV('orc-parceiro')||null):null,
     ocultarValores:document.getElementById('toggle-ocultar-valores')?.checked||false,
     pag:gV('pag'), pagFormatado:formatPagamento(gV('pag'),tot()),
     pagParcelas:parseInt(gV('pag-parcelas'))||null,
-    pagEntrada:parseFloat((gV('pag-entrada')||'').replace(',','.'))||null,
+    pagEntrada:numBR(gV('pag-entrada'))||null,
     dias, obs:gV('obs'),
     escopo:gV('escopo'), dataSvc:gV('data-svc'), dataStr, vData, sub:sub(), desc:disc(sub()), tot:tot(),
+    descTipo:numBR(gV('disc-v'))>0?(gV('disc-t')==='%'?'%':'R$'):null, descValor:numBR(gV('disc-v'))||null,
     municipioServico:gV('municipio-servico')||null,
     svcs:svcs.filter(s=>s.d.trim()).map(s=>({desc:s.d.trim(),preco:gP(s),precoUnit:parseFloat(s.p)||0,qty:parseInt(s.qty)||1,produto_id:s.produto_id||null})) };
 }
@@ -3820,6 +3990,7 @@ function gerarOrdemEntrega(id){
 // ──────────────────────────────────────────────────
 async function loadHist(){
   initOrcMes(); // garante que o mês de referência esteja definido
+  if(flagAtiva('gestao')){ if(!todosParceiros.length) todosParceiros=lsParcLer(); _parcGarantirCarregado(); }
   // 1. SEMPRE mostra dados locais primeiro — sem depender do banco
   const local=lsOrcLer();
   if(local.length>0) todosOrc=local;
@@ -3836,8 +4007,14 @@ async function loadHist(){
       const dbIds=new Set(data.map(x=>x.id));
       // exclui tempIds cujo insert já está EM VOO (salvarApenas) — senão duplica
       const soLocal=todosOrc.filter(x=>String(x.id).startsWith('local_')&&!dbIds.has(x.id)&&!_orcSyncInFlight.has(x.id));
-      todosOrc=[...data,...soLocal];
+      // Edição ainda não confirmada pelo banco: a versão do aparelho vence
+      // (senão a linha antiga do banco apagava a edição — bug "editei e voltou").
+      const _pend=_orcPendLer(), _temPend=Object.keys(_pend).length>0;
+      const _locPorId={}; if(_temPend) todosOrc.forEach(x=>{ if(_pend[x.id]) _locPorId[x.id]=x; });
+      const dataMesclada=_temPend?data.map(r=>_locPorId[r.id]?{...r,..._orcPick(_locPorId[r.id])}:r):data;
+      todosOrc=[...dataMesclada,...soLocal];
       lsOrcSalvar(todosOrc);
+      if(_temPend) _orcEdicoesReenviar().catch(e=>console.warn('[loadHist] reenvio de edições', e?.message||e));
       verificarVencidos();
       atualizarDash(); renderTabela(); _refreshPainelIndicadores();
       // Recupera orçamentos presos só no aparelho (não sincronizados) → reenvia ao banco
@@ -4158,10 +4335,29 @@ function renderGraficoDash(){
 
   const valores=meses.map(({y,m})=>{
     return orcFilt.filter(o=>{
-      const d=_orcData(o); if(!d||isNaN(d)) return false;
+      // Aprovado conta no mês da APROVAÇÃO (antes contava no mês em que o
+      // orçamento foi criado — feito em nov e aprovado em dez caía em nov, e o
+      // gráfico não batia com a lista/KPIs, que já usam data_aprovacao).
+      const d=(tipo==='aprovado'&&o.data_aprovacao)?new Date(o.data_aprovacao):_orcData(o);
+      if(!d||isNaN(d)) return false;
       return d.getFullYear()===y && d.getMonth()===m && (tipo==='aprovado'?o.status==='aprovado':true);
     }).reduce((a,o)=>a+(o.total||0),0);
   });
+  // Recebido = o que entrou no caixa (parcelas pagas), no mês do pagamento.
+  // Só no modo "Aprovados" e só quando há parcela lançada — senão a série
+  // vazia confundiria quem ainda não usa o A Receber.
+  let recebidos=null;
+  try{
+    if(tipo==='aprovado' && Array.isArray(todosReceb) && todosReceb.some(r=>r.data_pagamento)){
+      const idsOrc=new Set(orcFilt.map(o=>String(o.id)));
+      recebidos=meses.map(({y,m})=>todosReceb.filter(r=>{
+        if(!r.data_pagamento) return false;
+        if(r.orcamento_id && !idsOrc.has(String(r.orcamento_id))) return false;
+        const d=new Date(String(r.data_pagamento).slice(0,10)+'T12:00:00');
+        return !isNaN(d) && d.getFullYear()===y && d.getMonth()===m;
+      }).reduce((a,r)=>a+(parseFloat(r.valor)||0),0));
+    }
+  }catch(e){ console.warn('[grafico] recebidos', e?.message||e); recebidos=null; }
 
   if(_dashChart){ try{_dashChart.destroy();}catch(e){} _dashChart=null; }
   const cor=getComputedStyle(document.documentElement).getPropertyValue('--c1').trim()||'#FF6A00';
@@ -4173,7 +4369,7 @@ function renderGraficoDash(){
     data:{
       labels:meses.map(m=>m.label),
       datasets:[{
-        label:tipo==='aprovado'?'Aprovados':'Total emitido',
+        label:tipo==='aprovado'?'Vendido (aprovado)':'Total emitido',
         data:valores,
         backgroundColor:cor+'26',
         borderColor:cor,
@@ -4181,14 +4377,23 @@ function renderGraficoDash(){
         borderRadius:muitosMeses?3:6,
         borderSkipped:false,
         maxBarThickness:muitosMeses?24:48,
-      }]
+      }].concat(recebidos?[{
+        label:'Recebido',
+        data:recebidos,
+        backgroundColor:'rgba(22,163,74,.18)',
+        borderColor:'#16a34a',
+        borderWidth:2,
+        borderRadius:muitosMeses?3:6,
+        borderSkipped:false,
+        maxBarThickness:muitosMeses?24:48,
+      }]:[])
     },
     options:{
       responsive:true,
       maintainAspectRatio:false,
       plugins:{
-        legend:{display:false},
-        tooltip:{callbacks:{label:ctx=>'R$ '+ctx.raw.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}}
+        legend:{display:!!recebidos,labels:{boxWidth:12,font:{size:11,family:'Inter'}}},
+        tooltip:{callbacks:{label:ctx=>(recebidos?ctx.dataset.label+': ':'')+'R$ '+ctx.raw.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}}
       },
       scales:{
         x:{grid:{display:false},ticks:{font:{size:muitosMeses?9:11,family:'Inter'},color:'#6b7280',maxRotation:muitosMeses?45:0}},
@@ -4337,6 +4542,7 @@ function _renderCartaoEstado(cfg){
     ${progressoHtml}
     ${listaHtml}
     ${acaoHtml}
+    ${(cfg.acoesExtra&&cfg.acoesExtra.length)?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${cfg.acoesExtra.map(a=>`<button type="button" class="rd-btn rd-btn-secondary" style="font-size:12px;padding:6px 10px" onclick="${a.onclick}">${esc(a.label)}</button>`).join('')}</div>`:''}
     ${cfg.nota?`<span class="rd-cestado-nota">${esc(cfg.nota)}</span>`:''}
   </div>`;
 }
@@ -4358,7 +4564,8 @@ function renderOrcMiniKpis(lista){
   const venc=lista.filter(o=>o.status==='vencido').length;
   const decididos=aprov.length+rec+venc;
   const taxaFechamento=decididos>0?Math.round(aprov.length/decididos*100):null;
-  const semOS=aprov.filter(o=>_orcExecucaoInfo(o).tipo==='sem_os');
+  const semOS=aprov.filter(o=>{ const t=_orcExecucaoInfo(o).tipo; return t==='sem_os'||t==='aguardando'; });
+  const nAguard=semOS.filter(o=>_orcAguardando(o)).length;
   const somaSemOS=semOS.reduce((a,o)=>a+(o.total||0),0);
   el.innerHTML=`
     <div class="rd-card rd-card-dense rd-card-dark">
@@ -4374,7 +4581,7 @@ function renderOrcMiniKpis(lista){
     <div class="rd-card rd-card-dense" style="border-color:var(--warn-border)">
       <div class="rd-kpi-lbl"><span class="rd-badge rd-badge-warn">Aprovado sem OS</span></div>
       <div class="rd-kpi-num rd-kpi-num-sm" style="color:var(--warn)">${ocultarFin?semOS.length:brl(somaSemOS)}</div>
-      <div class="rd-kpi-apoio">${semOS.length} vendido${semOS.length!==1?'s':''} e não entregue${semOS.length!==1?'s':''}</div>
+      <div class="rd-kpi-apoio">${semOS.length} vendido${semOS.length!==1?'s':''} e não entregue${semOS.length!==1?'s':''}${nAguard?` · ${nAguard} aguardando`:''}</div>
     </div>
     <div class="rd-card rd-card-dense">
       <div class="rd-kpi-lbl"><span class="rd-badge rd-badge-info">Taxa de fechamento</span></div>
@@ -4401,6 +4608,11 @@ function _orcExecucaoInfo(o){
   if(!osVinc){
     const ref=o.data_aprovacao?new Date(o.data_aprovacao):_orcData(o);
     const dias=ref&&!isNaN(ref)?Math.max(0,Math.floor((new Date()-ref)/86400000)):0;
+    if(_orcAguardando(o)){
+      const prev=o.aguardando_previsao?' · prev. '+_dataBR(o.aguardando_previsao):'';
+      const venc=_orcAguardandoVencido(o);
+      return {tipo:'aguardando', texto:'⏸ '+o.aguardando_motivo.replace(/^Aguardando /i,'')+prev, cor:venc?'var(--warn)':'var(--tx3)', linha:venc};
+    }
     return {tipo:'sem_os', texto:`sem OS há ${dias}d`, cor:'var(--warn)', linha:true};
   }
   const num='OS #'+String(osVinc.numero||'').padStart(3,'0');
@@ -4506,7 +4718,9 @@ function _orcProximaAcaoTxt(o){
   const st=o.status||'pendente';
   if(st==='aprovado'){
     const temOS=(todosOS||[]).some(x=>x.orcamento_id===o.id);
-    return temOS ? null : {txt:'Agendar OS', urgente:true};
+    if(temOS) return null;
+    if(_orcAguardando(o)) return _orcAguardandoVencido(o)?{txt:'⏸ Previsão passou',urgente:true}:{txt:'⏸ Aguardando',urgente:false};
+    return {txt:'Agendar OS', urgente:true};
   }
   if(st==='recusado') return null;
   if(st==='vencido') return {txt:'Revalidar preço', urgente:true};
@@ -4604,7 +4818,7 @@ function renderTabela(){
     const linhaDestaque=exec.linha?' style="background:var(--warn-row)"':'';
     h+=`<tr${linhaDestaque}>
       <td><span class="on">#${num}</span>${pendSync?'<div title="Não sincronizado com o banco — aguardando conexão" style="font-size:9px;font-weight:700;color:#dc2626;background:#fee2e2;border-radius:4px;padding:1px 5px;margin-top:2px;text-align:center">⚠ PEND.</div>':''}</td>
-      <td><div class="ocl">${esc(o.cliente||'—')}${notaIcon}</div><div class="oloc">${esc(o.local_servico||'')}</div><div class="osvc" title="${esc(svs)}">${esc(svs)}</div><div style="margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">${getLojaBadge(o.loja_id)}${getOrigemBadge(o.origem_cliente)}</div>${acaoHtml}</td>
+      <td><div class="ocl">${esc(o.cliente||'—')}${notaIcon}</div><div class="oloc">${esc(o.local_servico||'')}</div><div class="osvc" title="${esc(svs)}">${esc(svs)}</div><div style="margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">${getLojaBadge(o.loja_id)}${getOrigemBadge(o.origem_cliente)}${o.parceiro_id&&getParceiro(o.parceiro_id)?`<span style="font-size:11px;color:var(--gray)">🤝 ${esc(getParceiro(o.parceiro_id).nome)}</span>`:''}</div>${acaoHtml}</td>
       ${ocultarFinanceiro?'':'<td><span class="otot">'+brl(ttl)+'</span><br><span class="'+recCl+'" style="font-size:11px">'+recTxt+'</span></td>'}
       <td><span class="odt">${dt}</span></td>
       <td><select class="ss ${o.status||'pendente'}" onchange="mudarSt('${o.id}',this)">${sopts(o.status||'pendente')}</select></td>
@@ -4613,7 +4827,7 @@ function renderTabela(){
         <button class="tb" title="Ver PDF" onclick="verOrcPDF('${o.id}')">👁</button>
         <button class="tb" title="Editar" onclick="abrirOrc('${o.id}')">✎</button>
         <button class="tb" title="Duplicar" onclick="duplicarOrc('${o.id}')">⧉</button>
-        ${(()=>{ const osVinc=(todosOS||[]).find(x=>x.orcamento_id===o.id); if(osVinc){ const stOS=osVinc.status||'agendado'; const stLabel={agendado:'agendada',em_andamento:'em andamento',concluido:'concluída'}[stOS]||stOS; return `<button class="tb" title="OS #${String(osVinc.numero||'').padStart(3,'0')} — ${stLabel}" onclick="verDetalhesOS('${osVinc.id}')" style="background:#16a34a;color:white;border-color:#16a34a;font-weight:700">✅ OS#${String(osVinc.numero||'').padStart(3,'0')}</button>`; } if(o.status==='aprovado') return `<button class="tb" title="Gerar Ordem de Serviço" onclick="gerarOS_deOrc('${o.id}')" style="background:#FF6A00;color:white;border-color:#FF6A00;font-weight:700">📋 Gerar OS</button>`; return `<button class="tb" title="Gerar OS" onclick="gerarOS_deOrc('${o.id}')">📋</button>`; })()}
+        ${(()=>{ const osVinc=(todosOS||[]).find(x=>x.orcamento_id===o.id); if(osVinc){ const stOS=osVinc.status||'agendado'; const stLabel={agendado:'agendada',em_andamento:'em andamento',concluido:'concluída'}[stOS]||stOS; return `<button class="tb" title="OS #${String(osVinc.numero||'').padStart(3,'0')} — ${stLabel}" onclick="verDetalhesOS('${osVinc.id}')" style="background:#16a34a;color:white;border-color:#16a34a;font-weight:700">✅ OS#${String(osVinc.numero||'').padStart(3,'0')}</button>`; } if(o.status==='aprovado') return `<button class="tb" title="Gerar Ordem de Serviço" onclick="gerarOS_deOrc('${o.id}')" style="background:#FF6A00;color:white;border-color:#FF6A00;font-weight:700">📋 Gerar OS</button><button class="tb" title="${_orcAguardando(o)?'Aguardando: '+esc(o.aguardando_motivo)+' (mudar)':'Ainda não dá pra agendar'}" onclick="abrirAguardandoOrc('${o.id}')">⏸</button>`; return `<button class="tb" title="Gerar OS" onclick="gerarOS_deOrc('${o.id}')">📋</button>`; })()}
         ${o.status==='aprovado' && !eVendas() && !(todosOS||[]).find(x=>String(x.orcamento_id)===String(o.id)) ? `<button class="tb" title="Já fiz o serviço — registrar como feito e mandar o relatório ao cliente" onclick="registrarServicoFeitoDeOrc('${o.id}')" style="background:#16a34a;color:white;border-color:#16a34a">✅ Serviço feito</button>` : ''}
         ${orcTemEntregaPendente(o)?`<button class="tb g" title="Marcar como entregue (baixa do estoque)" onclick="entregarOrcamento(getNC('${o.id}'),'manual')">📦 Entregar</button>`:''}
         ${o.status==='aprovado'&&(o.servicos||[]).length?`<button class="tb" title="Ordem de Entrega — papel que vai junto com o material, pra quem recebe conferir e assinar" onclick="gerarOrdemEntrega('${o.id}')">🧾 Entrega</button>`:''}
@@ -4951,9 +5165,19 @@ function _orcMontarCartaoOS(o){
   let cfg;
   if(!osVinc){
     const dias=o.data_aprovacao?Math.max(0,Math.floor((new Date()-new Date(o.data_aprovacao))/86400000)):0;
-    cfg={eyebrow:'A execução deste orçamento', titulo:'Nada agendado ainda',
-      tituloSub:`aprovado há ${dias} dia${dias!==1?'s':''}`,
-      acao:{label:'Agendar a execução', onclick:`gerarOS_deOrc('${o.id}')`}};
+    if(_orcAguardando(o)){
+      const prev=o.aguardando_previsao?_dataBR(o.aguardando_previsao):'';
+      cfg={eyebrow:'A execução deste orçamento', timer:_orcAguardandoVencido(o)?'previsão passou':'aguardando',
+        titulo:o.aguardando_motivo,
+        tituloSub:(prev?'previsão '+prev+' · ':'')+`aprovado há ${dias} dia${dias!==1?'s':''}`,
+        acao:{label:'Agendar agora', onclick:`gerarOS_deOrc('${o.id}')`},
+        acoesExtra:[{label:'Mudar motivo/previsão', onclick:`abrirAguardandoOrc('${o.id}')`},{label:'Tirar de aguardando', onclick:`orcTirarAguardando('${o.id}')`}]};
+    }else{
+      cfg={eyebrow:'A execução deste orçamento', titulo:'Nada agendado ainda',
+        tituloSub:`aprovado há ${dias} dia${dias!==1?'s':''}`,
+        acao:{label:'Agendar a execução', onclick:`gerarOS_deOrc('${o.id}')`},
+        acoesExtra:[{label:'⏸ Ainda não dá pra agendar', onclick:`abrirAguardandoOrc('${o.id}')`}]};
+    }
   }else if(osVinc.status==='concluido'){
     cfg={eyebrow:'A execução deste orçamento', titulo:'Executado',
       tituloSub:osVinc.data_servico?'em '+_dataBR(osVinc.data_servico)+' · aguardando relatório':'aguardando relatório',
@@ -4968,14 +5192,21 @@ function _orcMontarCartaoOS(o){
       acao:{label:'Abrir OS #'+String(osVinc.numero||'').padStart(3,'0'), onclick:`verDetalhesOS('${osVinc.id}')`}};
   }else{
     cfg={eyebrow:'A execução deste orçamento', titulo:'OS #'+String(osVinc.numero||'').padStart(3,'0'),
-      tituloSub:osVinc.data_servico?'agendada para '+_dataBR(osVinc.data_servico):'agendada, sem data definida',
-      acao:{label:'Abrir OS #'+String(osVinc.numero||'').padStart(3,'0'), onclick:`verDetalhesOS('${osVinc.id}')`}};
+      tituloSub:osVinc.data_servico?'agendada para '+_dataBR(osVinc.data_servico)+(osVinc.hora?' às '+String(osVinc.hora).slice(0,5):''):'agendada, sem data definida',
+      acao:{label:'Abrir OS #'+String(osVinc.numero||'').padStart(3,'0'), onclick:`verDetalhesOS('${osVinc.id}')`},
+      acoesExtra:[{label:'📅 Pôr no Google Agenda', onclick:`abrirGoogleAgendaOS('${osVinc.id}')`}]};
   }
   if(recebidoTotal) cfg.nota='Pagamento recebido integralmente.';
   cardWrap.innerHTML=_renderCartaoEstado(cfg);
   cardWrap.style.display='block';
 }
 
+function _orcRestaurarDesconto(o){
+  // Volta o desconto como foi digitado (% ou R$). Registro antigo, sem
+  // desconto_tipo: cai no valor em R$, como antes.
+  if(o&&o.desconto_tipo==='%'&&numBR(o.desconto_valor)>0){ setV('disc-v',numParaCampo(o.desconto_valor)); setV('disc-t','%'); return; }
+  setV('disc-v',o&&o.desconto>0?numParaCampo(o.desconto):''); setV('disc-t','R$');
+}
 function abrirOrc(id){
   const o=todosOrc.find(x=>x.id===id); if(!o) return;
   editId=id;
@@ -4987,13 +5218,14 @@ function abrirOrc(id){
   const _pagCod=o.pag_cod||(_PAG_CODIGOS.includes(o.pagamento)?o.pagamento:'A combinar');
   setV('pag',_pagCod); updPag();
   if(o.pag_parcelas) setV('pag-parcelas',String(o.pag_parcelas));
-  if(o.pag_entrada!=null&&o.pag_entrada!==0) setV('pag-entrada',String(o.pag_entrada).replace('.',','));
+  if(o.pag_entrada!=null&&o.pag_entrada!==0) setV('pag-entrada',numParaCampo(o.pag_entrada));
   setV('val',String(o.validade_dias||5));
   setV('obs',o.obs||''); setV('escopo',o.escopo||''); setV('data-svc',o.data_servico||'');
   setV('nota-interna',o.nota_interna||'');
   setOrigemCli(o.origem_cliente||'');
+  _orcParceiroSetar(o.parceiro_id||'');
   // Restaura desconto salvo (bug: antes o desconto sumia ao editar e salvar)
-  setV('disc-v',o.desconto>0?String(o.desconto):''); setV('disc-t','R$');
+  _orcRestaurarDesconto(o);
   { const tov=document.getElementById('toggle-ocultar-valores'); if(tov) tov.checked=!!o.ocultar_valores; }
   svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null}));
   if(!svcs.length) svcs=[{id:Date.now(),d:'',p:''}];
@@ -5048,15 +5280,16 @@ function duplicarOrc(id){
   const _PAG_COD2=['boleto-parc','entrada-boleto','entrada-pix','cartao-parc'];
   setV('pag',o.pag_cod||(_PAG_COD2.includes(o.pagamento)?o.pagamento:'A combinar')); updPag();
   if(o.pag_parcelas) setV('pag-parcelas',String(o.pag_parcelas));
-  if(o.pag_entrada!=null&&o.pag_entrada!==0) setV('pag-entrada',String(o.pag_entrada).replace('.',','));
+  if(o.pag_entrada!=null&&o.pag_entrada!==0) setV('pag-entrada',numParaCampo(o.pag_entrada));
   setV('val',String(o.validade_dias||5));
   setV('obs',o.obs||''); setV('escopo',o.escopo||'');
   setV('nota-interna',''); // não copia nota interna
   setV('data-svc','');
   setOrigemCli(o.origem_cliente||'');
+  _orcParceiroSetar(o.parceiro_id||'');
   setV('orc-loja',o.loja_id||LOJA_PADRAO_ID);
   document.getElementById('data-orc').value=_hojeLocal();
-  setV('disc-v',String(o.desconto||0)); setV('disc-t','R$');
+  _orcRestaurarDesconto(o);
   svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null}));
   if(!svcs.length) svcs=[{id:Date.now(),d:'',p:''}];
   renderFotosOrcSlots();
@@ -5625,6 +5858,7 @@ function renderOSTabela(){
         <button class="tb" title="Gerar PDF desta OS" onclick="_gerarPDFdaOS('${o.id}')">📄 PDF</button>
         ${o.status!=='concluido'&&o.status!=='cancelado'?`<button class="tb" title="Marcar como concluída (baixa de estoque automática)" onclick="concluirOSHistorico('${o.id}')" style="background:#16a34a;color:white;border-color:#16a34a;font-weight:700">✅ Concluir</button>`:''}
         ${o.status==='concluido'?`<button class="tb" title="Enviar relatório ao cliente (WhatsApp com link + PDF) e versão interna" onclick="abrirEnvioRelatorioOS('${o.id}')" ${o.relatorio_enviado_em?'':'style="background:#7c3aed;color:white;border-color:#7c3aed;font-weight:700"'}>📄 ${o.relatorio_enviado_em?'Relatório ✓':'Enviar relatório'}</button>`:''}
+        ${o.status!=='concluido'&&o.status!=='cancelado'&&o.data_servico?`<button class="tb" title="Pôr no Google Agenda" onclick="abrirGoogleAgendaOS('${o.id}')">📅 Agenda</button>`:''}
         ${o.status==='agendado'||atrasado?`<button class="tb" title="Lembrete de visita" style="background:var(--wa);color:white;border-color:var(--wa)" onclick="enviarNotifWA(notifVisita(getNC('${o.id}')), '${o.tel_cliente||''}')">📅💬</button>`:''}
         <button class="tb d" onclick="excluirOS('${o.id}')">🗑</button>
       </div></td>
@@ -7326,10 +7560,23 @@ let isPlataformaAdmin = false;
 // têm conta de e-mail própria — pensados para dispositivo compartilhado em campo.
 async function _autoLoginMembroDaConta(){
   if(!db || !authUser || !EMPRESA_ID) return false;
+  const _ck='fluxa_membro_cache';
   try{
-    const { data, error } = await db.from('membros').select('perfil,nome')
-      .eq('user_id', authUser.id).eq('empresa_id', EMPRESA_ID).maybeSingle();
-    if(error) throw error;
+    let data=null;
+    try{
+      const r = await db.from('membros').select('perfil,nome')
+        .eq('user_id', authUser.id).eq('empresa_id', EMPRESA_ID).maybeSingle();
+      if(r.error) throw r.error;
+      data=r.data;
+      if(data) lsSet(_ck, JSON.stringify({uid:authUser.id, perfil:data.perfil, nome:data.nome}));
+      else lsDel(_ck);
+    }catch(eNet){
+      // Sem internet: usa o último vínculo conhecido DESTA conta neste aparelho
+      // (o banco continua protegido pela RLS; aqui só abre os dados locais).
+      const c=JSON.parse(ls(_ck)||'null');
+      if(c && c.uid===authUser.id) data={perfil:c.perfil, nome:c.nome};
+      else throw eNet;
+    }
     if(!data) return false;
     setSessao({ perfil: data.perfil||'gestor', loja_id: null, nome: data.nome||'Gestor' });
     document.getElementById('login-overlay').style.display='none';
@@ -7705,6 +7952,7 @@ function _gestaoTipoLabel(t){ return ({resumo_semana:'Resumo da semana',caixa_se
 // ── Abas internas ──
 function gestaoTab(name){
   document.querySelectorAll('.gestao-tab').forEach(b=>b.classList.toggle('on', b.dataset.gtab===name));
+  try{ document.querySelector('.gestao-tab[data-gtab="'+name+'"]')?.scrollIntoView({inline:'nearest',block:'nearest'}); }catch(e){ console.warn('[gestaoTab scroll]', e?.message||e); }
   // Painéis controlados só por display — NÃO usar a classe global '.on' aqui
   // (ela pinta todo o conteúdo de laranja/700 por herança, é da navegação).
   document.querySelectorAll('.gestao-pane').forEach(p=>{ p.style.display=(p.id==='gpane-'+name)?'':'none'; });
@@ -7730,6 +7978,8 @@ async function loadGestao(){
   }catch(e){ console.warn('[loadGestao revisoes]', e?.message||e); }
   _gestaoRenderRevisoes();
   _gestaoRenderRelatorios();
+  try{ await loadParceiros(); }catch(e){ console.warn('[loadGestao parceiros]', e?.message||e); }
+  _gestaoRenderParceiros();
 }
 
 // ── Bloco 1: formulário da tabela de preços ──
@@ -7774,7 +8024,7 @@ function _gestaoSyncFixosFromDOM(){
   document.querySelectorAll('#gp-fixos-list .gp-fixo-row').forEach((row,i)=>{
     if(!_gpFixos[i]) _gpFixos[i]={};
     _gpFixos[i].nome=row.querySelector('[data-f="nome"]')?.value||'';
-    const raw=(row.querySelector('[data-f="valor"]')?.value||'').replace(',','.').replace(/[^\d.]/g,'');
+    const raw=String(numBR(row.querySelector('[data-f="valor"]')?.value||'')||'');
     _gpFixos[i].valor=parseFloat(raw)||0;
   });
 }
@@ -7842,7 +8092,7 @@ function _precoVendaProduto(custo, margemPct){
   const fator = 1 - ((+margemPct||0)+(+c.taxaCartao||0)+(+c.imposto||0))/100;
   return _arredondaCima5((fator>0)?custo/fator:custo);
 }
-function _calcNum(id){ const v=(gV(id)||'').replace(',','.').replace(/[^\d.]/g,''); return parseFloat(v)||0; }
+function _calcNum(id){ return numBR(gV(id)); }
 function calcProduto(){
   const el=document.getElementById('calc-prod-res'); if(!el) return;
   const custo=_calcNum('calc-prod-custo'), margem=_calcNum('calc-prod-margem');
@@ -8588,7 +8838,7 @@ function salvarRascunho(pagina){
       const dados = {
         cli: gV('cli'), loc: gV('loc'), 'tel-cli': gV('tel-cli'), obs: gV('obs'),
         escopo: gV('escopo'), 'nota-interna': gV('nota-interna'),
-        'origem-cli': gV('origem-cli'), 'origem-cli-outro': gV('origem-cli-outro'),
+        'origem-cli': gV('origem-cli'), 'origem-cli-outro': gV('origem-cli-outro'), 'orc-parceiro': gV('orc-parceiro'),
       };
       lsSet(DRAFT_KEYS.form, JSON.stringify(dados));
       const ind = document.getElementById('draft-indicator');
@@ -8611,7 +8861,7 @@ function restaurarRascunho(pagina){
     const raw = ls(DRAFT_KEYS[pagina]); if(!raw) return;
     const dados = JSON.parse(raw);
     Object.entries(dados).forEach(([k,v])=>setV(k,v));
-    if(pagina==='form') updOrigemCli();
+    if(pagina==='form'){ updOrigemCli(); if(dados['orc-parceiro']) _orcParceiroSetar(dados['orc-parceiro']); }
   }catch(e){}
 }
 function limparRascunho(pagina){
@@ -8648,6 +8898,7 @@ window.addEventListener('beforeunload', function(e){
 (function _iniciarSyncPeriodico(){
   async function _tentarSync(){
     if(!dbOk||!db) return;
+    if(Object.keys(_orcPendLer()).length) await _orcEdicoesReenviar().catch(e=>console.warn('[sync-auto] edições', e?.message||e));
     const pendentes=lsOrcLer().filter(x=>String(x.id).startsWith('local_'));
     if(!pendentes.length) return;
     console.log(`[sync-auto] ${pendentes.length} orçamento(s) pendente(s), reenviando…`);
@@ -9481,6 +9732,210 @@ async function loadRecebimentos(){
   return todosReceb;
 }
 
+// ══════════════════════════════════════════════════
+//  PARCEIROS (quem indica cliente) + BONIFICAÇÃO — delta47
+// ══════════════════════════════════════════════════
+// Parceiro = construtora, arquiteto, loja, piscineiro ou cliente que indica
+// serviço. O orçamento guarda parceiro_id; a bonificação (combinada por
+// parceiro: % do total, valor fixo ou nenhuma) é calculada sobre o orçamento
+// APROVADO e marcada como paga direto no orçamento (bonificacao_paga_em/valor).
+let todosParceiros=[];
+const LS_PARC='fluxa_parceiros';
+function lsParcLer(){ try{ return JSON.parse(ls(LS_PARC)||'[]'); }catch(e){ console.warn('[lsParc]', e?.message||e); return []; } }
+function lsParcSalvar(l){ try{ lsSet(LS_PARC, JSON.stringify(l)); }catch(e){ console.warn('[lsParc]', e?.message||e); } }
+let _parcCarregado=false;
+async function loadParceiros(){
+  todosParceiros=lsParcLer();
+  if(!(dbOk&&db&&EMPRESA_ID)) return todosParceiros;
+  try{
+    const {data,error}=await db.from('parceiros').select('*').eq('empresa_id',EMPRESA_ID);
+    if(error) throw error;
+    const remoto=new Set((data||[]).map(p=>p.id));
+    // Parceiro criado offline (ou antes do delta47 rodar) que ainda não subiu.
+    const soLocal=todosParceiros.filter(p=>!remoto.has(p.id) && !p._removido);
+    todosParceiros=[...(data||[]), ...soLocal];
+    lsParcSalvar(todosParceiros);
+    soLocal.forEach(p=>{ dbInsert('parceiros', p).catch(e=>console.warn('[parc reenvio]', e?.message||e)); });
+    _parcCarregado=true;
+  }catch(e){ console.warn('[loadParceiros]', e?.message||e); }
+  return todosParceiros;
+}
+function _parcGarantirCarregado(){ if(!_parcCarregado) Promise.resolve(loadParceiros()).then(()=>{ _orcParceiroPopular(); }).catch(e=>console.warn('[parc load]', e?.message||e)); }
+function getParceiro(id){ return id?(todosParceiros||[]).find(p=>String(p.id)===String(id)):null; }
+function _parcAtivos(){ return (todosParceiros||[]).filter(p=>p.ativo!==false).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR')); }
+
+// ── Seletor "Quem indicou?" no formulário de orçamento ──
+function _orcParceiroVisivel(){
+  if(!flagAtiva('gestao')) return false;
+  const o=gV('origem-cli');
+  return o==='Parceiro / Construtora' || o==='Indicação';
+}
+function _orcParceiroPopular(){
+  const sel=document.getElementById('orc-parceiro'); if(!sel) return;
+  const atual=sel.value || sel.dataset.want || '';
+  const lista=_parcAtivos();
+  // Mantém o parceiro do orçamento mesmo se ele foi desativado depois.
+  const extra=atual&&!lista.some(p=>p.id===atual)?getParceiro(atual):null;
+  sel.innerHTML='<option value="">— Escolha quem indicou —</option>'
+    +[...lista,...(extra?[extra]:[])].map(p=>`<option value="${esc(p.id)}">${esc(p.nome)}${p.tipo?' · '+esc(p.tipo):''}</option>`).join('');
+  sel.value=atual&&[...sel.options].some(x=>x.value===atual)?atual:'';
+  if(sel.value) delete sel.dataset.want;
+}
+function _orcParceiroSetar(id){
+  const sel=document.getElementById('orc-parceiro'); if(!sel) return;
+  sel.dataset.want=id||''; sel.value='';
+  _orcParceiroPopular();
+  const pw=document.getElementById('orc-parceiro-wrap');
+  if(pw) pw.style.display=_orcParceiroVisivel()?'':'none';
+}
+
+// ── Bonificação ──
+function _parcBonifDevida(o){
+  const p=getParceiro(o?.parceiro_id); if(!p||o.status!=='aprovado') return 0;
+  const v=numBR(p.bonif_valor);
+  if(p.bonif_tipo==='%') return Math.round((parseFloat(o.total)||0)*v)/100;
+  if(p.bonif_tipo==='R$') return v;
+  return 0;
+}
+function _parcBonifTxt(p){
+  if(!p||!p.bonif_tipo||p.bonif_tipo==='nenhuma'||!numBR(p.bonif_valor)) return 'Sem bonificação';
+  return p.bonif_tipo==='%'?`${numParaCampo(p.bonif_valor)}% do serviço`:`${brl(numBR(p.bonif_valor))} por serviço`;
+}
+// Patch de orçamento que NÃO se perde: grava local, marca como edição
+// pendente e sobe com aviso — o mesmo caminho do salvar do formulário.
+function _orcPatchSeguro(id, changes){
+  const o=(todosOrc||[]).find(x=>x.id===id); if(!o) return;
+  Object.assign(o, changes);
+  lsOrcAtualizar(id, changes);
+  _orcEdicaoRegistrar(id);
+  _orcEdicaoEnviar(id, true);
+}
+
+// ── Cadastro (modal) ──
+function abrirParceiroModal(id, depois){
+  const p=id?getParceiro(id):null;
+  const mid='rd-modal-parceiro';
+  const tipos=['Construtora','Arquiteto / Engenheiro','Loja','Piscineiro','Cliente','Outro'];
+  abrirModal({id:mid, corpo:`
+    <div class="rd-modal-title">${p?'Editar parceiro':'Novo parceiro'}</div>
+    <div class="fl"><label class="req">Nome</label><input id="parc-nome" type="text" maxlength="80" value="${esc(p?.nome||'')}" placeholder="Ex.: Construtora Silva, Arq. Joana"></div>
+    <div class="row">
+      <div class="fl"><label>Tipo</label><select id="parc-tipo">${tipos.map(t=>`<option${(p?.tipo||'')===t?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="fl"><label>WhatsApp</label><input id="parc-tel" type="tel" inputmode="tel" value="${esc(p?.telefone||'')}" placeholder="(47) 9…"></div>
+    </div>
+    <div class="row">
+      <div class="fl"><label>Bonificação por indicação</label><select id="parc-btipo">
+        <option value="nenhuma"${(p?.bonif_tipo||'nenhuma')==='nenhuma'?' selected':''}>Nenhuma</option>
+        <option value="%"${p?.bonif_tipo==='%'?' selected':''}>% do valor aprovado</option>
+        <option value="R$"${p?.bonif_tipo==='R$'?' selected':''}>Valor fixo (R$)</option></select></div>
+      <div class="fl"><label>Valor</label><input id="parc-bvalor" type="text" inputmode="decimal" value="${esc(numParaCampo(p?.bonif_valor))}" placeholder="Ex.: 5 ou 100"></div>
+    </div>
+    <div class="fl"><label>Observação</label><input id="parc-obs" type="text" maxlength="200" value="${esc(p?.obs||'')}" placeholder="Ex.: paga no Pix dele no fim do mês"></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap">
+      <div>${p&&eGestor()?`<button type="button" class="rd-btn rd-btn-secondary" onclick="_parcAlternarAtivo('${esc(p.id)}')">${p.ativo===false?'Reativar':'Desativar'}</button>`:''}</div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="rd-btn rd-btn-secondary" onclick="fecharModalGenerico('${mid}')">Cancelar</button>
+        <button type="button" class="rd-btn rd-btn-primary" id="parc-ok">Salvar</button>
+      </div>
+    </div>`});
+  document.getElementById('parc-ok').onclick=()=>{ const novo=_parcSalvar(id); if(novo){ fecharModalGenerico(mid); if(depois) depois(novo); } };
+  setTimeout(()=>document.getElementById('parc-nome')?.focus(),60);
+}
+function _parcSalvar(id){
+  const nome=(gV('parc-nome')||'').trim();
+  if(!nome){ toast('⚠️ Informe o nome do parceiro'); return null; }
+  const btipo=gV('parc-btipo')||'nenhuma';
+  const bvalor=numBR(gV('parc-bvalor'))||null;
+  if(btipo!=='nenhuma' && !bvalor){ toast('⚠️ Informe o valor da bonificação (ou escolha "Nenhuma")'); return null; }
+  if(btipo==='%' && bvalor>50){ toast('⚠️ Bonificação acima de 50% — confira o valor'); return null; }
+  const dados={nome, tipo:gV('parc-tipo')||null, telefone:(gV('parc-tel')||'').trim()||null, bonif_tipo:btipo, bonif_valor:btipo==='nenhuma'?null:bvalor, obs:(gV('parc-obs')||'').trim()||null};
+  let rec;
+  if(id){
+    rec=getParceiro(id); if(!rec) return null;
+    if(!eGestor() && (rec.bonif_tipo!==dados.bonif_tipo || numBR(rec.bonif_valor)!==numBR(dados.bonif_valor))){ toast('⚠️ Só o gestor altera a bonificação'); return null; }
+    Object.assign(rec, dados);
+    if(dbOk&&db) dbUpdate('parceiros', dados, 'id', id).catch(e=>{ console.warn('[parc upd]', e?.message||e); toast('⚠️ Parceiro salvo no aparelho, mas não subiu pro servidor.'); });
+  }else{
+    rec={id:'par_'+Date.now(), ...dados, ativo:true, created_at:new Date().toISOString()};
+    todosParceiros.push(rec);
+    if(dbOk&&db) dbInsert('parceiros', rec).catch(e=>{ console.warn('[parc ins]', e?.message||e); toast('⚠️ Parceiro salvo no aparelho; sobe quando a conexão voltar.'); });
+  }
+  lsParcSalvar(todosParceiros);
+  toast('🤝 Parceiro salvo');
+  if(document.getElementById('gpane-parceiros')?.style.display!=='none') _gestaoRenderParceiros();
+  return rec;
+}
+function _parcAlternarAtivo(id){
+  const p=getParceiro(id); if(!p||!eGestor()) return;
+  p.ativo=(p.ativo===false);
+  lsParcSalvar(todosParceiros);
+  if(dbOk&&db) dbUpdate('parceiros', {ativo:p.ativo}, 'id', id).catch(e=>{ console.warn('[parc ativo]', e?.message||e); toast('⚠️ Não subiu pro servidor agora.'); });
+  fecharModalGenerico('rd-modal-parceiro');
+  toast(p.ativo?'Parceiro reativado':'Parceiro desativado (some da lista do orçamento)');
+  _gestaoRenderParceiros();
+}
+// "+ Novo" ao lado do seletor do orçamento: cadastra e já seleciona.
+function orcNovoParceiro(){
+  abrirParceiroModal(null, p=>{ _orcParceiroSetar(p.id); upd(); });
+}
+
+// ── Aba Gestão → Parceiros ──
+let _parcFiltroMes='';
+function _gestaoRenderParceiros(){
+  const box=document.getElementById('gp-parceiros-body'); if(!box) return;
+  const orcs=filtrarPorLoja(todosOrc||[]).filter(o=>o.parceiro_id);
+  const lista=[...(todosParceiros||[])].sort((a,b)=>(a.ativo===false)-(b.ativo===false)||String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+  let devidaTot=0;
+  const linhas=lista.map(p=>{
+    const dele=orcs.filter(o=>String(o.parceiro_id)===String(p.id));
+    const aprov=dele.filter(o=>o.status==='aprovado');
+    const vendido=aprov.reduce((a,o)=>a+(parseFloat(o.total)||0),0);
+    const devida=aprov.filter(o=>!o.bonificacao_paga_em).reduce((a,o)=>a+_parcBonifDevida(o),0);
+    const paga=aprov.filter(o=>o.bonificacao_paga_em).reduce((a,o)=>a+(numBR(o.bonificacao_paga_valor)||0),0);
+    devidaTot+=devida;
+    const pend=aprov.filter(o=>!o.bonificacao_paga_em && _parcBonifDevida(o)>0);
+    return `<div class="rd-card" style="margin-bottom:10px;${p.ativo===false?'opacity:.6':''}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">
+        <div><div style="font-weight:700;font-size:15px;color:var(--c2)">${esc(p.nome)}${p.ativo===false?' <span class="rd-badge">inativo</span>':''}</div>
+          <div style="font-size:12px;color:var(--gray)">${esc(p.tipo||'')}${p.telefone?' · '+esc(p.telefone):''} · ${esc(_parcBonifTxt(p))}</div></div>
+        <div style="display:flex;gap:6px">
+          ${p.telefone?`<button class="tb" title="WhatsApp" onclick="_parcWA('${esc(p.id)}')">💬</button>`:''}
+          <button class="tb" onclick="abrirParceiroModal('${esc(p.id)}')">✎ Editar</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px;font-size:13px;color:var(--c2)">
+        <div>Indicações<br><b>${dele.length}</b></div>
+        <div>Aprovadas<br><b>${aprov.length}</b></div>
+        <div>Vendido<br><b>${brl(vendido)}</b></div>
+        <div>Bonificação a pagar<br><b style="color:${devida>0?'#b45309':'inherit'}">${brl(devida)}</b></div>
+        <div>Já pago<br><b>${brl(paga)}</b></div>
+      </div>
+      ${pend.length?`<div style="margin-top:10px;border-top:1px solid var(--gray-mid);padding-top:8px">
+        ${pend.map(o=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;font-size:13px;color:var(--c2)">
+          <span>#${esc(String(o.numero||'—'))} · ${esc(o.cliente||'')} · ${brl(parseFloat(o.total)||0)} → <b>${brl(_parcBonifDevida(o))}</b></span>
+          <button class="tb" style="background:#16a34a;color:#fff;border-color:#16a34a" onclick="parcMarcarPago('${esc(o.id)}')">✓ Paguei</button></div>`).join('')}
+      </div>`:''}
+    </div>`;
+  }).join('');
+  const semCad=orcs.filter(o=>!getParceiro(o.parceiro_id)).length;
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <div style="font-size:14px;color:var(--c2)">Bonificação a pagar: <b style="color:${devidaTot>0?'#b45309':'inherit'}">${brl(devidaTot)}</b></div>
+      <button class="rd-btn rd-btn-primary" onclick="abrirParceiroModal()">+ Novo parceiro</button></div>
+    ${linhas||'<div class="rd-empty" style="padding:18px;text-align:center;color:var(--gray)">Nenhum parceiro ainda. Cadastre quem te indica serviço — construtora, arquiteto, loja — e escolha ele no orçamento em "De onde veio este cliente?".</div>'}
+    ${semCad?`<div style="font-size:12px;color:var(--gray);margin-top:6px">${semCad} orçamento(s) apontam pra parceiro que ainda não carregou neste aparelho.</div>`:''}`;
+}
+function _parcWA(id){ const p=getParceiro(id); if(!p) return; enviarNotifWA('Olá, '+String(p.nome||'').split(' ')[0]+'! ', p.telefone||''); }
+function parcMarcarPago(orcId){
+  const o=(todosOrc||[]).find(x=>x.id===orcId); if(!o) return;
+  const sugerido=_parcBonifDevida(o);
+  _promptTexto('Bonificação paga', numParaCampo(sugerido,2), v=>{
+    const val=numBR(v); if(!(val>0)){ toast('⚠️ Valor inválido'); return; }
+    _orcPatchSeguro(orcId, {bonificacao_paga_em:_hojeLocal(), bonificacao_paga_valor:val});
+    toast('✅ Bonificação marcada como paga');
+    _gestaoRenderParceiros();
+  }, {msg:`${o.cliente||''} — orçamento #${o.numero||''}. Confirme o valor pago:`, labelOk:'Marcar pago', max:20});
+}
+
 function _recebDoOrc(orcId){ return (todosReceb||[]).filter(r=>String(r.orcamento_id)===String(orcId)); }
 
 // Saldo a receber DE UM ORÇAMENTO. Nunca soma as duas fontes pro mesmo
@@ -9727,7 +10182,7 @@ function baixaAtualizarResumo(){
       if(nomeLoja) txt+=`<br><span style="color:var(--gray)">Sai da unidade <strong>${esc(nomeLoja)}</strong> (a do produto)</span>`;
     }
     if(cfg?.pedeValor){
-      const v=parseFloat((gV('baixa-valor')||'').replace(',','.'))||0;
+      const v=numBR(gV('baixa-valor'));
       if(v>0){
         const total=v*qtd, custo=(parseFloat(p.custo)||0)*qtd;
         txt+=`<br>Venda: <strong>${brl(total)}</strong>`+(custo>0?` · margem: <strong style="color:${total-custo>=0?'var(--ok)':'var(--bad)'}">${brl(total-custo)}</strong>`:'');
@@ -9744,7 +10199,7 @@ function confirmarBaixaRapida(){
   const loja=_baixaLoja();
   const cfg=BAIXA_MOTIVOS.find(m=>m.id===_baixaMotivo)||BAIXA_MOTIVOS[0];
   const ref=(gV('baixa-ref')||'').trim();
-  const valor=cfg.pedeValor?(parseFloat((gV('baixa-valor')||'').replace(',','.'))||0):0;
+  const valor=cfg.pedeValor?numBR(gV('baixa-valor')):0;
   const motivoTxt=[cfg.nome.replace(/^\S+\s/,''), ref?('— '+ref):'', valor>0?`(${brl(valor*qtd)})`:''].filter(Boolean).join(' ');
   const btn=document.getElementById('baixa-btn');
   if(btn){ btn.disabled=true; btn.textContent='Registrando…'; }
@@ -16184,7 +16639,7 @@ function _vendaAbrirDesconto(){
     </div>`});
 }
 function _vendaConfirmarDesconto(){
-  _vendaDesconto=Math.max(0, parseFloat((gV('vb-desc-valor')||'').replace(',','.'))||0);
+  _vendaDesconto=Math.max(0, numBR(gV('vb-desc-valor')));
   fecharModalGenerico('vb-desc-modal');
   _vendaRenderCarrinho();
 }
@@ -16204,7 +16659,7 @@ function _vendaAbrirItemLivre(){
 }
 function _vendaConfirmarItemLivre(){
   const desc=(gV('vb-livre-desc')||'').trim();
-  const valor=parseFloat((gV('vb-livre-valor')||'').replace(',','.'))||0;
+  const valor=numBR(gV('vb-livre-valor'));
   if(!desc||valor<=0){ toast('Preencha descrição e valor'); return; }
   fecharModalGenerico('vb-livre-modal');
   _vendaCarrinho.push({produto_id:null, nome:desc, unidade:'un', qtd:1, preco_unit:valor, custo_unit:0});
@@ -16899,7 +17354,7 @@ function _impMostrarMapa(){
   document.getElementById('imp-btn-confirmar').textContent=`📥 Importar ${_impLinhas.length} produto${_impLinhas.length!==1?'s':''}`;
 }
 
-function _impValorNum(v){ return parseFloat(String(v||'').replace(/[^\d,.-]/g,'').replace(',','.'))||0; }
+function _impValorNum(v){ return numBR(v); }
 function _impNorm(v){ return String(v||'').trim(); }
 
 async function _impConfirmar(){
@@ -17022,8 +17477,8 @@ async function salvarProduto(){
     loja_id: existente?.loja_id || s?.loja_id || document.getElementById('prod-loja-select')?.value || lojaAtiva || LOJA_PADRAO_ID,
     nome, codigo:(gV('prod-codigo')||'').trim(),
     unidade:gV('prod-unidade')||'un',
-    preco_venda:parseFloat((gV('prod-preco')||'').replace(',','.'))||0,
-    custo:parseFloat((gV('prod-custo')||'').replace(',','.'))||0,
+    preco_venda:numBR(gV('prod-preco')),
+    custo:numBR(gV('prod-custo')),
     estoque_minimo:parseFloat((gV('prod-min')||'').replace(',','.'))||0,
     fornecedor_id:(gV('prod-fornecedor')||'')||null,
     lead_time_dias:parseFloat((gV('prod-leadtime')||'').replace(',','.'))||null,
@@ -17071,7 +17526,7 @@ function abrirMovModal(produtoId, tipo){
   setV('mov-qtd',''); setV('mov-motivo','');
   document.getElementById('mov-qtd-label').textContent = tipo==='ajuste' ? 'Quantidade real contada agora' : 'Quantidade';
   const cw=document.getElementById('mov-custo-wrap'); if(cw) cw.style.display = tipo==='entrada' ? '' : 'none';
-  setV('mov-custo', p.custo?String(p.custo):'');
+  setV('mov-custo', p.custo?numParaCampo(p.custo):'');
   document.getElementById('mov-modal').style.display='flex';
   setTimeout(()=>document.getElementById('mov-qtd')?.focus(),80);
 }
@@ -17082,7 +17537,7 @@ function confirmarMovimento(){
   if(isNaN(val)){ toast('⚠️ Informe a quantidade'); return; }
   const motivo=(gV('mov-motivo')||'').trim();
   if(_movTipo==='entrada'){
-    const custo=parseFloat((gV('mov-custo')||'').replace(',','.'));
+    const custo=gV('mov-custo')?numBR(gV('mov-custo')):NaN;
     const fisAntes=fisicaProdutoTotal(_movProdId); // ANTES de registrar, p/ o CMP
     registrarMovimento({produto_id:_movProdId, tipo:'entrada', quantidade:Math.abs(val), custo_unit:isNaN(custo)?p.custo:custo, motivo:motivo||'Entrada manual'});
     if(!isNaN(custo)) recomputarCMP(_movProdId, Math.abs(val), custo, fisAntes); // custo médio ponderado
@@ -17664,6 +18119,7 @@ let _reenvioEmAndamento=false;
 function _temPendentes(){
   try{
     if((typeof lsOrcLer==='function'?lsOrcLer():[]).some(o=>String(o.id).startsWith('local_'))) return true;
+    if(Object.keys(_orcPendLer()).length) return true;
     if((typeof lsVisLer==='function'?lsVisLer():[]).some(v=>v&&v._pendingSync===true)) return true;
     if((typeof lsAgLer==='function'?lsAgLer():[]).some(a=>String(a.id).startsWith('ag_'))) return true;
     if(JSON.parse(ls('fluxa_os_hist')||'[]').some(o=>String(o.id).startsWith('local_')||o._pendUpd)) return true;
@@ -17677,6 +18133,7 @@ async function _reenviarPendentes(silencioso=true){
   try{
     // Orçamentos presos só no aparelho (id local_*)
     try{ const soLocal=(typeof lsOrcLer==='function'?lsOrcLer():[]).filter(o=>String(o.id).startsWith('local_')); if(soLocal.length) await _reenviarOrcamentosLocais(soLocal); }catch(e){ console.warn('[reenvio orc]',e?.message||e); }
+    try{ await _orcEdicoesReenviar(); }catch(e){ console.warn('[reenvio edições orc]',e?.message||e); }
     // OS presas só no aparelho (id local_*)
     try{ const soLocalOS=JSON.parse(ls('fluxa_os_hist')||'[]').filter(o=>String(o.id).startsWith('local_')||o._pendUpd); if(soLocalOS.length) await _reenviarOSLocais(soLocalOS); }catch(e){ console.warn('[reenvio os]',e?.message||e); }
     // Vistorias pendentes (loadVistoriasRemoto reenvia as _pendingSync + sobe fotos)
@@ -17962,10 +18419,15 @@ function _onboardingPassos(){
 function renderOnboarding(){
   const el=document.getElementById('onboarding-card'); if(!el) return;
   if(!eGestor()){ el.style.display='none'; return; }
-  let dispensado=false; try{ dispensado=ls(LS_ONBOARD_DISMISS)==='1'; }catch(e){}
+  // Dispensa vale pra EMPRESA (empresas.config), não só pro aparelho — antes
+  // o guia voltava no celular depois de dispensado no computador. Empresa que
+  // já está em uso (3+ orçamentos) também não precisa mais do guia.
+  let dispensado=false;
+  try{ dispensado=ls(LS_ONBOARD_DISMISS)==='1' || !!(CFG&&CFG.onboarding_dispensado); }catch(e){ console.warn('[onboarding] leitura', e?.message||e); }
+  const emUso=(todosOrc||[]).length>=3;
   const passos=_onboardingPassos();
   const feitos=passos.filter(p=>p.ok).length;
-  if(dispensado || feitos===passos.length){ el.style.display='none'; el.innerHTML=''; return; }
+  if(dispensado || emUso || feitos===passos.length){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display='';
   const pct=Math.round(feitos/passos.length*100);
   el.innerHTML=`<div class="rd-card" style="margin-bottom:14px;border-left:4px solid var(--c1)">
@@ -17986,7 +18448,8 @@ function renderOnboarding(){
   </div>`;
 }
 function _onboardingDispensar(){
-  try{ lsSet(LS_ONBOARD_DISMISS,'1'); }catch(e){}
+  try{ lsSet(LS_ONBOARD_DISMISS,'1'); }catch(e){ console.warn('[onboarding] dispensar local', e?.message||e); }
+  try{ CFG.onboarding_dispensado=true; _persistirConfigEmpresa().then(ok=>{ if(!ok) console.warn('[onboarding] não gravou na empresa (offline?) — vale só neste aparelho por enquanto'); }); }catch(e){ console.warn('[onboarding] dispensar empresa', e?.message||e); }
   const el=document.getElementById('onboarding-card'); if(el){ el.style.display='none'; el.innerHTML=''; }
   toast('Guia dispensado — você configura quando quiser');
 }

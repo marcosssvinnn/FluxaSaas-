@@ -1094,6 +1094,8 @@
     .orc-mini-kpi-val{font-size:18px;font-weight:800;color:var(--c2);line-height:1.1}
     .orc-mini-kpi-sub{font-size:11px;color:var(--gray);margin-top:2px}
     @media(max-width:640px){.orc-mini-kpis{grid-template-columns:1fr 1fr}.orc-mes-lbl{min-width:110px;font-size:13px}}
+    .orc-mini-kpis>*{min-width:0}
+    @media(max-width:640px){.orc-mini-kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.orc-mini-kpis .rd-badge{white-space:normal;letter-spacing:.04em}.orc-mini-kpis .rd-kpi-num{overflow-wrap:anywhere}}
     .dash-chart-wrap{position:relative;height:180px}
     @media(max-width:680px){.dash-chart-wrap{height:140px}}
 
