@@ -4206,3 +4206,29 @@ Pedido do Marcos: sem pagar API, ele abre um projeto separado no Claude (com o c
   `empresas.agenda_token`; a edge devolve .ics das OS (−60d a +1 ano). Assinar em calendar.google.com →
   Outras agendas → Do URL (não dá pelo app do celular). Google atualiza a cada algumas horas. Testado via pg_net:
   200 com as OS reais; token falso = 404.
+
+### Correções e recursos de 04/12/2026 (sw v121→v122)
+- 🔴 **OS não gravavam desde 03/12** (delta57): gatilho `_preencher_tecnico_user_id` usava `max(uuid)` (não existe) →
+  toda OS/vistoria/despesa com técnico era recusada (PostgREST devolvia 404) e o app tentava de novo sem parar
+  (1.457 tentativas/24h, contador de OS foi a 7200 → voltou pra 1278). `notificar_os_tecnico` comparava uuid com
+  texto (delta58). **Regra:** erro 404 em POST/RPC do PostgREST costuma ser "function/operator does not exist".
+- App: edição de orçamento sobe uma vez por vez (`_orcEdicaoEmVoo`); reenvio de OS local com trava
+  (`_reenvioOSRodando`, relê do aparelho antes de cada OS); reserva de estoque só se o orçamento tem produto
+  (`_orcMexeNoEstoque`) e recarga do estoque agrupada (`_recarregarEstoqueLogo`). Mudança de status que falha
+  no banco fica pendente. `salvarPagamento` usa `_orcPatchSeguro`.
+- **Prazo e previsão (delta59):** "Previsão de início" (`data_servico`) + "Prazo de execução" (`prazo_dias`) no
+  orçamento e no PDF. Agenda: aprovado sem OS aparece "⏳ previsto" em cada dia do prazo; OS de orçamento com
+  prazo marca os dias seguintes (↳). `agenda-ics` v2: evento de dia inteiro pros previstos e pras obras com prazo.
+- **Valor fechado:** aprovar pergunta "Fechou por quanto?" (`_perguntarValorFechado`); se diferente grava
+  `valor_enviado` (1ª vez), `total`, desconto em R$, `negociado_em/por`, `motivo_ajuste`, refaz o texto do
+  pagamento e registra na auditoria. Cancelar não aprova. Menu ⋯ "Ajustar valor fechado". Gestão → Pipeline:
+  card "Descontos na negociação" (enviado × fechado por mês).
+- **Repasse a terceiros:** `orcamentos.repasses` (menu ⋯ → Repasse a terceiros): pra quem, o quê, valor, pagar
+  até, "Paguei" (data e quem). Sai do lucro (`_orcCustosResumo.repasse`), aparece no fluxo de caixa (a pagar /
+  pago, "fica pra você"), nos próximos recebimentos do Painel e na fila do dia quando vence. Tudo na auditoria.
+- **Redesenho:** Gestão no grupo "Dia a dia"; menu de baixo do gestor = Painel | Funil | ＋ | Histórico | Mais;
+  cabeçalho do celular sem engrenagem/atualizar (o avatar abre o menu); seletor de loja some com 1 loja só.
+  Painel "Hoje": 3 números (entrou / vai entrar / em negociação), "Precisa de você hoje" (com "tudo em dia"),
+  próximos recebimentos, funil resumido; "Vendas do mês" embaixo. Histórico: 1 botão de próximo passo
+  (`_orcAcaoPrincipal`) + menu ⋯ (`orcMenu`, bottom sheet no celular); no celular vira cartões. Funil: filtros em
+  chips (período e tipo de cliente), resumo compacto.
