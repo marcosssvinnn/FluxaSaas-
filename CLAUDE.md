@@ -4083,6 +4083,10 @@ Pedido do Marcos: arrumar os bugs antes de mexer na parte de orçamento por IA. 
 
 **Google Agenda:** botão "📅 Pôr no Google Agenda" (cartão do orçamento com OS agendada + "📅 Agenda" no Hist. OS) abre o "criar evento" do Google preenchido (`_gcalLinkOS`: título, data/hora com 2 h ou `duracao_min`, técnico, serviços, endereço). Sem OAuth — usa a conta Google logada no aparelho. Sincronização automática (sem clicar) exigiria OAuth/Edge Function — fica pra depois.
 
-**Migração `setup-v2-delta47.sql` — AINDA NÃO APLICADA** (não há PAT nesta sessão): tabela `parceiros` com RLS (vendas lê/cadastra, gestor edita) + colunas em `orcamentos` (`parceiro_id`, `bonificacao_paga_em/valor`, `desconto_tipo/valor`, `aguardando_motivo/previsao`). Até rodar, os wrappers tiram as colunas e os parceiros ficam só no aparelho (reenviados no `loadParceiros` depois).
+**Migração `setup-v2-delta47.sql` — APLICADA em 03/12/2026** pelo conector Supabase do claude.ai (verificado: 7 colunas, RLS ligada, 4 policies, anon lê 0). Policies no padrão `meu_perfil(empresa_id)` (igual leads_site/orcamentos): tabela `parceiros` com RLS (vendas lê/cadastra, gestor edita) + colunas em `orcamentos` (`parceiro_id`, `bonificacao_paga_em/valor`, `desconto_tipo/valor`, `aguardando_motivo/previsao`). Até rodar, os wrappers tiram as colunas e os parceiros ficam só no aparelho (reenviados no `loadParceiros` depois).
 
 Testado com Playwright (offline, 1280 e 375 px): bonificação 5% de 1.490 = 74,50; marcar pago; seletor no form (abrir/novo/duplicar); cartões aguardando/agendada; link do Google Agenda; sem erro de console; sem rolagem lateral. Falta teste logado de verdade.
+
+**Acesso ao banco nas sessões na nuvem:** desde 03/12/2026 o conector **Supabase** está ligado no claude.ai — o Claude roda SQL/migração direto (`mcp__Supabase__execute_sql` / `apply_migration`, projeto `auoklaiffalbdgazrbdu`), sem PAT e sem pedir pro Marcos.
+
+⚠️ Achado (não corrigido, não é brecha hoje): as policies de `recebimentos` (delta35) têm `empresa_id IN (SELECT empresa_id FROM minhas_empresas())` — como `minhas_empresas()` devolve `SETOF uuid` sem coluna `empresa_id`, o Postgres resolve pra coluna da própria tabela e essa parte vira sempre verdadeira. Quem segura o isolamento é o `meu_perfil(empresa_id)` da mesma policy. Funciona, mas vale trocar pro padrão só `meu_perfil` num delta futuro.

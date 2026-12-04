@@ -23,20 +23,22 @@ CREATE INDEX IF NOT EXISTS idx_parceiros_empresa ON parceiros(empresa_id);
 
 ALTER TABLE parceiros ENABLE ROW LEVEL SECURITY;
 
+-- Mesmo padrão de leads_site/orcamentos: meu_perfil() já devolve NULL pra
+-- empresa de que a pessoa não é membro (isolamento entre empresas).
 -- Vendas precisa ler e cadastrar (escolhe o parceiro no orçamento).
 -- Editar/excluir (inclui o valor da bonificação) fica com gestor/master.
 DROP POLICY IF EXISTS "parc sel" ON parceiros;
 CREATE POLICY "parc sel" ON parceiros FOR SELECT TO authenticated
-  USING (empresa_id IN (SELECT empresa_id FROM minhas_empresas()) AND meu_perfil(empresa_id) IN ('gestor','master','vendas'));
+  USING (meu_perfil(empresa_id) IN ('gestor','master','vendas'));
 DROP POLICY IF EXISTS "parc ins" ON parceiros;
 CREATE POLICY "parc ins" ON parceiros FOR INSERT TO authenticated
-  WITH CHECK (empresa_id IN (SELECT empresa_id FROM minhas_empresas()) AND meu_perfil(empresa_id) IN ('gestor','master','vendas'));
+  WITH CHECK (meu_perfil(empresa_id) IN ('gestor','master','vendas'));
 DROP POLICY IF EXISTS "parc upd" ON parceiros;
 CREATE POLICY "parc upd" ON parceiros FOR UPDATE TO authenticated
-  USING (empresa_id IN (SELECT empresa_id FROM minhas_empresas()) AND meu_perfil(empresa_id) IN ('gestor','master'));
+  USING (meu_perfil(empresa_id) IN ('gestor','master'));
 DROP POLICY IF EXISTS "parc del" ON parceiros;
 CREATE POLICY "parc del" ON parceiros FOR DELETE TO authenticated
-  USING (empresa_id IN (SELECT empresa_id FROM minhas_empresas()) AND meu_perfil(empresa_id) IN ('gestor','master'));
+  USING (meu_perfil(empresa_id) IN ('gestor','master'));
 
 -- ── Colunas novas em orcamentos ──
 ALTER TABLE orcamentos ADD COLUMN IF NOT EXISTS parceiro_id text;
