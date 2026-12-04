@@ -7827,6 +7827,28 @@ const _GESTAO_TETO_MEI = { 2026:81000, 2027:110000 };
 function _gestaoTetoMei(ano){ return _GESTAO_TETO_MEI[ano] || 140000; }
 
 let _gpFixos = [];   // [{nome, valor}]  — working array da tela
+let _gpPisos = [];   // [{nome, valor, chave}] — preço "a partir de" (o que está no site)
+function _pisoChave(nome){ return String(nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40); }
+function _gestaoRenderPisos(){
+  const el=document.getElementById('gp-pisos-list'); if(!el) return;
+  el.innerHTML=_gpPisos.map((p,i)=>`<div class="gp-fixo-row">
+    <input type="text" data-f="nome" placeholder="Ex.: instalação de motobomba" value="${esc(p.nome||'')}">
+    <input type="text" inputmode="decimal" data-f="valor" placeholder="R$" value="${(+p.valor||0)?numParaCampo(+p.valor):''}" style="max-width:110px">
+    <button type="button" class="gp-rm" onclick="_gestaoRmPiso(${i})" aria-label="Remover">✕</button>
+  </div>`).join('') || '<div class="gp-mini">Nenhum preço de partida ainda.</div>';
+}
+function _gestaoSyncPisosFromDOM(){
+  const rows=document.querySelectorAll('#gp-pisos-list .gp-fixo-row'); if(!rows.length) return;
+  rows.forEach((row,i)=>{
+    if(!_gpPisos[i]) _gpPisos[i]={};
+    const nome=row.querySelector('[data-f="nome"]')?.value||'';
+    if(_gpPisos[i].nome!==nome) _gpPisos[i].chave=_pisoChave(nome);
+    _gpPisos[i].nome=nome;
+    _gpPisos[i].valor=numBR(row.querySelector('[data-f="valor"]')?.value||'')||0;
+  });
+}
+function gestaoAddPiso(){ _gestaoSyncPisosFromDOM(); _gpPisos.push({nome:'',valor:''}); _gestaoRenderPisos(); }
+function _gestaoRmPiso(i){ _gestaoSyncPisosFromDOM(); _gpPisos.splice(i,1); _gestaoRenderPisos(); }
 let _gpSvcs  = [];   // [{nome, horas, km}]
 let _gestaoInsights = [];        // relatórios (insights) carregados
 let _gestaoRelFiltro = 'todos';  // filtro de tipo do bloco Relatórios
@@ -7844,7 +7866,10 @@ function _precCfg(){
     kmPorLitro:kml, precoLitro:pl, desgasteKm:dg, custoKm,
     velocidade:+p.velocidade||0,
     taxaCartao:+p.taxaCartao||0, imposto:+p.imposto||0, margem:+p.margem||0,
-    fixos:Array.isArray(p.fixos)?p.fixos:[],
+    // Fixos: o banco guarda {n,v} (formato usado também pela IA); telas antigas
+    // gravavam {nome,valor}. Lê os dois e entrega sempre {nome,valor} pra tela.
+    fixos:(Array.isArray(p.fixos)?p.fixos:[]).map(f=>({nome:(f&&(f.nome!=null?f.nome:f.n))||'', valor:+((f&&(f.valor!=null?f.valor:f.v))||0)})),
+    pisos:Array.isArray(p.pisos)?p.pisos:[],
     servicos:Array.isArray(p.servicos)?p.servicos:[]
   };
 }
@@ -7999,6 +8024,8 @@ function _gpCarregarForm(){
   set('gp-margem',c.margem);
   _gpAtualizaCustoKm();
   _gpFixos=c.fixos.map(f=>({nome:f.nome||'', valor:+f.valor||0}));
+  _gpPisos=(c.pisos||[]).map(p=>({nome:p.nome||'', valor:+p.valor||0, chave:p.chave||_pisoChave(p.nome)}));
+  _gestaoRenderPisos();
   _gpSvcs =c.servicos.map(s=>({nome:s.nome||'', horas:(s.horas!=null?s.horas:''), km:(s.km!=null?s.km:'')}));
   _gestaoRenderFixos(); _gestaoRenderSvcsCfg();
   try{ _calcInit(); }catch(e){ console.warn('[calcInit]', e?.message||e); }
@@ -8047,13 +8074,19 @@ async function salvarPrecificacao(){
   _gestaoSyncFixosFromDOM(); _gestaoSyncSvcsFromDOM();
   const num=id=>{ const v=(gV(id)||'').replace(',','.').replace(/[^\d.]/g,''); return parseFloat(v)||0; };
   const kml=num('gp-kmlitro'), pl=num('gp-precolitro'), dg=num('gp-desgaste');
+  // Mantém o que esta tela não edita (kmCobrado, kmSemMargem, pisos...) — antes
+  // o objeto era reconstruído do zero e esses campos sumiam ao salvar.
+  const _antes=(CFG.precificacao&&typeof CFG.precificacao==='object')?CFG.precificacao:{};
+  _gestaoSyncPisosFromDOM();
   CFG.precificacao={
+    ..._antes,
     retirada:num('gp-retirada'), dias:num('gp-dias'), horas:num('gp-horas'),
     kmPorLitro:kml, precoLitro:pl, desgasteKm:dg,
     custoKm:_gestaoCustoKmDe(kml,pl,dg),   // derivado, guardado pra leitura simples/compat
     velocidade:num('gp-velocidade'),
     taxaCartao:num('gp-taxacartao'), imposto:num('gp-imposto'), margem:num('gp-margem'),
-    fixos:_gpFixos.filter(f=>(f.nome||'').trim()||(+f.valor||0)).map(f=>({nome:(f.nome||'').trim(), valor:+f.valor||0})),
+    fixos:_gpFixos.filter(f=>(f.nome||'').trim()||(+f.valor||0)).map(f=>({n:(f.nome||'').trim(), v:+f.valor||0})),
+    pisos:_gpPisos.filter(p=>(p.nome||'').trim()&&(+p.valor||0)>0).map(p=>({nome:(p.nome||'').trim(), valor:+p.valor||0, chave:p.chave||_pisoChave(p.nome)})),
     servicos:_gpSvcs.filter(s=>(s.nome||'').trim()).map(s=>({nome:(s.nome||'').trim(), horas:+s.horas||0, km:+s.km||0}))
   };
   try{ lsSet('empresa_cfg', JSON.stringify(CFG)); }catch(e){ console.warn('[salvarPrecificacao ls]', e?.message||e); }
@@ -8170,9 +8203,15 @@ function sugerirPrecoProduto(){
 //  revisa e ajusta tudo. Nunca envia nada sozinho.
 // ══════════════════════════════════════════════════════════════════
 let _audioMediaRec=null, _audioChunks=[], _audioStream=null, _audioTimer=null, _audioT0=0, _audioRascunhoAtual=null;
-function abrirAudioOrc(){ _audioResetUI(); document.getElementById('audio-orc-modal').style.display='flex'; }
+// Entradas da IA (ficam guardadas se der erro, pra não perder o que já gravou/fotografou)
+let _iaAudio=null;      // {b64, mime, seg}
+let _iaFotos=[];        // [dataUrl jpeg comprimido] — até 4
+let _iaProcTimer=null, _iaAbort=null;
+function abrirAudioOrc(){ _iaAudio=null; _iaFotos=[]; setV('ia-texto',''); _iaRenderEntradas(); _audioResetUI(); document.getElementById('audio-orc-modal').style.display='flex'; }
 function fecharAudioOrc(){
-  try{ if(_audioMediaRec && _audioMediaRec.state==='recording') _audioMediaRec.stop(); }catch(e){}
+  try{ if(_iaAbort) _iaAbort.abort(); }catch(e){}
+  if(_iaProcTimer){ clearInterval(_iaProcTimer); _iaProcTimer=null; }
+  try{ if(_audioMediaRec && _audioMediaRec.state==='recording'){ _audioMediaRec.onstop=()=>_audioPararStream(); _audioMediaRec.stop(); } }catch(e){}
   _audioPararStream();
   if(_audioTimer){ clearInterval(_audioTimer); _audioTimer=null; }
   const m=document.getElementById('audio-orc-modal'); if(m) m.style.display='none';
@@ -8182,7 +8221,37 @@ function _audioMostrar(sec){ ['audio-grav','audio-proc','audio-erro','audio-rasc
 function _audioResetUI(){
   _audioMostrar('audio-grav');
   const b=document.getElementById('audio-mic-btn'); if(b) b.classList.remove('rec');
-  const t=document.getElementById('audio-timer'); if(t) t.textContent='Toque para gravar';
+  _iaRenderEntradas();
+}
+// Mostra o que já foi juntado (áudio gravado, fotos) e habilita o botão de montar.
+function _iaRenderEntradas(){
+  const t=document.getElementById('audio-timer');
+  const gravando=_audioMediaRec && _audioMediaRec.state==='recording';
+  if(t && !gravando) t.innerHTML = _iaAudio ? `✅ Áudio gravado (${Math.floor(_iaAudio.seg/60)}:${String(_iaAudio.seg%60).padStart(2,'0')}) · <a href="#" onclick="_iaApagarAudio();return false">apagar</a>` : 'Toque para gravar';
+  const g=document.getElementById('ia-fotos');
+  if(g){
+    g.innerHTML=_iaFotos.map((f,i)=>`<div class="ia-foto"><img src="${f}" alt=""><button type="button" aria-label="Tirar foto" onclick="_iaTirarFoto(${i})">✕</button></div>`).join('')
+      + (_iaFotos.length<4?`<label class="ia-foto ia-foto-add">📷<span>${_iaFotos.length?'Mais':'Fotos'}</span><input type="file" accept="image/*" multiple onchange="_iaAddFotos(this)" style="display:none"></label>`:'');
+  }
+  const btn=document.getElementById('ia-montar-btn');
+  const temTexto=(gV('ia-texto')||'').trim().length>=4;
+  if(btn){ btn.disabled = gravando || !(_iaAudio || temTexto || _iaFotos.length); }
+}
+function _iaApagarAudio(){ _iaAudio=null; _iaRenderEntradas(); }
+function _iaTirarFoto(i){ _iaFotos.splice(i,1); _iaRenderEntradas(); }
+async function _iaAddFotos(inp){
+  const files=[...(inp.files||[])].filter(f=>/^image\//.test(f.type));
+  inp.value='';
+  for(const f of files){
+    if(_iaFotos.length>=4){ toast('Até 4 fotos por orçamento'); break; }
+    try{
+      const url=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); });
+      const comp=await compressImage(url, 1280, 0.72);
+      if(/^data:image\/jpeg/.test(comp)) _iaFotos.push(comp);
+      else toast('⚠️ Não consegui ler essa foto. Tente outra.');
+    }catch(e){ console.warn('[iaFoto]', e?.message||e); toast('⚠️ Não consegui ler essa foto.'); }
+  }
+  _iaRenderEntradas();
 }
 async function audioToggleGravar(){
   const mic=document.getElementById('audio-mic-btn');
@@ -8200,47 +8269,70 @@ async function audioToggleGravar(){
     if(mic) mic.classList.remove('rec');
     if(_audioTimer){ clearInterval(_audioTimer); _audioTimer=null; }
     const blob = new Blob(_audioChunks, { type: (_audioMediaRec&&_audioMediaRec.mimeType) || mime || 'audio/webm' });
-    if(blob.size < 800){ _audioErro('Gravação muito curta. Toque pra gravar, fale o serviço, e toque de novo pra parar.'); return; }
-    _audioProcessar(blob);
+    if(blob.size < 800){ toast('Gravação muito curta. Toque, fale o serviço e toque de novo pra parar.'); _iaRenderEntradas(); return; }
+    const seg=Math.max(1,Math.round((Date.now()-_audioT0)/1000));
+    const reader=new FileReader();
+    reader.onloadend=()=>{ const b64=String(reader.result||'').split(',')[1]||''; _iaAudio = b64 ? {b64, mime:blob.type||'audio/webm', seg} : null; _iaRenderEntradas(); if(_iaAudio) document.getElementById('ia-montar-btn')?.focus(); };
+    reader.onerror=()=>{ toast('Não consegui ler o áudio. Grave de novo.'); _iaRenderEntradas(); };
+    reader.readAsDataURL(blob);
   };
   try{ _audioMediaRec.start(); }catch(e){ _audioErro('Não consegui iniciar a gravação.'); return; }
   if(mic) mic.classList.add('rec');
   _audioT0=Date.now();
+  _iaRenderEntradas();
   const t=document.getElementById('audio-timer');
   _audioTimer=setInterval(()=>{ const s=Math.floor((Date.now()-_audioT0)/1000); if(t) t.textContent=`Gravando ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} — toque para parar`; if(s>=120){ try{_audioMediaRec.stop();}catch(e){} } }, 300);
   if(t) t.textContent='Gravando… toque para parar';
 }
-function _audioProcessar(blob){
+// Junta áudio + texto + fotos e manda pra IA.
+async function iaMontarOrcamento(){
+  const texto=(gV('ia-texto')||'').trim();
+  if(!_iaAudio && texto.length<4 && !_iaFotos.length){ toast('Grave um áudio, escreva ou mande uma foto'); return; }
+  if(!navigator.onLine){ _audioErro('Sem internet agora. A IA precisa de conexão — o que você gravou continua aqui.'); return; }
   _audioMostrar('audio-proc');
-  const reader=new FileReader();
-  reader.onloadend=()=>{ const b64=String(reader.result||'').split(',')[1]||''; _audioEnviar(b64, blob.type); };
-  reader.onerror=()=>_audioErro('Não consegui ler o áudio. Tente de novo.');
-  reader.readAsDataURL(blob);
+  const st=document.getElementById('ia-proc-seg'); const t0=Date.now();
+  if(_iaProcTimer) clearInterval(_iaProcTimer);
+  _iaProcTimer=setInterval(()=>{ const s=Math.floor((Date.now()-t0)/1000); if(st) st.textContent = s<45 ? `${s}s — costuma levar uns 30 segundos` : `${s}s — está demorando mais que o normal, aguarde`; }, 500);
+  try{ await _audioEnviar(_iaAudio?_iaAudio.b64:'', _iaAudio?_iaAudio.mime:'', texto, _iaFotos.map(f=>({data:f.split(',')[1]||'', mime:'image/jpeg'}))); }
+  finally{ if(_iaProcTimer){ clearInterval(_iaProcTimer); _iaProcTimer=null; } }
 }
-async function _audioEnviar(b64, mime){
-  if(!b64){ _audioErro('Áudio vazio. Grave de novo.'); return; }
+async function _audioEnviar(b64, mime, texto, fotos){
+  if(!b64 && !texto && !(fotos&&fotos.length)){ _audioErro('Nada pra enviar. Grave, escreva ou mande uma foto.'); return; }
   let token='';
   try{ const {data}=await db.auth.getSession(); token=(data&&data.session&&data.session.access_token)||''; }catch(e){}
   if(!token){ _audioErro('Sua sessão expirou. Saia e entre de novo.'); return; }
+  _iaAbort = (typeof AbortController!=='undefined') ? new AbortController() : null;
+  const tmo = setTimeout(()=>{ try{ _iaAbort&&_iaAbort.abort('timeout'); }catch(e){} }, 140000);
   try{
+    const body={ texto: texto||'', fotos: fotos||[] };
+    if(b64){ body.audio_base64=b64; body.mime=mime||'audio/webm'; }
     const r=await fetch(SUPABASE_URL+'/functions/v1/orcamento-ia',{
       method:'POST',
       headers:{ 'Authorization':'Bearer '+token, 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' },
-      body: JSON.stringify({ audio_base64:b64, mime: mime||'audio/webm' })
+      body: JSON.stringify(body),
+      signal: _iaAbort ? _iaAbort.signal : undefined
     });
     const j=await r.json().catch(()=>({}));
     if(j && j.ok && j.rascunho){ _audioRenderRascunho(j.rascunho); return; }
     if(j && j.erro_parse){ _audioErro('A IA respondeu, mas não consegui organizar o rascunho. Tente gravar de novo, falando mais claro.'); return; }
     const msg=(j && j.error) || ('erro '+r.status);
-    if(/503|sobrecarreg|demanda|ocupad|429/i.test(msg)) _audioErro('A IA está ocupada agora (o Gemini grátis está com muita demanda). Tente de novo em instantes — ou monte no manual aqui embaixo.');
+    if(/503|sobrecarreg|demanda|ocupad|429/i.test(msg)) _audioErro('A IA está ocupada agora (muita gente usando o Gemini grátis). Tente de novo em 1 minuto — o que você gravou continua aqui. Se tiver pressa, feche e preencha o orçamento na mão.');
+    else if(r.status===401) _audioErro('Sua sessão expirou. Saia e entre de novo.');
+    else if(r.status===413) _audioErro('Áudio ou fotos grandes demais. Tire uma foto a menos ou grave um áudio mais curto.');
     else _audioErro('Não deu certo: '+msg);
-  }catch(e){ _audioErro('Falha de conexão. Confira a internet e tente de novo.'); }
+  }catch(e){
+    if(_iaAbort && _iaAbort.signal.aborted && document.getElementById('audio-orc-modal')?.style.display==='none') return; // fechou o modal
+    if(_iaAbort && _iaAbort.signal.aborted) _audioErro('A IA demorou demais pra responder. Tente de novo — o que você gravou continua aqui.');
+    else _audioErro('Falha de conexão. Confira a internet e tente de novo — o que você gravou continua aqui.');
+  }finally{ clearTimeout(tmo); _iaAbort=null; }
 }
 function _audioErro(msg){
   _audioMostrar('audio-erro');
   const el=document.getElementById('audio-erro'); if(!el) return;
+  const tem=_iaAudio||_iaFotos.length||(gV('ia-texto')||'').trim();
   el.innerHTML=`<div style="padding:14px;background:var(--red-bg,#fee2e2);border-radius:10px;color:#b91c1c;font-size:13px;line-height:1.5">${esc(msg)}</div>
-    <button type="button" class="btn-primary" style="width:100%;margin-top:12px" onclick="_audioResetUI()">🎙️ Gravar de novo</button>`;
+    ${tem?`<button type="button" class="btn-primary" style="width:100%;margin-top:12px" onclick="iaMontarOrcamento()">🔁 Tentar de novo</button>`:''}
+    <button type="button" class="tb" style="width:100%;margin-top:8px" onclick="_audioResetUI()">✏️ Mudar o que mandei</button>`;
 }
 function _audioRenderRascunho(r){
   _audioRascunhoAtual=r;
@@ -8254,6 +8346,7 @@ function _audioRenderRascunho(r){
     ${linha('Cliente', r.cliente)}
     ${linha('Local', [r.bairro, r.cidade].filter(Boolean).join(' · '))}
     ${linha('Serviço', r.descricao_servico||r.tipo_servico)}
+    ${linha('Visto nas fotos', r.visto_nas_fotos)}
     ${linha('Tempo estimado', (r.tempo_horas?r.tempo_horas+'h':'')+(r.justificativa_tempo?' — '+r.justificativa_tempo:''))}
     ${linha('Km (ida)', r.km_ida)}
     ${extras?linha('Extras', extras):''}
@@ -8264,7 +8357,7 @@ function _audioRenderRascunho(r){
     ${r.mensagem_cliente?`<div style="margin-top:10px;padding:10px;background:#f3f5f9;border-radius:8px;font-size:12.5px;color:var(--c2);white-space:pre-wrap">💬 ${esc(r.mensagem_cliente)}</div>`:''}
     ${faltando.length?`<div class="gp-mini" style="margin-top:10px">❓ Pra você completar: ${faltando.map(esc).join(' · ')}</div>`:''}
     <button type="button" class="btn-primary" style="width:100%;margin-top:14px" onclick="audioUsarRascunho()">✅ Usar e revisar no orçamento</button>
-    <button type="button" class="tb" style="width:100%;margin-top:8px" onclick="_audioResetUI()">🎙️ Gravar de novo</button>`;
+    <button type="button" class="tb" style="width:100%;margin-top:8px" onclick="_audioResetUI()">✏️ Corrigir e montar de novo</button>`;
 }
 function audioUsarRascunho(){
   const r=_audioRascunhoAtual; if(!r) return;
@@ -8277,6 +8370,7 @@ function audioUsarRascunho(){
   if(+r.material>0) addSvc('Material / peças', String(+r.material), 1);
   const nota=['— Montado por áudio (IA), revisar —',
     r.transcricao?('Transcrição: '+r.transcricao):'',
+    r.visto_nas_fotos?('Visto nas fotos: '+r.visto_nas_fotos):'',
     r.tempo_horas?('Tempo: '+r.tempo_horas+'h'+(r.justificativa_tempo?(' ('+r.justificativa_tempo+')'):'')):'',
     r.km_ida?('Km ida: '+r.km_ida):'',
     (r.extras||[]).length?('Extras: '+(r.extras||[]).map(e=>e.n+' '+brl(+e.v||0)).join('; ')):'',
@@ -8284,6 +8378,8 @@ function audioUsarRascunho(){
     (r.alertas||[]).length?('Alertas: '+(r.alertas||[]).join(' | ')):''
   ].filter(Boolean).join('\n');
   setV('nota-interna', nota);
+  // Fotos que foram pra IA viram fotos do orçamento (até 6).
+  if(_iaFotos.length){ try{ fotosB64=_iaFotos.slice(0,6); renderFotosOrcSlots(); }catch(e){ console.warn('[iaFotos→orc]', e?.message||e); } }
   try{ upd(); }catch(e){}
   go('form');
   fecharAudioOrc();
@@ -9043,9 +9139,11 @@ function _promptTexto(titulo, valorInicial, onOk, opts){
 // ══════════════════════════════════════════════════
 //  MÓDULO 6 — NOTIFICAÇÕES WHATSAPP
 // ══════════════════════════════════════════════════
-function getPortalLinkCliente(nomeCliente){
+function getPortalLinkCliente(nomeCliente, clienteId){
   const clientes=JSON.parse(ls('fluxa_clientes_full')||'[]');
-  const cli=clientes.find(c=>(c.nome||'').toLowerCase()===nomeCliente.toLowerCase());
+  // Pelo id primeiro (nome pode repetir ou ter mudado); nome só como reserva.
+  const cli=(clienteId && clientes.find(c=>String(c.id)===String(clienteId)))
+    || clientes.find(c=>(c.nome||'').trim().toLowerCase()===String(nomeCliente||'').trim().toLowerCase());
   if(!cli||!cli.portal_token) return '';
   return window.location.origin+window.location.pathname+'#portal/'+cli.portal_token;
 }
@@ -9174,7 +9272,7 @@ function notifOrcamento(orc){
     nome:(orc.cliente||'').split(' ')[0],
     servico:svcs,
     valor:brl(orc.total||0),
-    link_portal:getPortalLinkCliente(orc.cliente||'')
+    link_portal:getPortalLinkCliente(orc.cliente||'', orc.cliente_id)
   };
   return aplicarVars(template, vars, orc.loja_id);
 }

@@ -854,7 +854,7 @@
     <div id="orc-cartao-os" style="display:none;margin-bottom:14px"></div>
 
     <!-- Orçamento por áudio (IA) — gated por flagAtiva('gestao') -->
-    <button type="button" id="orc-audio-btn" onclick="abrirAudioOrc()" style="display:none;width:100%;margin-bottom:14px;background:linear-gradient(135deg,var(--c1),#ff8a3d);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(255,106,0,.3)">🎙️ Montar por áudio (IA)</button>
+    <button type="button" id="orc-audio-btn" onclick="abrirAudioOrc()" style="display:none;width:100%;margin-bottom:14px;background:linear-gradient(135deg,var(--c1),#ff8a3d);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(255,106,0,.3)">✨ Montar com IA (áudio, texto ou foto)</button>
 
     <!-- Wizard mobile (17/08, portado do fluxa-app v1) — abaixo de 900px,
          só um dos 3 passos fica visível por vez (_orcApplyMobileStep
@@ -2298,6 +2298,11 @@
         <div id="gp-svcs-list"></div>
         <button type="button" class="tb" onclick="gestaoAddServico()" style="margin-top:6px">＋ Adicionar serviço</button>
 
+        <div class="ct" style="margin-top:14px">Preço de partida ("a partir de")</div>
+        <p style="margin:-4px 0 8px;color:var(--gray);font-size:12px">O menor preço que você cobra em cada serviço (o que está no site). O orçamento por IA nunca sai abaixo disso — se a conta der menos, ele sobe pro preço de partida e te avisa.</p>
+        <div id="gp-pisos-list"></div>
+        <button type="button" class="tb" onclick="gestaoAddPiso()" style="margin-top:6px">＋ Adicionar preço de partida</button>
+
         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn-primary" onclick="salvarPrecificacao()">Salvar e calcular</button>
         </div>
@@ -3560,20 +3565,28 @@ window.onerror = function(msg, src, line, col, err){
 <div id="audio-orc-modal" class="cli-hist-overlay" style="display:none;z-index:1300">
   <div class="cli-hist-box" style="max-width:460px">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)">
-      <strong style="color:var(--c2)">🎙️ Orçamento por áudio</strong>
+      <strong style="color:var(--c2)">✨ Orçamento com IA</strong>
       <button type="button" aria-label="Fechar" onclick="fecharAudioOrc()" style="background:none;border:none;font-size:22px;font-weight:700;color:var(--gray);cursor:pointer;line-height:1">×</button>
     </div>
     <div style="padding:16px;overflow-y:auto">
       <div id="audio-grav">
-        <p class="gp-mini" style="margin-top:0;line-height:1.5">Fale naturalmente: <b>onde</b> é (cidade/bairro) e se é visita ou já foi feito, <b>o que</b> fazer (instalação, manutenção ou troca de equipamento), os <b>equipamentos</b> e <b>quem fornece</b> o material, e o <b>cliente</b>. O que faltar, você completa depois.</p>
-        <div style="text-align:center;margin:20px 0 6px">
-          <button type="button" id="audio-mic-btn" onclick="audioToggleGravar()" class="audio-mic">🎙️</button>
-          <div id="audio-timer" style="margin-top:12px;font-size:14px;color:var(--gray);font-weight:600">Toque para gravar</div>
+        <p class="gp-mini" style="margin-top:0;line-height:1.5">Fale, escreva ou mande foto — pode juntar os três. Diga <b>onde</b> é (cidade/bairro), <b>o que</b> fazer (instalação, manutenção ou troca), os <b>equipamentos</b>, <b>quem fornece</b> o material e o <b>cliente</b>. O que faltar, você completa depois.</p>
+        <div style="text-align:center;margin:14px 0 4px">
+          <button type="button" id="audio-mic-btn" onclick="audioToggleGravar()" class="audio-mic" aria-label="Gravar áudio">🎙️</button>
+          <div id="audio-timer" style="margin-top:10px;font-size:14px;color:var(--gray);font-weight:600">Toque para gravar</div>
         </div>
+        <div class="fl" style="margin-top:12px"><label>Ou escreva <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--gray)">(opcional)</span></label>
+          <textarea id="ia-texto" rows="3" placeholder="Ex.: trocar a motobomba de 1cv no condomínio Mar Azul, Porto Belo. Cliente já comprou." oninput="_iaRenderEntradas()" style="font-size:16px"></textarea>
+        </div>
+        <div class="fl" style="margin-top:6px"><label>Fotos <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--gray)">(casa de máquinas, etiqueta do equipamento — até 4)</span></label>
+          <div id="ia-fotos" class="ia-fotos"></div>
+        </div>
+        <button type="button" id="ia-montar-btn" class="btn-primary" style="width:100%;margin-top:14px" onclick="iaMontarOrcamento()" disabled>✨ Montar orçamento</button>
       </div>
       <div id="audio-proc" style="display:none;text-align:center;padding:26px 0">
         <div class="audio-spin"></div>
-        <div class="gp-mini" style="margin-top:12px">Analisando com a IA…<br>pode levar alguns segundos</div>
+        <div style="margin-top:12px;font-weight:700;color:var(--c2)">Montando o orçamento…</div>
+        <div class="gp-mini" id="ia-proc-seg" style="margin-top:4px">costuma levar uns 30 segundos</div>
       </div>
       <div id="audio-erro" style="display:none"></div>
       <div id="audio-rascunho" style="display:none"></div>

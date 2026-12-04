@@ -1,5 +1,5 @@
 // orcamento-ia — agente de IA que monta um RASCUNHO de orçamento a partir do
-// áudio do Marcos. A IA entende, consulta ferramentas e escreve o rascunho;
+// áudio, do texto e/ou das fotos que o gestor manda. A IA entende, consulta ferramentas e escreve o rascunho;
 // ela NUNCA faz conta de cabeça — todo valor sai da ferramenta calcular_preco,
 // que usa a regra de empresas.config.precificacao.
 //
@@ -29,7 +29,8 @@ const json = (obj: unknown, status = 200) =>
 // ── Motor de preço (regra oficial — Procedimentos do Financeiro, seção 2) ──
 // Testado: tempo 11, kmIda 225, extras 40+50 (cfg Fluxa) → preço 1455, mínimo 1075.
 function calcularPreco(cfg: any, job: any) {
-  const fixos = (cfg?.fixos || []).reduce((a: number, f: any) => a + (+f?.v || 0), 0);
+  // fixos: formato {n,v} (atual) ou {nome,valor} (tela antiga) — lê os dois.
+  const fixos = (cfg?.fixos || []).reduce((a: number, f: any) => a + (+(f?.v ?? f?.valor) || 0), 0);
   const denom = (+cfg?.dias || 0) * (+cfg?.horas || 0);
   const hora = denom > 0 ? ((+cfg?.retirada || 0) + fixos) / denom : 0;
   const extras = (job?.extras || []).reduce((a: number, e: any) => a + (+e?.v || 0), 0);
@@ -67,13 +68,15 @@ const CHECKLIST = [
   "Pernoite: dia acima de ~8h de serviço + distância = risco de pernoite (alerta).",
 ];
 
-const SYSTEM = `Você é o assistente de orçamentos da Fluxa Piscinas (manutenção e instalação de equipamentos de piscina). O Marcos te manda um ÁUDIO descrevendo um serviço e você monta um RASCUNHO de orçamento para ele revisar e aprovar.
+const SYSTEM = `Você é o assistente de orçamentos da Fluxa Piscinas (manutenção e instalação de equipamentos de piscina). O gestor te manda um ÁUDIO e/ou TEXTO descrevendo um serviço, às vezes com FOTOS (da casa de máquinas, do equipamento, da etiqueta/placa de modelo), e você monta um RASCUNHO de orçamento para ele revisar e aprovar.
 
 REGRAS DURAS:
 - Você NUNCA calcula preço de cabeça. Todo valor (mínimo e preço) vem da ferramenta calcular_preco. Sempre chame-a.
 - Comece chamando ler_regras para pegar a config de preço, a área atendida e o checklist anti-erro.
 - Use buscar_historico para estimar o tempo (orçamentos/OS parecidos trazem duracao_min real) e comparar preço.
 - Se não souber o km até a cidade, chame distancia.
+- FOTOS: use para identificar equipamento, marca, modelo, potência e estado (ex.: motobomba 1cv, filtro, bomba de calor). Escreva o que viu em "visto_nas_fotos". Se a foto não deixa claro, diga em faltando. Não invente modelo.
+- PREÇO DE PARTIDA: ler_regras traz precos_de_partida (o menor preço de cada serviço). Se o serviço for um deles, passe a chave em preco_partida ao chamar calcular_preco — a ferramenta garante que o preço não fique abaixo.
 - Aplique o checklist: pense em diagnóstico, teste, material, ajudante, pedágio, alimentação, descarte, garantia, pernoite. O que couber vira item em extras[{n,v}].
 - descricao_servico SEMPRE como instalação, manutenção ou substituição de EQUIPAMENTO. NUNCA escreva "hidráulica" nem "instalação elétrica".
 - Material que a Fluxa fornece vai no campo material (à parte), não no preço de mão de obra.
@@ -81,7 +84,7 @@ REGRAS DURAS:
 - NÃO fale CPF.
 
 SAÍDA: quando terminar, responda SOMENTE um objeto JSON (sem markdown, sem texto antes/depois) com os campos:
-{"transcricao","cliente","cidade","bairro","tipo_servico","equipamentos","quem_fornece"("cliente"|"fluxa"),"descricao_servico","tempo_horas","justificativa_tempo","km_ida","extras":[{"n","v"}],"material","pagamento","minimo","preco","alertas":[...],"mensagem_cliente","faltando":[...]}
+{"transcricao","cliente","cidade","bairro","tipo_servico","equipamentos","visto_nas_fotos","quem_fornece"("cliente"|"fluxa"),"descricao_servico","tempo_horas","justificativa_tempo","km_ida","extras":[{"n","v"}],"material","pagamento","minimo","preco","alertas":[...],"mensagem_cliente","faltando":[...]}
 minimo e preco DEVEM ser os valores retornados por calcular_preco. faltando = perguntas sobre o que você não conseguiu deduzir do áudio.`;
 
 const TOOLS = [{
@@ -97,6 +100,7 @@ const TOOLS = [{
           km_ida: { type: "number", description: "Km só de ida (Itapema → local). O cálculo dobra para ida e volta." },
           extras: { type: "array", description: "Custos extras avulsos.", items: { type: "object", properties: { n: { type: "string" }, v: { type: "number" } } } },
           material: { type: "number", description: "Valor do material que a Fluxa fornece (fica à parte do preço)." },
+          preco_partida: { type: "string", description: "Chave do preço de partida (de ler_regras.precos_de_partida) quando o serviço for um deles. Vazio se não for." },
         },
         required: ["tempo_horas", "km_ida"],
       },
@@ -127,17 +131,33 @@ function estimarKm(cidade: string) {
   return { km: 60, conferir: true };
 }
 
-async function execTool(nome: string, args: any, ctx: { empresaId: string; cfg: any }) {
+function pisosDe(cfg: any) {
+  return (Array.isArray(cfg?.pisos) ? cfg.pisos : [])
+    .filter((p: any) => p && (+p.valor || 0) > 0)
+    .map((p: any) => ({ chave: String(p.chave || ""), nome: String(p.nome || ""), valor: +p.valor || 0 }));
+}
+
+async function execTool(nome: string, args: any, ctx: { empresaId: string; cfg: any; ultimoCalc: any }) {
   if (nome === "ler_regras") {
-    return { precificacao: ctx.cfg, area_atendida: AREA_ATENDIDA, checklist: CHECKLIST };
+    const { pisos: _p, ...prec } = ctx.cfg || {};
+    return { precificacao: prec, precos_de_partida: pisosDe(ctx.cfg), area_atendida: AREA_ATENDIDA, checklist: CHECKLIST };
   }
   if (nome === "calcular_preco") {
-    const r = calcularPreco(ctx.cfg, {
+    const r: any = calcularPreco(ctx.cfg, {
       tempoHoras: +args?.tempo_horas || 0,
       kmIda: +args?.km_ida || 0,
       extras: Array.isArray(args?.extras) ? args.extras : [],
       material: +args?.material || 0,
     });
+    // Preço de partida: o preço nunca fica abaixo do "a partir de" do serviço.
+    const chave = String(args?.preco_partida || "").trim();
+    const piso = chave ? pisosDe(ctx.cfg).find((p: any) => p.chave === chave) : null;
+    if (piso && r.preco < piso.valor) {
+      r.preco_calculado = r.preco;
+      r.preco = piso.valor;
+      r.piso_aplicado = piso;
+    }
+    ctx.ultimoCalc = r;
     return r;
   }
   if (nome === "buscar_historico") {
@@ -165,23 +185,79 @@ async function execTool(nome: string, args: any, ctx: { empresaId: string; cfg: 
   return { erro: "ferramenta desconhecida" };
 }
 
-// Chama o Gemini com retry em 503 (free tier fica ocupado).
-async function gemini(contents: any[]) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`;
+// Modelos de reserva: quando o principal está sobrecarregado (503 no plano
+// grátis), tenta outro "flash" que a chave enxerga. A lista vem da própria API
+// (cache por instância), então não depende de adivinhar nome de modelo.
+let _reservas: string[] | null = null;
+async function modelosReserva(): Promise<string[]> {
+  if (_reservas) return _reservas;
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": GEMINI_API_KEY }, signal: AbortSignal.timeout(8000) });
+    const d = await r.json();
+    const nomes: string[] = (d?.models || [])
+      .filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m: any) => String(m.name || "").replace(/^models\//, ""))
+      .filter((n: string) => /flash/.test(n) && !/image|tts|audio|live|embed|thinking-exp|preview-0[0-9]-/.test(n) && n !== MODELO);
+    // "lite" primeiro (responde em segundos e quase nunca está sobrecarregado),
+    // depois os flash normais; dentro de cada grupo, o mais novo primeiro.
+    const ver = (n: string) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0");
+    nomes.sort((a, b) => {
+      const la = a.includes("lite") ? 0 : 1, lb = b.includes("lite") ? 0 : 1;
+      if (la !== lb) return la - lb;
+      return ver(b) - ver(a);
+    });
+    _reservas = nomes.filter((n) => !/latest/.test(n)).slice(0, 4);
+  } catch (_e) {
+    _reservas = [];
+  }
+  return _reservas;
+}
+
+// Chama o Gemini. Fica no modelo que já está respondendo; se ele falhar
+// (503/429/500/timeout), tenta de novo uma vez e depois passa pro reserva.
+// Respeita um prazo total pra não estourar o limite da função (150 s).
+async function gemini(contents: any[], estado: { modelo: string; prazo: number }) {
   const payload = {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents,
     tools: TOOLS,
     generationConfig: { temperature: 0.2 },
   };
-  for (let tent = 0; tent < 4; tent++) {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY }, body: JSON.stringify(payload) });
-    if (r.status === 503 || r.status === 429) { await new Promise((res) => setTimeout(res, 1500 * (tent + 1))); continue; }
-    const data = await r.json();
-    if (!r.ok) throw new Error("Gemini " + r.status + ": " + JSON.stringify(data).slice(0, 300));
-    return data;
+  const fila = [estado.modelo, ...(await modelosReserva()).filter((m) => m !== estado.modelo)];
+  if (!fila.includes(MODELO)) fila.push(MODELO);
+  let ultimoErro = "";
+  // Duas voltas pela fila; em cada modelo, uma tentativa só (erro → próximo na hora).
+  for (let volta = 0; volta < 2; volta++) {
+  for (const modelo of fila) {
+    {
+      const resta = estado.prazo - Date.now();
+      if (resta < 8000) throw new Error("A IA está sobrecarregada agora (503) — tente de novo em instantes. [" + ultimoErro + "]");
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
+      let r: Response;
+      try {
+        r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY }, body: JSON.stringify(payload), signal: AbortSignal.timeout(Math.min(30000, resta - 3000)) });
+      } catch (_e) {
+        ultimoErro = modelo + ": tempo esgotado";
+        continue;
+      }
+      if (r.status === 404 || r.status === 503 || r.status === 429 || r.status === 500) {
+        ultimoErro = modelo + ": " + r.status;
+        continue;
+      }
+      const data = await r.json();
+      if (!r.ok) {
+        // 400 ao trocar de modelo no meio da conversa (assinatura de raciocínio): tenta o próximo
+        ultimoErro = modelo + ": " + r.status + " " + JSON.stringify(data).slice(0, 200);
+        if (modelo !== estado.modelo) continue;
+        throw new Error("Gemini " + r.status + ": " + JSON.stringify(data).slice(0, 300));
+      }
+      estado.modelo = modelo;
+      return data;
+    }
   }
-  throw new Error("Gemini sobrecarregado (503) — tente de novo em instantes.");
+  if (volta === 0) await new Promise((res) => setTimeout(res, 2000));
+  }
+  throw new Error("A IA está sobrecarregada agora (503) — tente de novo em instantes. [" + ultimoErro + "]");
 }
 
 Deno.serve(async (req) => {
@@ -199,14 +275,42 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "body inválido" }, 400); }
   const audioB64 = body?.audio_base64;
   const mime = body?.mime || "audio/webm";
-  const texto = (body?.texto || "").toString();
-  if (!audioB64 && !texto) return json({ error: "mande audio_base64 ou texto" }, 400);
+  const texto = (body?.texto || "").toString().slice(0, 4000);
+  // Fotos: até 4, só imagem, cada uma até ~2,5 MB em base64 (o app já comprime).
+  const fotos = (Array.isArray(body?.fotos) ? body.fotos : [])
+    .filter((f: any) => f && typeof f.data === "string" && f.data.length < 3_500_000 && /^image\/(jpeg|png|webp)$/.test(f.mime || "image/jpeg"))
+    .slice(0, 4);
+  if (!audioB64 && !texto && !fotos.length && !body?.diag) return json({ error: "mande áudio, texto ou foto" }, 400);
+  const t0 = Date.now();
 
   // empresa do usuário (confere membro)
   const { data: mem } = await admin.from("membros").select("empresa_id,perfil").eq("user_id", u.user.id).limit(1).maybeSingle();
   if (!mem?.empresa_id) return json({ error: "usuário sem empresa" }, 403);
   const empresaId = mem.empresa_id as string;
   if (mem.perfil !== "gestor" && mem.perfil !== "master") return json({ error: "só gestor gera orçamento" }, 403);
+
+  // Diagnóstico (só gestor): lista os modelos que a chave enxerga.
+  if (body?.diag === "modelos") {
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": GEMINI_API_KEY }, signal: AbortSignal.timeout(15000) });
+      const d = await r.json();
+      return json({ status: r.status, reserva: await modelosReserva(), modelos: (d?.models || []).filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m: any) => m.name) });
+    } catch (e) { return json({ error: String(e) }); }
+  }
+  // Diagnóstico (só gestor): mede cada modelo com uma pergunta curta.
+  if (body?.diag === "ping") {
+    const lista = [MODELO, ...(await modelosReserva()), ...(Array.isArray(body?.extra) ? body.extra.map(String).slice(0, 4) : [])];
+    const out: any[] = [];
+    await Promise.all(lista.map(async (m) => {
+      const t = Date.now();
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Responda só: ok" }] }] }), signal: AbortSignal.timeout(40000) });
+        const d = await r.text();
+        out.push({ m, status: r.status, ms: Date.now() - t, txt: d.slice(0, 120) });
+      } catch (e) { out.push({ m, erro: String(e), ms: Date.now() - t }); }
+    }));
+    return json({ out });
+  }
 
   const { data: emp } = await admin.from("empresas").select("config").eq("id", empresaId).maybeSingle();
   const cfg = (emp?.config?.precificacao) || {};
@@ -215,13 +319,17 @@ Deno.serve(async (req) => {
   // ── Conteúdo inicial: áudio (ou texto) ──
   const partsUser: any[] = [];
   if (audioB64) partsUser.push({ inlineData: { mimeType: mime, data: audioB64 } });
-  partsUser.push({ text: texto ? ("Serviço (texto): " + texto) : "Monte o rascunho de orçamento a partir deste áudio." });
+  for (const f of fotos) partsUser.push({ inlineData: { mimeType: f.mime || "image/jpeg", data: f.data } });
+  const origem = [audioB64 ? "áudio" : "", texto ? "texto" : "", fotos.length ? (fotos.length + " foto(s)") : ""].filter(Boolean).join(" + ");
+  partsUser.push({ text: (texto ? ("Serviço (texto do gestor): " + texto + "\n") : "") + "Monte o rascunho de orçamento a partir de: " + origem + "." });
   const contents: any[] = [{ role: "user", parts: partsUser }];
 
   // ── Loop de function calling (máx 7 rodadas) ──
+  const ctx = { empresaId, cfg, ultimoCalc: null as any };
+  const estado = { modelo: MODELO, prazo: t0 + 135000 };
   try {
     for (let i = 0; i < 7; i++) {
-      const data = await gemini(contents);
+      const data = await gemini(contents, estado);
       const cand = data?.candidates?.[0];
       const parts = cand?.content?.parts || [];
       const calls = parts.filter((p: any) => p.functionCall).map((p: any) => p.functionCall);
@@ -229,7 +337,7 @@ Deno.serve(async (req) => {
         contents.push({ role: "model", parts });
         const respParts: any[] = [];
         for (const c of calls) {
-          const resultado = await execTool(c.name, c.args || {}, { empresaId, cfg });
+          const resultado = await execTool(c.name, c.args || {}, ctx);
           respParts.push({ functionResponse: { name: c.name, response: { resultado } } });
         }
         contents.push({ role: "user", parts: respParts });
@@ -244,7 +352,23 @@ Deno.serve(async (req) => {
       } catch (_e) {
         return json({ erro_parse: true, texto_bruto: txt.slice(0, 2000) }, 200);
       }
-      return json({ ok: true, rascunho });
+      // Garantia: mínimo e preço SEMPRE vêm da última conta da ferramenta,
+      // nunca de um número escrito pela IA.
+      const alertas: string[] = Array.isArray(rascunho.alertas) ? rascunho.alertas.map(String) : [];
+      const calc = ctx.ultimoCalc;
+      if (calc) {
+        rascunho.minimo = calc.minimo;
+        rascunho.preco = calc.preco;
+        if (calc.piso_aplicado) {
+          alertas.unshift(`A conta deu ${calc.preco_calculado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}, abaixo do preço de partida de "${calc.piso_aplicado.nome}". Subi pra ${calc.preco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`);
+        }
+      } else {
+        rascunho.minimo = 0;
+        rascunho.preco = 0;
+        alertas.unshift("A IA não chegou a calcular o preço. Preencha o valor na mão.");
+      }
+      rascunho.alertas = alertas;
+      return json({ ok: true, rascunho, segundos: Math.round((Date.now() - t0) / 1000), fotos: fotos.length, modelo: estado.modelo });
     }
     return json({ error: "o agente não concluiu (muitas rodadas)" }, 200);
   } catch (e) {

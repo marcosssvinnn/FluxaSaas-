@@ -4103,3 +4103,31 @@ ela não está em `login_simples` (`_podeLoginFuncionario`, lê `fluxa:<emp>:emp
 (sai da conta e recarrega); menu "Trocar usuário" virou "Sair". Depois de entrar por e-mail com o boot incompleto, recarrega
 (`window._bootIncompleto`). "Gestor" genérico (PIN da empresa) só no modo antigo (`auth_perfil=false`). Auto-login guarda o
 último vínculo (`fluxa_membro_cache`) pra abrir sem internet.
+
+### Orçamento com IA de verdade (04/12/2026, sw v116→v117)
+- **Testado ao vivo** (navegador logado do Marcos, só leitura): a IA funcionava, mas o Gemini grátis estava
+  instável — `gemini-3.8-flash` dando 503 e a chamada morrendo em ~110–130 s. Medido por diagnóstico:
+  3.7-flash = 429 (sem cota), 3.6/3.5-flash = 28–37 s até pra "ok", **3.5-flash-lite = 5 s**.
+- **Edge function `orcamento-ia` v6** (deploy via conector Supabase):
+  - Troca automática de modelo: principal → reservas lidas da própria API (`modelosReserva`, "lite" primeiro);
+    erro (404/429/500/503/timeout 30 s) pula pro próximo na hora; 2 voltas; prazo total 135 s (limite 150 s).
+    Responde `modelo` usado. Teste real: 16–20 s pelo 3.5-flash-lite.
+  - Aceita **texto e até 4 fotos** (jpeg/png/webp) além do áudio; a IA descreve o que viu em `visto_nas_fotos`.
+  - **Preço de partida**: `precificacao.pisos` [{nome,valor,chave}]; ferramenta `calcular_preco` recebe
+    `preco_partida` e nunca deixa o preço abaixo (avisa no alerta). Gravado na Fluxa: motobomba 265, filtro 435,
+    manutenção bomba de calor 495, instalação bomba de calor 1.490 (os "a partir de" do site).
+  - **Garantia**: mínimo/preço do rascunho SEMPRE da última conta da ferramenta (nunca número da IA).
+  - Diagnóstico só pra gestor: `{diag:'modelos'}` e `{diag:'ping', extra:[...]}`.
+  - Lê `fixos` nos dois formatos ({n,v} e {nome,valor}).
+- **App**: modal "✨ Orçamento com IA" — grava (não envia sozinho), escreve, anexa fotos (comprime 1280px),
+  botão "Montar orçamento"; contador de segundos; timeout 140 s; em erro **guarda** áudio/texto/fotos
+  ("Tentar de novo"); fotos vão pro orçamento ao usar o rascunho.
+- 🔴 **Bug corrigido — Precificação apagava custos**: a tela lia/gravava `fixos` como {nome,valor} mas o banco
+  e a IA usam {n,v} → a tela abria sem custos fixos e "Salvar e calcular" gravava a lista vazia e ainda
+  apagava `kmCobrado`/`kmSemMargem`/`pisos` (objeto reconstruído do zero). Agora lê os dois formatos, grava {n,v}
+  e preserva o resto. Nova seção "Preço de partida" na mesma tela.
+- WhatsApp do orçamento: link do portal procura o cliente pelo `cliente_id` primeiro (nome como reserva).
+- Observação pro Marcos: a regra de preço dá mão de obra bem abaixo do site (ex.: instalação de bomba de calor
+  R$ 365 pela conta × R$ 1.490 no site); o piso segura, mas vale revisar a precificação.
+- ⚠️ Testando IA pelo Chrome com `await` longo, a ferramenta de teste recarrega a aba (não é o app):
+  disparar sem await e ler o resultado do localStorage em consultas curtas.
