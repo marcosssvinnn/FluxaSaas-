@@ -4090,3 +4090,16 @@ Testado com Playwright (offline, 1280 e 375 px): bonificação 5% de 1.490 = 74,
 **Acesso ao banco nas sessões na nuvem:** desde 03/12/2026 o conector **Supabase** está ligado no claude.ai — o Claude roda SQL/migração direto (`mcp__Supabase__execute_sql` / `apply_migration`, projeto `auoklaiffalbdgazrbdu`), sem PAT e sem pedir pro Marcos.
 
 ✅ **Corrigido em 03/12/2026 (`setup-v2-delta48.sql`, aplicado):** policies de `recebimentos` (delta35) e `vistoria_rascunhos` (delta34) usavam `empresa_id IN (SELECT empresa_id FROM minhas_empresas())` — `minhas_empresas()` devolve `SETOF uuid` sem coluna `empresa_id`, então o Postgres resolvia pra coluna da própria tabela e o filtro de empresa virava sempre verdadeiro. Em `recebimentos` o `meu_perfil()` segurava; em **`vistoria_rascunhos` não havia segunda trava (qualquer usuário de qualquer empresa lia/gravava rascunho alheio)** — com 1 empresa e 0 rascunhos no banco, nada exposto. Trocado pra `SELECT minhas_empresas()`. Testado simulando sessão: dono vê 3 recebimentos e grava rascunho; usuário de fora vê 0 e não grava. **Regra:** nunca escrever `SELECT empresa_id FROM minhas_empresas()` — o certo é `SELECT minhas_empresas()` (ou só `meu_perfil(empresa_id)`).
+
+### Login: UMA tela de acesso (03/12/2026, sw v115→v116)
+Reclamação do Marcos: "duas telas de login, uma com nome + 4 números, outra com e-mail + senha". Causas achadas:
+- `esconderTelaAuth()` MOSTRAVA a etapa nome+PIN — no boot com sessão ela piscava enquanto o auto-login rodava.
+- Fallbacks (boot sem auto-login, `authSubmit` sem vínculo, `escolherEmpresa` com >1 empresa, `fazerLogout`) caíam no nome+PIN.
+- `_bootstrapTecnico` abria o nome+PIN sozinho a partir do cache do aparelho.
+- Depois de entrar por e-mail vindo da tela de login, o boot tinha parado cedo (`semSessaoDeConta`) e nada carregava/navegava.
+Regra nova: **a tela de acesso é sempre e-mail+senha**. Nome+PIN só (a) pelo link do funcionário `#e/<slug>` ou (b) pelo
+link "Sou funcionário · entrar com nome e PIN" na própria tela de conta, que só aparece se o aparelho conhece a empresa e
+ela não está em `login_simples` (`_podeLoginFuncionario`, lê `fluxa:<emp>:empresa_cfg` direto). `fazerLogout` = `authLogout`
+(sai da conta e recarrega); menu "Trocar usuário" virou "Sair". Depois de entrar por e-mail com o boot incompleto, recarrega
+(`window._bootIncompleto`). "Gestor" genérico (PIN da empresa) só no modo antigo (`auth_perfil=false`). Auto-login guarda o
+último vínculo (`fluxa_membro_cache`) pra abrir sem internet.

@@ -333,26 +333,10 @@ function atualizarBadgeUsuario(){
 }
 
 function fazerLogout(){
-  const _sbLogout=document.getElementById('sidebar');
-  if(_sbLogout){ _sbLogout.classList.add('s-hidden'); }
-  closeSidebar();
-  document.body.classList.add('no-sbar');
-  clearSessao();
-  // Opção A (flag on): a persona é uma SESSÃO real → trocar de usuário encerra a
-  // sessão do funcionário. (Voltar a ser o dono/gestor = login pela conta, e-mail+senha.)
-  if((_authPerfilAtivo()||_loginSimples()) && db){ try{ db.auth.signOut(); authUser=null; }catch(e){ console.warn('[fazerLogout:signOut]', e?.message||e); } }
-  loginUserSelecionado=null;
-  // Login simples: sair = voltar pra UMA tela só (e-mail+senha), sem nome+PIN.
-  if(_loginSimples()){ mostrarTelaAuth(); return; }
-  // Resetar passos
-  const su=document.getElementById('login-step-users');
-  const sp=document.getElementById('login-step-pin');
-  const sl=document.getElementById('login-step-loja');
-  if(su) su.style.display='';
-  if(sp) sp.classList.remove('show');
-  if(sl) sl.classList.remove('show');
-  document.getElementById('login-overlay').style.display='flex';
-  renderLoginUsers();
+  // Sair é sempre sair da conta: encerra a sessão e volta pra tela de acesso
+  // ÚNICA (e-mail+senha). Recarregar limpa a memória (sem vazar dados entre pessoas).
+  try{ closeSidebar(); }catch(e){ console.warn('[fazerLogout]', e?.message||e); }
+  authLogout();
 }
 
 // ══════════════════════════════════════════════════
@@ -456,7 +440,7 @@ async function _loginRealFuncionario(usuarioId, pin, authVer){
 // empresa por link (#e/<slug>) ou por cache de um login anterior, e mostra a etapa
 // nome+PIN direto (em vez da tela de conta e-mail/senha). Retorna true se conseguiu.
 // Só nomes vêm do servidor (usuarios_para_login, sem PIN). Ver docs/opcao-a-fase2.md.
-async function _bootstrapTecnico(){
+async function _bootstrapTecnico(forcar){
   if(!_authPerfilAtivo() || !db) return false;
   try{
     let empId=null, empSlug=null, empNome=null, branding=null;
@@ -466,7 +450,7 @@ async function _bootstrapTecnico(){
       if(error || !data || !data.length) return false;
       empId=data[0].id; empSlug=m[1]; empNome=data[0].nome; branding=data[0].branding||{};
       try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
-    } else if(ls('fluxa_empresa_id') && ls('fluxa_empresa_slug')){
+    } else if(forcar && ls('fluxa_empresa_id') && ls('fluxa_empresa_slug')){
       empId=ls('fluxa_empresa_id'); empSlug=ls('fluxa_empresa_slug');
       try{ const c=JSON.parse(ls('empresa_cfg')||'{}'); empNome=c.nome; branding={nome:c.nome,appName:c.appName,cor:c.cor,cor2:c.cor2,tagline:c.tagline,logoB64:c.logoB64,sub:c.sub}; }catch(e){}
     } else return false;
@@ -516,12 +500,42 @@ function mostrarTelaAuth(){
   const u=document.getElementById('login-step-users'); if(u) u.style.display='none';
   const sl=document.getElementById('login-step-loja'); if(sl) sl.classList.remove('show');
   const r=document.getElementById('login-step-recuperar'); if(r) r.style.display='none';
+  const fl=document.getElementById('auth-func-wrap'); if(fl) fl.style.display=_podeLoginFuncionario()?'':'none';
   document.getElementById('login-overlay').style.display='flex';
+}
+// O link "Sou funcionário (nome + PIN)" só aparece quando faz sentido: aparelho
+// que já conhece a empresa, empresa que usa funcionários internos e não está
+// em "login simples". Lê do cache porque roda antes do contexto carregar.
+function _podeLoginFuncionario(){
+  try{
+    const emp=localStorage.getItem('fluxa_empresa_id');
+    if(!emp || !localStorage.getItem('fluxa_empresa_slug')) return false;
+    // Lê o cache da empresa direto pela chave dela (EMPRESA_ID pode estar vazio aqui).
+    const cfg=JSON.parse(localStorage.getItem('fluxa:'+emp+':empresa_cfg')||'null');
+    if(!cfg) return false; // sem saber a regra da empresa, não oferece o atalho
+    const flags=cfg.flags||{};
+    return !flags.login_simples && flags.auth_perfil!==false;
+  }catch(e){ console.warn('[podeLoginFuncionario]', e?.message||e); return false; }
+}
+async function entrarComoFuncionario(){
+  const err=document.getElementById('auth-err'); if(err) err.textContent='';
+  if(authUser && !_authPerfilAtivo()){
+    // Modo antigo (personas sob a conta do dono): troca de persona direto.
+    try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
+    mostrarTelaFuncionario(); renderLoginUsers(); return;
+  }
+  if(!(await _bootstrapTecnico(true))){ if(err) err.textContent='Não deu pra abrir o acesso de funcionário agora. Confira a internet ou entre com e-mail.'; }
 }
 // Esconde a tela de conta e revela a etapa interna (usuário + PIN).
 function esconderTelaAuth(){
+  // Só esconde a tela de conta. NÃO mostra mais o nome+PIN aqui: no boot isso
+  // fazia a "segunda tela de login" piscar enquanto o auto-login ainda rodava.
+  const a=document.getElementById('login-step-auth'); if(a) a.style.display='none';
+}
+function mostrarTelaFuncionario(){
   const a=document.getElementById('login-step-auth'); if(a) a.style.display='none';
   const u=document.getElementById('login-step-users'); if(u) u.style.display='';
+  document.getElementById('login-overlay').style.display='flex';
 }
 
 function authToggleModo(){
@@ -596,12 +610,13 @@ async function authSubmit(){
     // Quem autenticou com e-mail+senha já provou quem é — entra direto como
     // gestor da empresa, sem passar pela tela de PIN interno (essa é só para
     // perfis criados DEPOIS pelo gestor: vendas/técnico/gestores adicionais).
-    if(await _autoLoginMembroDaConta()) return;
-    // Login simples: nunca cai no nome+PIN. Se o vínculo de membro falhar (raro),
-    // mostra a própria tela de conta com um aviso em vez da etapa interna.
-    if(_loginSimples()){ mostrarTelaAuth(); err.textContent='Não foi possível entrar nesta empresa com esta conta.'; return; }
-    try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
-    renderLoginUsers();
+    if(await _autoLoginMembroDaConta()){
+      // O boot tinha parado na tela de login (sem carregar dados nem abrir tela).
+      // Recarrega: a conta já está salva, então entra direto e carrega tudo.
+      if(window._bootIncompleto){ setTimeout(()=>location.reload(), 50); }
+      return;
+    }
+    mostrarTelaAuth(); err.textContent='Esta conta não tem acesso a esta empresa. Fale com o responsável.';
   }catch(e){
     console.warn('[authSubmit]', e?.message||e);
     err.textContent=_msgAuthErro(e);
@@ -881,9 +896,14 @@ async function escolherEmpresa(id){
   const emp=_empresasDisponiveis.find(e=>e.id===id); if(!emp) return;
   await _ativarEmpresa(emp);
   const sl=document.getElementById('login-step-loja'); if(sl) sl.classList.remove('show');
-  esconderTelaAuth();
-  try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
-  renderLoginUsers();
+  // Quem escolheu a empresa já entrou com e-mail+senha: entra direto (sem PIN).
+  if(await _autoLoginMembroDaConta()){
+    if(window._bootIncompleto){ setTimeout(()=>location.reload(), 50); }
+    else go(_telaInicialPerfil(getSessao()));
+    return;
+  }
+  mostrarTelaAuth();
+  const _ae=document.getElementById('auth-err'); if(_ae) _ae.textContent='Esta conta não tem acesso a essa empresa.';
 }
 
 // ══════════════════════════════════════════════════
@@ -1143,7 +1163,9 @@ function renderLoginUsers(){
   _loginUsersCache = todosUsuarios.filter(u=>u.ativo!==false);
   // Adiciona gestor legado se não houver master/gestor individual
   const temIndividual = _loginUsersCache.some(u=>u.perfil==='master'||u.perfil==='gestor');
-  if(!temIndividual) _loginUsersCache.push({id:'__gestor__',nome:'Gestor',perfil:'gestor',loja_id:null,loja_nome:null,pin:null});
+  // "Gestor" genérico (PIN da empresa) só no modo antigo, em que as personas
+  // rodam sob a conta do dono. No login por pessoa o dono entra pelo e-mail.
+  if(!temIndividual && authUser && !_authPerfilAtivo()) _loginUsersCache.push({id:'__gestor__',nome:'Gestor',perfil:'gestor',loja_id:null,loja_nome:null,pin:null});
   // Atualiza sugestões se o input já tem texto
   const inp = document.getElementById('login-nome-input');
   if(inp && inp.value.trim()) loginNomeInput(inp.value);
@@ -1590,6 +1612,7 @@ function lsOrcProxNum(){ return lsOrcLer().reduce((a,o)=>Math.max(a,o.numero||0)
     // de tenant deve rodar aqui (sem empresa, sem conectar/sincronizar banco) —
     // era isso que gerava "acesso restrito" e avisos de UUID nulo na tela de login.
     semSessaoDeConta = true;
+    window._bootIncompleto = true; // o boot parou na tela de login: depois de entrar, recarrega pro boot completo
     // Técnico no próprio aparelho (link #e/<slug> ou cache): mostra nome+PIN direto.
     // Senão, tela de conta (e-mail/senha) normal.
     if(!(await _bootstrapTecnico())) mostrarTelaAuth();
@@ -1623,13 +1646,13 @@ function lsOrcProxNum(){ return lsOrcLer().reduce((a,o)=>Math.max(a,o.numero||0)
         // Sessão interna (sessionStorage) não sobrevive a fechar a aba, mas a
         // conta (Supabase Auth) sim — quem já provou quem é por e-mail+senha
         // entra direto como membro da empresa, sem PIN.
-      } else if(_loginSimples()){
-        // Login simples: UMA tela só (e-mail+senha), nunca nome+PIN.
-        mostrarTelaAuth();
       } else {
-        try{ todosUsuarios=JSON.parse(ls('fluxa_usuarios')||'[]'); }catch(e){ todosUsuarios=[]; }
-        renderLoginUsers();
-        document.getElementById('login-overlay').style.display='flex';
+        // Tela de acesso ÚNICA. (Antes caía no nome+PIN — a "segunda tela de login".)
+        mostrarTelaAuth();
+        const _ae=document.getElementById('auth-err');
+        if(_ae && authUser) _ae.textContent = navigator.onLine===false
+          ? 'Sem internet agora. Conecte e entre de novo.'
+          : 'Entre de novo com seu e-mail e senha.';
       }
     }
   }
@@ -7537,10 +7560,23 @@ let isPlataformaAdmin = false;
 // têm conta de e-mail própria — pensados para dispositivo compartilhado em campo.
 async function _autoLoginMembroDaConta(){
   if(!db || !authUser || !EMPRESA_ID) return false;
+  const _ck='fluxa_membro_cache';
   try{
-    const { data, error } = await db.from('membros').select('perfil,nome')
-      .eq('user_id', authUser.id).eq('empresa_id', EMPRESA_ID).maybeSingle();
-    if(error) throw error;
+    let data=null;
+    try{
+      const r = await db.from('membros').select('perfil,nome')
+        .eq('user_id', authUser.id).eq('empresa_id', EMPRESA_ID).maybeSingle();
+      if(r.error) throw r.error;
+      data=r.data;
+      if(data) lsSet(_ck, JSON.stringify({uid:authUser.id, perfil:data.perfil, nome:data.nome}));
+      else lsDel(_ck);
+    }catch(eNet){
+      // Sem internet: usa o último vínculo conhecido DESTA conta neste aparelho
+      // (o banco continua protegido pela RLS; aqui só abre os dados locais).
+      const c=JSON.parse(ls(_ck)||'null');
+      if(c && c.uid===authUser.id) data={perfil:c.perfil, nome:c.nome};
+      else throw eNet;
+    }
     if(!data) return false;
     setSessao({ perfil: data.perfil||'gestor', loja_id: null, nome: data.nome||'Gestor' });
     document.getElementById('login-overlay').style.display='none';

@@ -104,6 +104,9 @@
           <div id="auth-esqueci-wrap" style="text-align:center;font-size:13px;margin-top:-4px">
             <a href="#" id="auth-esqueci-link" data-act="authEsqueciSenha" style="color:var(--gray);text-decoration:none">Esqueci minha senha</a>
           </div>
+          <div id="auth-func-wrap" style="display:none;text-align:center;font-size:13px;margin-top:-4px">
+            <a href="#" data-act="entrarComoFuncionario" style="color:var(--gray);text-decoration:none">Sou funcionário · entrar com nome e PIN</a>
+          </div>
           <div style="text-align:center;font-size:13px;color:var(--gray)">
             <span id="auth-toggle-txt">Ainda não tem conta?</span>
             <a href="#" id="auth-toggle-link" data-act="authToggleModo" style="color:var(--c1);font-weight:600;text-decoration:none">Criar minha empresa</a>
@@ -262,8 +265,7 @@
         <button id="gear-btn-analises" data-act="_gearGo" data-a="analises">📊 Análises</button>
         <button id="gear-btn-usuarios" data-act="_gearGo" data-a="usuarios">👥 Usuários</button>
         <button id="gear-btn-auditoria" data-act="_gearGo" data-a="auditoria">🔐 Auditoria</button>
-        <button data-act="_gearLogout">🔄 Trocar usuário</button>
-        <button data-act="_gearAuthLogout" style="color:var(--red)">🚪 Sair da conta</button>
+        <button data-act="_gearAuthLogout" style="color:var(--red)">🚪 Sair</button>
       </div>
     </div>
   </div>
@@ -376,7 +378,7 @@
     </button>
     <button class="snb snav-foot-item" id="snb-logout" data-act="fazerLogout" style="color:var(--bad)">
       <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>
-      <span class="slabel">Trocar usuário</span>
+      <span class="slabel">Sair</span>
     </button>
   </div>
 </aside>
