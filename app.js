@@ -1882,6 +1882,13 @@ async function carregarClientesRemoto(){
       });
       remoto=remoto.filter(r=>!tomb.has(r.id));
     }
+    remoto=remoto.map(_cliDoBanco);
+    // Edição local ainda não confirmada vence a linha velha do banco (e é reenviada).
+    const pend=new Set(_cliPendLer());
+    if(pend.size){
+      remoto=remoto.map(r=>{ if(!pend.has(r.id)) return r; const l=local.find(x=>x.id===r.id); return l?{...r,...l}:r; });
+      remoto.filter(r=>pend.has(r.id)).forEach(r=>_cliEnviarEdicao(r));
+    }
     const dbIds=new Set(remoto.map(x=>x.id));
     // Merge: BD é fonte de verdade + preserva clientes criados offline
     const merged=[...remoto];
@@ -1891,7 +1898,7 @@ async function carregarClientesRemoto(){
     if(document.getElementById('page-clientes').classList.contains('on')) renderClientes();
     // Sobe ao Supabase clientes criados offline
     soLocal.forEach(c=>{
-      dbInsert('clientes',{id:c.id,nome:c.nome,telefone:c.tel||null,endereco:c.end||null,cnpj:c.cnpj||null,email_responsavel:c.email_responsavel||null,loja_id:c.loja_id||null,portal_token:c.portal_token||undefined}).catch(()=>{});
+      dbInsert('clientes',_cliPayloadDB(c)).catch(e=>console.warn('[cli:reenvio]',e?.message||e));
     });
   }catch(e){ console.warn('[carregarClientesRemoto]', e?.message||e); }
 }
@@ -2530,6 +2537,80 @@ async function criarOSjunto(dados, orcNum){
 const _AGUARD_MOTIVOS=['Aguardando equipamento chegar','Cliente vai definir a data','Aguardando pagamento da entrada'];
 function _orcAguardando(o){ return !!(o && o.status==='aprovado' && o.aguardando_motivo); }
 function _orcAguardandoVencido(o){ return _orcAguardando(o) && o.aguardando_previsao && o.aguardando_previsao<_hojeLocal(); }
+// ── Custos reais do serviço (lançados depois de aprovado) ──
+// A Fluxa compra a peça/material pra cada serviço (sem estoque). Aqui entra o
+// que foi gasto de verdade; o sistema separa o que foi peça/material e o que
+// sobrou de mão de obra, e calcula o lucro. Não vai pro portal do cliente.
+const _CUSTO_TIPOS=[['peca','Peça / equipamento'],['material','Material (cano, conexão, cola…)'],['deslocamento','Deslocamento / combustível'],['terceiro','Ajudante / terceiro'],['outro','Outro custo']];
+function _orcCustosLista(o){ const c=o&&o.custos_servico; if(Array.isArray(c)) return c; try{ const p=JSON.parse(c||'[]'); return Array.isArray(p)?p:[]; }catch(e){ return []; } }
+function _orcCustosResumo(o){
+  const l=_orcCustosLista(o); let pecas=0, outros=0;
+  l.forEach(x=>{ const v=parseFloat(x.valor)||0; if(x.tipo==='peca'||x.tipo==='material') pecas+=v; else outros+=v; });
+  return {itens:l.length, pecas, outros, total:pecas+outros};
+}
+let _custosEdit=null;
+function abrirCustosOrc(id){
+  const o=(todosOrc||[]).find(x=>x.id===id); if(!o) return;
+  _custosEdit={id, lista:_orcCustosLista(o).map(x=>({...x}))};
+  abrirModal({id:'rd-modal-custos', corpo:`
+    <div class="rd-modal-title">Custos e mão de obra</div>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:10px">#${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(o.cliente||'')} · cobrado <strong>${brl(o.total||0)}</strong>. Lance o que você comprou ou gastou pra fazer este serviço. Só você vê isso.</div>
+    <div id="custos-lista"></div>
+    <div class="custos-add">
+      <select id="custo-tipo">${_CUSTO_TIPOS.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select>
+      <input id="custo-desc" type="text" maxlength="120" placeholder="O quê? (ex.: motobomba 1cv, 3 m de cano)">
+      <input id="custo-valor" type="text" inputmode="decimal" placeholder="R$">
+      <button type="button" class="rd-btn rd-btn-secondary" onclick="custoAdd()">＋ Adicionar</button>
+    </div>
+    <div id="custos-resumo"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button type="button" class="rd-btn rd-btn-secondary" onclick="fecharModalGenerico('rd-modal-custos')">Cancelar</button>
+      <button type="button" class="rd-btn rd-btn-primary" onclick="custosSalvar()">Salvar</button>
+    </div>`});
+  _custosRender();
+  setTimeout(()=>document.getElementById('custo-desc')?.focus(),50);
+}
+function _custosRender(){
+  const ed=_custosEdit; if(!ed) return;
+  const o=(todosOrc||[]).find(x=>x.id===ed.id)||{};
+  const nomeTipo=t=>(_CUSTO_TIPOS.find(x=>x[0]===t)||[t,t])[1];
+  const el=document.getElementById('custos-lista');
+  if(el) el.innerHTML=ed.lista.length?ed.lista.map((x,i)=>`<div class="custo-item">
+      <div><div class="custo-desc">${esc(x.desc||nomeTipo(x.tipo))}</div><div class="custo-tipo">${esc(nomeTipo(x.tipo))}</div></div>
+      <div class="custo-val">${brl(x.valor||0)}</div>
+      <button type="button" class="custo-rm" aria-label="Remover" onclick="custoRm(${i})">✕</button></div>`).join('')
+    :'<div style="font-size:13px;color:var(--gray);padding:6px 0">Nada lançado ainda.</div>';
+  const cr=_orcCustosResumo({custos_servico:ed.lista}), tot=parseFloat(o.total)||0;
+  const mo=tot-cr.pecas, lucro=tot-cr.total;
+  const r=document.getElementById('custos-resumo');
+  if(r) r.innerHTML=`<div class="custos-res">
+    <div><span>Cobrado do cliente</span><strong>${brl(tot)}</strong></div>
+    <div><span>Peças e material</span><strong>− ${brl(cr.pecas)}</strong></div>
+    <div class="custos-mo"><span>Ficou de mão de obra</span><strong>${brl(mo)}</strong></div>
+    <div><span>Outros custos</span><strong>− ${brl(cr.outros)}</strong></div>
+    <div class="custos-lucro ${lucro<0?'neg':''}"><span>Lucro do serviço</span><strong>${brl(lucro)}${tot>0?` <small>(${Math.round(lucro/tot*100)}%)</small>`:''}</strong></div>
+  </div>`;
+}
+function custoAdd(){
+  const valor=numBR(gV('custo-valor')); const desc=(gV('custo-desc')||'').trim();
+  if(!(valor>0)){ toast('⚠️ Informe o valor'); document.getElementById('custo-valor')?.focus(); return; }
+  _custosEdit.lista.push({id:'c'+Date.now(), tipo:gV('custo-tipo')||'peca', desc, valor, data:_hojeLocal()});
+  setV('custo-desc',''); setV('custo-valor','');
+  _custosRender(); document.getElementById('custo-desc')?.focus();
+}
+function custoRm(i){ _custosEdit.lista.splice(i,1); _custosRender(); }
+function custosSalvar(){
+  const ed=_custosEdit; if(!ed) return;
+  // Se ficou algo digitado sem clicar em Adicionar, entra junto (evita perder).
+  if(numBR(gV('custo-valor'))>0) custoAdd();
+  _orcPatchSeguro(ed.id, {custos_servico:ed.lista});
+  fecharModalGenerico('rd-modal-custos');
+  const cr=_orcCustosResumo({custos_servico:ed.lista});
+  toast('💰 Custos salvos · '+brl(cr.total));
+  _custosEdit=null;
+  try{ const o=(todosOrc||[]).find(x=>x.id===ed.id); if(o&&editId===o.id){ _orcMontarTopbar(o); _orcMontarCartaoOS(o); } }catch(e){ console.warn('[custos topbar]',e?.message||e); }
+  if(document.getElementById('page-history')?.classList.contains('on')) renderTabela();
+}
 function abrirAguardandoOrc(id){
   const o=(todosOrc||[]).find(x=>x.id===id); if(!o) return;
   const mid='rd-modal-aguard';
@@ -3285,7 +3366,7 @@ const _orcSyncInFlight = new Set();
 // (só o id + carimbo; os dados ficam no próprio registro local) até o banco
 // confirmar: o loadHist preserva a versão local e reenvia; falha avisa.
 const LS_ORC_EDIT_PEND='fluxa_orc_edit_pend';
-const _ORC_CAMPOS_EDIT=['cliente','cliente_id','local_servico','tel_cliente','cnpj','cpf_cliente','loja_id','origem_cliente','parceiro_id','servicos','subtotal','desconto','desconto_tipo','desconto_valor','total','pagamento','pag_cod','pag_parcelas','pag_entrada','validade_dias','validade_data','data_servico','escopo','obs','municipio_servico_ibge','ocultar_valores','foto_base64','nota_interna','bonificacao_paga_em','bonificacao_paga_valor','aguardando_motivo','aguardando_previsao'];
+const _ORC_CAMPOS_EDIT=['custos_servico','cliente','cliente_id','local_servico','tel_cliente','cnpj','cpf_cliente','loja_id','origem_cliente','parceiro_id','servicos','subtotal','desconto','desconto_tipo','desconto_valor','total','pagamento','pag_cod','pag_parcelas','pag_entrada','validade_dias','validade_data','data_servico','escopo','obs','municipio_servico_ibge','ocultar_valores','foto_base64','nota_interna','bonificacao_paga_em','bonificacao_paga_valor','aguardando_motivo','aguardando_previsao'];
 function _orcPendLer(){ try{ return JSON.parse(ls(LS_ORC_EDIT_PEND)||'{}')||{}; }catch(e){ console.warn('[orcPend] leitura', e?.message||e); return {}; } }
 function _orcPendSalvar(m){ try{ lsSet(LS_ORC_EDIT_PEND, JSON.stringify(m||{})); }catch(e){ console.warn('[orcPend] gravação', e?.message||e); } }
 function _orcPick(rec){ const o={}; _ORC_CAMPOS_EDIT.forEach(k=>{ if(rec&&k in rec) o[k]=rec[k]; }); return o; }
@@ -4827,7 +4908,7 @@ function renderTabela(){
         <button class="tb" title="Ver PDF" onclick="verOrcPDF('${o.id}')">👁</button>
         <button class="tb" title="Editar" onclick="abrirOrc('${o.id}')">✎</button>
         <button class="tb" title="Duplicar" onclick="duplicarOrc('${o.id}')">⧉</button>
-        ${(()=>{ const osVinc=(todosOS||[]).find(x=>x.orcamento_id===o.id); if(osVinc){ const stOS=osVinc.status||'agendado'; const stLabel={agendado:'agendada',em_andamento:'em andamento',concluido:'concluída'}[stOS]||stOS; return `<button class="tb" title="OS #${String(osVinc.numero||'').padStart(3,'0')} — ${stLabel}" onclick="verDetalhesOS('${osVinc.id}')" style="background:#16a34a;color:white;border-color:#16a34a;font-weight:700">✅ OS#${String(osVinc.numero||'').padStart(3,'0')}</button>`; } if(o.status==='aprovado') return `<button class="tb" title="Gerar Ordem de Serviço" onclick="gerarOS_deOrc('${o.id}')" style="background:#FF6A00;color:white;border-color:#FF6A00;font-weight:700">📋 Gerar OS</button><button class="tb" title="${_orcAguardando(o)?'Aguardando: '+esc(o.aguardando_motivo)+' (mudar)':'Ainda não dá pra agendar'}" onclick="abrirAguardandoOrc('${o.id}')">⏸</button>`; return `<button class="tb" title="Gerar OS" onclick="gerarOS_deOrc('${o.id}')">📋</button>`; })()}
+        ${(()=>{ const osVinc=(todosOS||[]).find(x=>x.orcamento_id===o.id); if(osVinc){ const stOS=osVinc.status||'agendado'; const stLabel={agendado:'agendada',em_andamento:'em andamento',concluido:'concluída'}[stOS]||stOS; return `${(!eVendas()&&o.status==='aprovado')?`<button class="tb" title="Custos e mão de obra" onclick="abrirCustosOrc('${o.id}')">💰</button>`:''}<button class="tb" title="OS #${String(osVinc.numero||'').padStart(3,'0')} — ${stLabel}" onclick="verDetalhesOS('${osVinc.id}')" style="background:#16a34a;color:white;border-color:#16a34a;font-weight:700">✅ OS#${String(osVinc.numero||'').padStart(3,'0')}</button>`; } if(o.status==='aprovado') return `${eVendas()?'':`<button class="tb" title="Custos e mão de obra" onclick="abrirCustosOrc('${o.id}')">💰</button>`}<button class="tb" title="Gerar Ordem de Serviço" onclick="gerarOS_deOrc('${o.id}')" style="background:#FF6A00;color:white;border-color:#FF6A00;font-weight:700">📋 Gerar OS</button><button class="tb" title="${_orcAguardando(o)?'Aguardando: '+esc(o.aguardando_motivo)+' (mudar)':'Ainda não dá pra agendar'}" onclick="abrirAguardandoOrc('${o.id}')">⏸</button>`; return `<button class="tb" title="Gerar OS" onclick="gerarOS_deOrc('${o.id}')">📋</button>`; })()}
         ${o.status==='aprovado' && !eVendas() && !(todosOS||[]).find(x=>String(x.orcamento_id)===String(o.id)) ? `<button class="tb" title="Já fiz o serviço — registrar como feito e mandar o relatório ao cliente" onclick="registrarServicoFeitoDeOrc('${o.id}')" style="background:#16a34a;color:white;border-color:#16a34a">✅ Serviço feito</button>` : ''}
         ${orcTemEntregaPendente(o)?`<button class="tb g" title="Marcar como entregue (baixa do estoque)" onclick="entregarOrcamento(getNC('${o.id}'),'manual')">📦 Entregar</button>`:''}
         ${o.status==='aprovado'&&(o.servicos||[]).length?`<button class="tb" title="Ordem de Entrega — papel que vai junto com o material, pra quem recebe conferir e assinar" onclick="gerarOrdemEntrega('${o.id}')">🧾 Entrega</button>`:''}
@@ -4946,6 +5027,8 @@ function _congelarCustoOrc(orc){
 // parcial (item sem produto vinculado, ou produto sem custo cadastrado, não
 // entra na conta e inflaria o resultado em silêncio).
 function _margemOrc(orc){
+  const cr=_orcCustosResumo(orc);
+  if(cr.itens){ const receita=parseFloat(orc.total)||0; return {receita, custo:cr.total, lucro:receita-cr.total, margemPct:receita>0?((receita-cr.total)/receita*100):0, cobertura:1, real:true}; }
   const svcs=(orc?.servicos)||[];
   let receita=0, custo=0, receitaComCusto=0;
   svcs.forEach(s=>{
@@ -5196,7 +5279,12 @@ function _orcMontarCartaoOS(o){
       acao:{label:'Abrir OS #'+String(osVinc.numero||'').padStart(3,'0'), onclick:`verDetalhesOS('${osVinc.id}')`},
       acoesExtra:[{label:'📅 Pôr no Google Agenda', onclick:`abrirGoogleAgendaOS('${osVinc.id}')`}]};
   }
-  if(recebidoTotal) cfg.nota='Pagamento recebido integralmente.';
+  if(!eVendas()){
+    const cr=_orcCustosResumo(o);
+    cfg.acoesExtra=[...(cfg.acoesExtra||[]), {label:cr.itens?'💰 Custos ('+brl(cr.total)+')':'💰 Lançar custos e peças', onclick:`abrirCustosOrc('${o.id}')`}];
+    if(cr.itens) cfg.nota=`Peças/material ${brl(cr.pecas)} · outros custos ${brl(cr.outros)} · mão de obra ${brl((parseFloat(o.total)||0)-cr.pecas)} · lucro ${brl((parseFloat(o.total)||0)-cr.total)}`;
+  }
+  if(recebidoTotal) cfg.nota=(cfg.nota?cfg.nota+' · ':'')+'Pagamento recebido integralmente.';
   cardWrap.innerHTML=_renderCartaoEstado(cfg);
   cardWrap.style.display='block';
 }
@@ -6502,6 +6590,31 @@ function removerFotoOS(idx, tipo){
 // ──────────────────────────────────────────────────
 const LS_CLI_FULL='fluxa_clientes_full';
 function lsCliLer(){ try{ return JSON.parse(ls(LS_CLI_FULL)||'[]'); }catch(e){ return []; } }
+// Payload único de cliente pro banco (o app usa tel/end; o banco telefone/endereco).
+function _cliPayloadDB(c){
+  const p={ id:c.id, nome:c.nome, telefone:(c.tel??c.telefone)||null, endereco:(c.end??c.endereco)||null,
+    cnpj:c.cnpj||null, cpf:c.cpf||null, email_responsavel:c.email_responsavel||null, tipo:c.tipo||null,
+    responsavel_nome:c.responsavel_nome||null, responsavel_cargo:c.responsavel_cargo||null,
+    responsavel_tel:c.responsavel_tel||null };
+  // Nunca manda vazio nesses dois: apagaria o link do portal / a unidade no banco.
+  if(c.loja_id) p.loja_id=c.loja_id;
+  if(c.portal_token) p.portal_token=c.portal_token;
+  return p;
+}
+// Linha do banco → formato do app (tel/end), sem perder os nomes originais.
+function _cliDoBanco(r){ return {...r, tel:r.telefone??r.tel??'', end:r.endereco??r.end??''}; }
+// Edições de cliente ainda não confirmadas pelo banco: sobrevivem ao próximo sync.
+const LS_CLI_EDIT_PEND='fluxa_cli_edit_pend';
+function _cliPendLer(){ try{ return JSON.parse(ls(LS_CLI_EDIT_PEND)||'[]'); }catch(e){ return []; } }
+function _cliPendSet(id, on){ const s=new Set(_cliPendLer()); on?s.add(id):s.delete(id); lsSet(LS_CLI_EDIT_PEND, JSON.stringify([...s])); }
+async function _cliEnviarEdicao(c){
+  if(!dbOk||!db){ _cliPendSet(c.id,true); return false; }
+  try{
+    const r=await dbUpsert('clientes', _cliPayloadDB(c));
+    if(r?.error) throw r.error;
+    _cliPendSet(c.id,false); return true;
+  }catch(e){ console.warn('[cli:edicao]', e?.message||e); _cliPendSet(c.id,true); return false; }
+}
 function lsCliSalvar(l){ lsSet(LS_CLI_FULL,JSON.stringify(l)); }
 
 
@@ -6552,6 +6665,7 @@ function renderClientes(){
       <div class="cli-card-info">
         <div class="cli-card-nome">${esc(c.nome)}${fat>0?` <span style="font-size:10px;background:var(--green-bg);color:var(--green);padding:1px 7px;border-radius:50px;font-weight:700">${brl(fat)}</span>`:''}</div>
         <div class="cli-card-det">${[c.tel||c.telefone,c.cnpj||c.cpf,c.end||c.endereco].filter(Boolean).map(x=>esc(x)).join(' · ')||'—'}${c.email_responsavel?' · ✉️ '+esc(c.email_responsavel):''}</div>
+        ${_cliRespLinha(c)?`<div class="cli-card-det" style="margin-top:2px">👤 ${_cliRespLinha(c)}</div>`:''}
         ${lojasBadges?`<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">${lojasBadges}</div>`:''}
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap">
@@ -6684,8 +6798,9 @@ function verHistoricoCliente(cliId){
       <button class="cli-hist-close" onclick="document.getElementById('modal-hist-cli').remove()">×</button>
     </div>
     <div class="cli-hist-body">
-      ${cli.tel||cli.email_responsavel||cli.cnpj||cli.cpf?`<div class="chi-contato">
-        ${cli.tel?`<span>📞 ${esc(cli.tel)}</span>`:''}
+      ${cli.tel||cli.email_responsavel||cli.cnpj||cli.cpf||cli.responsavel_nome?`<div class="chi-contato">
+        ${_cliRespLinha(cli)?`<span>👤 ${_cliRespLinha(cli)}</span>`:''}
+        ${(cli.tel||cli.telefone)?`<span>📞 ${esc(cli.tel||cli.telefone)}</span>`:''}
         ${cli.email_responsavel?`<span>✉ ${esc(cli.email_responsavel)}</span>`:''}
         ${cli.cnpj?`<span>🏢 ${esc(cli.cnpj)}</span>`:''}
         ${cli.cpf?`<span>🪪 ${esc(cli.cpf)}</span>`:''}
@@ -7084,8 +7199,14 @@ function editarCliente(id){
   setV('cli-new-end',c.end||'');
   setV('cli-new-cnpj',c.cnpj||'');
   setV('cli-new-cpf',c.cpf||'');
+  setV('cli-new-tel',c.tel??c.telefone??'');
+  setV('cli-new-end',c.end??c.endereco??'');
   setV('cli-new-email',c.email_responsavel||'');
   const tipoEl=document.getElementById('cli-new-tipo'); if(tipoEl) tipoEl.value=c.tipo||'';
+  setV('cli-new-resp-nome',c.responsavel_nome||'');
+  setV('cli-new-resp-cargo',c.responsavel_cargo||'');
+  setV('cli-new-resp-tel',c.responsavel_tel||'');
+  cliTipoMudou();
   const wrap=document.getElementById('cli-form-wrap');
   wrap.style.display='block';
   // muda o título do form
@@ -7156,6 +7277,21 @@ async function _autoSalvarCliente(nome, tel, end, cnpj, lojaId, cpf){
   return novo.id;
 }
 
+function _cliCamposForm(){
+  return { tel:gV('cli-new-tel').trim(), end:gV('cli-new-end').trim(), cnpj:gV('cli-new-cnpj').trim(), cpf:gV('cli-new-cpf').trim(),
+    email_responsavel:gV('cli-new-email').trim(), tipo:document.getElementById('cli-new-tipo')?.value||'',
+    responsavel_nome:gV('cli-new-resp-nome').trim(), responsavel_cargo:gV('cli-new-resp-cargo').trim(), responsavel_tel:gV('cli-new-resp-tel').trim() };
+}
+// "João (Síndico) · (47) 9…" — já escapado.
+function _cliRespLinha(c){
+  if(!c||!(c.responsavel_nome||c.responsavel_tel)) return '';
+  return esc(c.responsavel_nome||'Responsável')+(c.responsavel_cargo?' ('+esc(c.responsavel_cargo)+')':'')+(c.responsavel_tel?' · '+esc(c.responsavel_tel):'');
+}
+function cliTipoMudou(){
+  const t=document.getElementById('cli-new-tipo')?.value||'';
+  const lbl=document.getElementById('cli-resp-titulo');
+  if(lbl) lbl.textContent=t==='condominio'?'Responsável pelo condomínio':'Responsável (se não for o próprio cliente)';
+}
 async function salvarNovoCliente(){
   const nome=gV('cli-new-nome').trim();
   if(!nome){ toast('⚠️ Informe o nome do cliente'); return; }
@@ -7164,19 +7300,26 @@ async function salvarNovoCliente(){
     const lista=lsCliLer();
     const idx=lista.findIndex(x=>x.id===_cliEditId);
     if(idx>=0){
-      lista[idx]={...lista[idx], nome, tel:gV('cli-new-tel').trim(), end:gV('cli-new-end').trim(), cnpj:gV('cli-new-cnpj').trim(), cpf:gV('cli-new-cpf').trim(), email_responsavel:gV('cli-new-email').trim(), tipo:document.getElementById('cli-new-tipo')?.value||''};
+      lista[idx]={...lista[idx], nome, ..._cliCamposForm()};
       lsCliSalvar(lista);
-      if(dbOk&&db&&!String(_cliEditId).startsWith('cli_')){ dbUpdate('clientes',{nome,telefone:lista[idx].tel,endereco:lista[idx].end,cnpj:lista[idx].cnpj||null,cpf:lista[idx].cpf||null,email_responsavel:lista[idx].email_responsavel||null,tipo:lista[idx].tipo||null},'id',_cliEditId).catch(e=>console.warn('cli update sync:',e?.message||e)); }
+      _cliPendSet(_cliEditId,true);
+      const editado=lista[idx];
+      _cliEditId=null;
+      document.getElementById('cli-form-wrap').style.display='none';
+      renderClientes();
+      const ok=await _cliEnviarEdicao(editado);
+      toast(ok?'✅ Cliente atualizado e salvo na nuvem':'💾 Cliente atualizado no aparelho — envia pra nuvem quando a conexão voltar');
+      return;
     }
     _cliEditId=null;
     document.getElementById('cli-form-wrap').style.display='none';
-    renderClientes(); toast('✅ Cliente atualizado!'); return;
+    renderClientes(); return;
   }
   // modo novo
-  const novo={id:'cli_'+Date.now(), nome, tel:gV('cli-new-tel').trim(), end:gV('cli-new-end').trim(), cnpj:gV('cli-new-cnpj').trim(), cpf:gV('cli-new-cpf').trim(), email_responsavel:gV('cli-new-email').trim(), tipo:document.getElementById('cli-new-tipo')?.value||'', portal_token:crypto.randomUUID(), loja_id:lojaAtiva||LOJA_PADRAO_ID};
+  const novo={id:'cli_'+Date.now(), nome, ..._cliCamposForm(), portal_token:crypto.randomUUID(), loja_id:lojaAtiva||LOJA_PADRAO_ID};
   const lista=lsCliLer(); lista.unshift(novo); lsCliSalvar(lista);
   if(dbOk&&db){
-    dbInsert('clientes',{id:novo.id,nome:novo.nome,telefone:novo.tel,endereco:novo.end,cnpj:novo.cnpj||null,cpf:novo.cpf||null,email_responsavel:novo.email_responsavel||null,tipo:novo.tipo||null,loja_id:novo.loja_id,portal_token:novo.portal_token}).catch(e=>console.warn('cli sync:',e?.message||e));
+    dbInsert('clientes',_cliPayloadDB(novo)).then(r=>{ if(r?.error) throw r.error; }).catch(e=>{ console.warn('cli sync:',e?.message||e); toast('💾 Cliente salvo no aparelho — envia pra nuvem quando a conexão voltar'); });
   }
   document.getElementById('cli-form-wrap').style.display='none';
   renderClientes(); toast('✅ Cliente salvo!');
@@ -7185,7 +7328,9 @@ async function salvarNovoCliente(){
 function mostrarFormCliente(){
   _cliEditId=null;
   const wrap=document.getElementById('cli-form-wrap');
-  ['cli-new-nome','cli-new-tel','cli-new-end','cli-new-cnpj','cli-new-cpf'].forEach(id=>setV(id,''));
+  ['cli-new-nome','cli-new-tel','cli-new-end','cli-new-cnpj','cli-new-cpf','cli-new-email','cli-new-resp-nome','cli-new-resp-cargo','cli-new-resp-tel'].forEach(id=>setV(id,''));
+  const tipoEl=document.getElementById('cli-new-tipo'); if(tipoEl) tipoEl.value='';
+  cliTipoMudou();
   const btn=wrap.querySelector('button[onclick="salvarNovoCliente()"]');
   if(btn) btn.textContent='💾 Salvar Cliente';
   const titulo=wrap.querySelector('.ct');
@@ -9354,6 +9499,45 @@ function mostrarErroPortal(){
 // renderPortal abaixo), então preencherRelatorioOS()/getLojaConfig()
 // precisam de CFG setado na hora só pra montar o branding do documento —
 // sem isso o relatório sairia sem cor/logo/nome da empresa certos.
+// Portal: o cliente vê o orçamento inteiro (o mesmo documento do PDF) e aprova
+// ou recusa dali. Só usa o pacote da RPC portal_dados (sem query direta).
+function verOrcPortal(orcId){
+  const o=(portalDados?.orcamentos||[]).find(x=>x.id===orcId);
+  if(!o){ toast('Orçamento não encontrado'); return; }
+  const econf=(portalDados?.empresa?.config)||{};
+  CFG={...CFG_DEF, ...econf};
+  const d={
+    cli:o.cliente||portalDados?.cliente?.nome||'—', loc:o.local_servico||'',
+    pag:o.pagamento||'A combinar', pagFormatado:o.pagamento||'A combinar',
+    dias:o.validade_dias||5, obs:o.obs||'', escopo:o.escopo||'', vData:o.validade_data||'',
+    dataStr:new Date(o.data_criacao||Date.now()).toLocaleDateString('pt-BR'),
+    sub:o.subtotal||o.total||0, desc:o.desconto||0, tot:o.total||0,
+    svcs:Array.isArray(o.servicos)?o.servicos:[], loja_id:o.loja_id||'', ocultarValores:!!o.ocultar_valores
+  };
+  const salvas=[...(fotosB64||[])];
+  try{ const raw=o.foto_base64||''; fotosB64=raw.startsWith('[')?JSON.parse(raw):(raw?[raw]:[]); }catch(e){ fotosB64=[]; }
+  try{ preencherDocOrc(d, String(o.numero||'').padStart(3,'0')); }
+  catch(e){ console.warn('[verOrcPortal]', e?.message||e); fotosB64=salvas; toast('Não foi possível abrir o orçamento'); return; }
+  fotosB64=salvas;
+  const html=document.getElementById('pdoc-orc')?.innerHTML||'';
+  document.getElementById('portal-orc-view')?.remove();
+  const pend=o.status==='pendente';
+  const v=document.createElement('div'); v.id='portal-orc-view'; v.className='portal-orc-view';
+  v.innerHTML=`<div class="pov-top">
+      <div class="pov-tit">Orçamento #${esc(String(o.numero||'').padStart(3,'0'))}</div>
+      <button class="pov-x" aria-label="Fechar" onclick="fecharOrcPortal()">✕</button>
+    </div>
+    <div class="pov-doc"><div class="pdoc pov-pdoc">${html.replace(/\sid="([^"]+)"/g,' data-id="$1"')}</div></div>
+    ${pend?`<div class="pov-acoes">
+      <div class="pov-total"><span>Total</span><strong>${brl(o.total||0)}</strong></div>
+      <div class="pov-btns">
+        <button class="pov-recusar" onclick="fecharOrcPortal();recusarOrcPortal('${o.id}')">Recusar</button>
+        <button class="pov-aprovar" onclick="fecharOrcPortal();abrirModalAssinatura('${o.id}')">✅ Aprovar</button>
+      </div></div>`:`<div class="pov-acoes"><div class="pov-total"><span>Situação</span><strong>${o.status==='aprovado'?'✅ Aprovado':esc(o.status||'')}</strong></div></div>`}`;
+  document.body.appendChild(v);
+  document.body.style.overflow='hidden';
+}
+function fecharOrcPortal(){ document.getElementById('portal-orc-view')?.remove(); document.body.style.overflow=''; }
 function verRelatorioPortalOS(osId){
   const os=(portalDados?.ordens_servico||[]).find(x=>x.id===osId);
   if(!os){ toast('Relatório não encontrado'); return; }
@@ -9426,6 +9610,7 @@ async function renderPortal(bundle){
       <div class="portal-orc-item">
         <div class="portal-orc-num">Orçamento #${String(o.numero||'').padStart(3,'0')}</div>
         <div class="portal-orc-svcs">${esc((o.servicos||[]).map(s=>s.desc).join(', '))}</div>
+        <button class="portal-orc-ver" onclick="verOrcPortal('${o.id}')">📄 Ver orçamento completo</button>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;flex-wrap:wrap;gap:8px">
           <div class="portal-orc-total">${brl(o.total||0)}</div>
           <div style="display:flex;gap:6px">
@@ -9736,6 +9921,9 @@ function setCustoHora(v){ lsSet('fluxa_custo_hora', String(parseFloat(v)||0)); i
 // orçamento vinculado (servicos[].custo_total). Retorna null quando não há
 // NENHUM sinal de custo — pra não fingir margem cheia sobre custo desconhecido.
 function _osCustoMaterial(os, orc){
+  // Compras lançadas no orçamento ("💰 Custos") são o custo real — vencem o estimado.
+  const cr=_orcCustosResumo(orc);
+  if(cr.itens) return {valor:cr.total, fonte:'compras'};
   const mats=os && Array.isArray(os._materiaisRelatorio) ? os._materiaisRelatorio : null;
   if(mats && mats.length) return {valor: mats.reduce((a,m)=>a+(m.qtd||0)*(m.custo_unit||0),0), fonte:'materiais'};
   if(orc && Array.isArray(orc.servicos)){
@@ -11763,14 +11951,27 @@ function _fazerCheckoutConfirmado(){
     // Lista estruturada de material vai pra tabela própria; a string em
     // ordens_servico.materiais continua sendo a versão legível de sempre.
     _osSyncMateriais(osCheckinId);
-    // checkin_time/checkout_time são os nomes reais das colunas no banco
-    dbUpdate('ordens_servico', {
-      checkin_time:checkinAt.toISOString(),
-      checkout_time:checkout.toISOString(),
-      duracao_min:duracaoMin,
-      status:'concluido',
-      ...dadosPreenchidos
-    }, 'id', osCheckinId).then(r=>{ if(r.error) console.warn('[checkout OS] sync falhou:', r.error.message); }).catch(e=>console.warn('[checkout OS]', e?.message||e));
+    // Fotos sobem pro Storage ANTES (a linha guarda só o link). Antes iam em
+    // base64 cru no update (MBs) — o update falhava calado e a OS ficava sem
+    // as fotos no banco, perdendo o histórico/garantia.
+    const _idCk=osCheckinId, _dados={...dadosPreenchidos};
+    (async()=>{
+      try{ _dados.fotos=await _osFotosParaStorage(dadosPreenchidos.fotos, _idCk); }
+      catch(ef){ console.warn('[checkout OS fotos]', ef?.message||ef); }
+      // checkin_time/checkout_time são os nomes reais das colunas no banco
+      const r=await dbUpdate('ordens_servico', {
+        checkin_time:checkinAt.toISOString(), checkout_time:checkout.toISOString(),
+        duracao_min:duracaoMin, status:'concluido', ..._dados
+      }, 'id', _idCk).catch(e=>({error:e}));
+      if(r?.error){
+        console.warn('[checkout OS] sync falhou:', r.error?.message||r.error);
+        // Marca pra reenviar (mesmo caminho das OS editadas offline) e avisa.
+        try{ const l=JSON.parse(ls('fluxa_os_hist')||'[]'); const i=l.findIndex(x=>x.id===_idCk); if(i>=0){ l[i]._pendUpd=true; lsSet('fluxa_os_hist',JSON.stringify(l.slice(0,200))); } }catch(e){}
+        toast('⚠️ Serviço finalizado no aparelho, mas não subiu pra nuvem ainda — tenta de novo sozinho');
+      } else {
+        try{ const l=JSON.parse(ls('fluxa_os_hist')||'[]'); const i=l.findIndex(x=>x.id===_idCk); if(i>=0){ l[i].fotos=_dados.fotos; lsSet('fluxa_os_hist',JSON.stringify(l.slice(0,200))); } }catch(e){}
+      }
+    })();
   }
   // Atualiza o cache local (calendário/Minhas OS refletem na hora)
   if(osCheckinId){

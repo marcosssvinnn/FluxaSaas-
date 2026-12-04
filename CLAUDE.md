@@ -4146,3 +4146,23 @@ Pedido do Marcos: sem pagar API, ele abre um projeto separado no Claude (com o c
   vai pro Histórico e abre "Orçamento #N pronto" com **📄 Abrir PDF** (por clique — o iPhone ignora print sem
   gesto) ou **✏️ Abrir pra revisar**. Sem login, o hash sobrevive ao login+reload. Gestor/vendas só.
 - **Prompt do projeto:** `docs/assistente-orcamento-prompt.md` (o assistente só faz SELECT + as 2 funções).
+
+### Portal com orçamento completo + responsável do condomínio + custos do serviço + fotos (04/12/2026, sw v118→v119)
+- **Portal:** botão "📄 Ver orçamento completo" abre o MESMO documento do PDF (`verOrcPortal`, clona `#pdoc-orc`
+  trocando `id`→`data-id`) com barra fixa Recusar / ✅ Aprovar (que abre a assinatura). `setup-v2-delta50.sql`
+  (aplicado) estende a allowlist do `portal_dados` só com campos do documento: local, subtotal, pagamento, escopo,
+  obs, data_criacao, loja_id, ocultar_valores, foto_base64, data_aprovacao. `custos_servico` NÃO entra.
+- **Cliente:** colunas novas `tipo` (o select Residência/Condomínio existia mas a coluna não — o valor se perdia),
+  `responsavel_nome/cargo/tel` (síndico, zelador…). Card e histórico do cliente mostram "👤 João (Síndico)".
+- 🔴 **Bug corrigido: editar cliente nunca subia pro banco** (pulava ids `cli_`, que são todos) e o próximo sync
+  desfazia a edição; e o form de edição lia `tel/end` mas o banco devolve `telefone/endereco` (abria vazio).
+  Agora: `_cliDoBanco` normaliza, `_cliPayloadDB` monta o payload (nunca manda portal_token/loja_id vazios),
+  edição vai por `dbUpsert` com fila de pendentes (`fluxa_cli_edit_pend`) que sobrevive ao sync e reenvia.
+- 🔴 **Fotos:** o check-out da OS mandava as fotos em base64 cru no update (falhava calado → OS sem fotos no banco).
+  Agora sobe pro Storage antes e marca `_pendUpd` + avisa se falhar. **OS #1278 teve as 4 fotos (antes/depois)
+  religadas** a partir do Storage (estavam lá desde 02/11, a linha tinha `fotos=[]`). Bucket `vistorias-fotos`
+  não existia (delta51, criado) — foto de vistoria ficaria em base64 na linha.
+- **Custos e mão de obra (`custos_servico` jsonb, delta52):** no orçamento aprovado, "💰" no histórico e
+  "💰 Lançar custos e peças" no cartão de execução. Lista tipo/descrição/valor; mostra cobrado − peças/material =
+  mão de obra, − outros custos = lucro. `_margemOrc` e `_osCustoMaterial` usam esses valores reais quando existem
+  (fonte `compras`). Só gestor; fora do portal.
