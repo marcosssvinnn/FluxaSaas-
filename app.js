@@ -8797,7 +8797,7 @@ function _gestaoCobrar(recId){
   const r=(todosReceb||[]).find(x=>String(x.id)===String(recId)); if(!r){ toast('Recebimento não encontrado'); return; }
   const o=(todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id));
   const nome=((o?.cliente)||'').split(' ')[0]||'';
-  const tel=(o?.tel_cliente)||'';
+  const tel=(o?.tel_cliente)||_gestaoTelCliente(o?.cliente, o?.cliente_id)||'';
   const valor=+r.valor||0;
   const orcNum = o?('#'+String(o.numero||'').padStart(3,'0')):'';
   const msg=aplicarVars(CFG.notif_cobranca||CFG_DEF.notif_cobranca,
@@ -9688,6 +9688,54 @@ function verOrcPortal(orcId){
   document.body.appendChild(v);
   document.body.style.overflow='hidden';
 }
+// Portal: parcelas dos orçamentos aprovados, com Pix pra pagar ali mesmo.
+function _portalRenderPagamentos(b){
+  const sec=document.getElementById('portal-sec-pag'); if(!sec) return;
+  const econf=(b.empresa&&b.empresa.config)||{};
+  const temPix=!!(econf.pix_chave||'').trim();
+  const orcs=(b.orcamentos||[]).filter(o=>o.status==='aprovado' && (o.parcelas||[]).length);
+  if(!orcs.length){ sec.style.display='none'; return; }
+  const hoje=_hojeLocal();
+  sec.style.display='';
+  document.getElementById('portal-pags').innerHTML=orcs.map(o=>`
+    <div class="portal-orc-item">
+      <div class="portal-orc-num">Orçamento #${esc(String(o.numero||'').padStart(3,'0'))} · ${brl(o.total||0)}</div>
+      ${(o.parcelas||[]).map(p=>{
+        const rot=p.entrada?'Entrada':(p.parcelas_total>1?`Parcela ${p.parcela_n}/${p.parcelas_total}`:'Pagamento');
+        const atras=!p.pago && p.vencimento && p.vencimento<hoje;
+        return `<div class="portal-parc ${p.pago?'pago':(atras?'atras':'')}">
+          <div><div class="portal-parc-l">${rot}</div><div class="portal-parc-d">${p.pago?'✅ pago':(atras?'venceu ':'vence ')+(p.pago?'':_gestaoDataBR(p.vencimento))}</div></div>
+          <div class="portal-parc-v">${brl(+p.valor||0)}</div>
+          ${(!p.pago&&temPix)?`<button type="button" class="portal-pix-btn" onclick="portalPagarPix('${esc(String(p.id))}')">Pagar com Pix</button>`:''}
+        </div>`; }).join('')}
+    </div>`).join('')+(temPix?'':`<div class="gp-mini" style="margin-top:6px">Pra pagar, fale com a gente pelo WhatsApp.</div>`);
+}
+function portalPagarPix(parcId){
+  const econf=(portalDados?.empresa?.config)||{};
+  let p=null, o=null;
+  (portalDados?.orcamentos||[]).forEach(x=>{ (x.parcelas||[]).forEach(y=>{ if(String(y.id)===String(parcId)){ p=y; o=x; } }); });
+  if(!p||!econf.pix_chave){ toast('Pix indisponível'); return; }
+  let payload='';
+  try{ payload=_pixPayload({chave:econf.pix_chave, nome:econf.pix_nome||econf.nome, cidade:econf.pix_cidade, valor:+p.valor||0}); }catch(e){ console.warn('[portalPix]', e?.message||e); toast('Não foi possível gerar o Pix'); return; }
+  document.getElementById('portal-pix-modal')?.remove();
+  const m=document.createElement('div'); m.id='portal-pix-modal'; m.className='cli-hist-overlay'; m.style.zIndex='1200';
+  m.innerHTML=`<div class="cli-hist-box" style="max-width:400px">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #eee">
+      <strong>Pagar ${brl(+p.valor||0)} com Pix</strong>
+      <button aria-label="Fechar" onclick="document.getElementById('portal-pix-modal').remove()" style="background:none;border:none;font-size:24px;cursor:pointer;min-width:44px;min-height:44px">×</button>
+    </div>
+    <div style="padding:16px;text-align:center">
+      <div style="font-size:13px;color:#6b7280;margin-bottom:8px">Orçamento #${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(econf.pix_nome||econf.nome||'')}</div>
+      <div id="portal-pix-qr" style="margin:6px 0 12px"></div>
+      <div style="font-size:13px;color:#6b7280;margin-bottom:6px">Ou copie o código e cole no app do seu banco:</div>
+      <textarea id="gestao-pix-code" readonly style="width:100%;height:88px;font-size:12px;border:1px solid #ddd;border-radius:8px;padding:8px">${esc(payload)}</textarea>
+      <button type="button" class="btn-primary" style="width:100%;margin-top:10px" onclick="_gestaoCopiarPix()">📋 Copiar código Pix</button>
+      <div style="font-size:12px;color:#6b7280;margin-top:10px">Depois de pagar, se puder, mande o comprovante pelo WhatsApp.</div>
+    </div></div>`;
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  document.body.appendChild(m);
+  _gestaoRenderQR('portal-pix-qr', payload);
+}
 function fecharOrcPortal(){ document.getElementById('portal-orc-view')?.remove(); document.body.style.overflow=''; }
 function verRelatorioPortalOS(osId){
   const os=(portalDados?.ordens_servico||[]).find(x=>x.id===osId);
@@ -9771,6 +9819,7 @@ async function renderPortal(bundle){
         </div>
       </div>`).join('');
   }
+  try{ _portalRenderPagamentos(b); }catch(e){ console.warn('[portalPagamentos]', e?.message||e); }
 
   // Equipamentos — do pacote (sem query direta)
   const eqCliente = Array.isArray(b.equipamentos) ? b.equipamentos : [];
