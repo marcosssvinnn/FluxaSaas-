@@ -1807,3 +1807,11 @@
 .custos-lucro{border-top:1px solid #d1d5db;margin-top:2px;padding-top:6px!important;font-size:15px}
 .custos-lucro strong{color:var(--green,#16a34a)}
 .custos-lucro.neg strong{color:var(--red,#dc2626)}
+
+/* Tipo do item do orçamento: mão de obra × peça (04/12/2026) */
+.svc-tipo{flex-shrink:0;border-radius:50px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;min-height:36px;border:1.5px solid}
+.svc-tipo.servico{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.svc-tipo.peca{background:#fff7ed;color:#c2410c;border-color:#fed7aa}
+@media(max-width:680px){.srow-t{flex-wrap:wrap}.srow-t input[data-f="d"]{flex:1 1 170px!important;min-width:0}.srow-t .btn-rm{order:2}.srow-t .svc-tipo{order:3}}
+.custos-sug{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.custos-sug .rd-chip{cursor:pointer;font-size:12px}

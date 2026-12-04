@@ -2555,6 +2555,9 @@ function abrirCustosOrc(id){
   abrirModal({id:'rd-modal-custos', corpo:`
     <div class="rd-modal-title">Custos e mão de obra</div>
     <div style="font-size:13px;color:var(--gray);margin-bottom:10px">#${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(o.cliente||'')} · cobrado <strong>${brl(o.total||0)}</strong>. Lance o que você comprou ou gastou pra fazer este serviço. Só você vê isso.</div>
+    ${(()=>{ const pecas=(o.servicos||[]).filter(x=>x&&_svcTipo(x)==='peca'&&x.desc); if(!pecas.length) return '';
+      return `<div style="font-size:12px;color:var(--gray);margin:2px 0 6px">Peças deste orçamento (toque pra lançar quanto você pagou):</div>
+      <div class="custos-sug">${pecas.map(x=>`<button type="button" class="rd-chip" onclick="custoSugerir(this)" data-desc="${esc(x.desc)}">📦 ${esc(x.desc)}</button>`).join('')}</div>`; })()}
     <div id="custos-lista"></div>
     <div class="custos-add">
       <select id="custo-tipo">${_CUSTO_TIPOS.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select>
@@ -2597,6 +2600,10 @@ function custoAdd(){
   _custosEdit.lista.push({id:'c'+Date.now(), tipo:gV('custo-tipo')||'peca', desc, valor, data:_hojeLocal()});
   setV('custo-desc',''); setV('custo-valor','');
   _custosRender(); document.getElementById('custo-desc')?.focus();
+}
+function custoSugerir(btn){
+  setV('custo-desc', btn.dataset.desc||''); setV('custo-tipo','peca');
+  document.getElementById('custo-valor')?.focus();
 }
 function custoRm(i){ _custosEdit.lista.splice(i,1); _custosRender(); }
 function custosSalvar(){
@@ -2885,7 +2892,18 @@ function savePP(d,inp){
 // ──────────────────────────────────────────────────
 //  SERVIÇOS (form)
 // ──────────────────────────────────────────────────
-function addSvc(d,p,qty){ svcs.push({id:Date.now()+Math.random(),d:d||'',p:p||'',qty:qty||1}); renderSvcs(); upd(); }
+function addSvc(d,p,qty,tipo){ svcs.push({id:Date.now()+Math.random(),d:d||'',p:p||'',qty:qty||1,tipo:tipo||null}); renderSvcs(); upd(); }
+// Cada item é MÃO DE OBRA ("servico") ou PEÇA/equipamento ("peca"). Item ligado
+// ao estoque é peça por padrão. Serve pro PDF separar os totais, pros custos do
+// serviço e pra nota de serviço (NFS-e só leva a mão de obra).
+function _svcTipo(s){ if(!s) return 'servico'; if(s.tipo==='peca'||s.tipo==='servico') return s.tipo; return s.produto_id?'peca':'servico'; }
+function trocarTipoSvc(id){ const s=svcs.find(x=>x.id===id); if(!s) return; s.tipo=_svcTipo(s)==='peca'?'servico':'peca'; renderSvcs(); upd(); }
+// Totais por tipo de uma lista de serviços já salvos ({preco,tipo,produto_id}).
+function _orcTotaisPorTipo(servicos){
+  let pecas=0, mo=0, marcados=0;
+  (servicos||[]).forEach(s=>{ if(!s) return; const v=parseFloat(s.preco)||((parseFloat(s.precoUnit)||0)*(parseInt(s.qty)||1)); if(s.tipo) marcados++; if(_svcTipo(s)==='peca') pecas+=v; else mo+=v; });
+  return {pecas, mo, marcados};
+}
 function rmSvc(id){ if(svcs.length===1){toast('⚠️ Mín. 1 serviço');return;} svcs=svcs.filter(s=>s.id!==id); renderSvcs(); upd(); }
 function renderSvcs(){
   const el=document.getElementById('slist'); el.innerHTML='';
@@ -2900,6 +2918,7 @@ function renderSvcs(){
     r.innerHTML=`<div class="srow-t">
       <input type="number" class="qty-f" placeholder="1" min="1" value="${qty}" data-id="${s.id}" data-f="qty" oninput="updSvcQty(this)" title="Quantidade">
       <input type="text" placeholder="Descrição do serviço ou produto" value="${esc(s.d)}" data-id="${s.id}" data-f="d" oninput="updSvc(this)" style="flex:1">
+      <button type="button" class="svc-tipo ${_svcTipo(s)}" onclick="trocarTipoSvc(${s.id})" title="Toque pra trocar entre mão de obra e peça">${_svcTipo(s)==='peca'?'📦 Peça':'🔧 Mão de obra'}</button>
       <button class="btn-rm" onclick="rmSvc(${s.id})">✕</button>
     </div>
     <div class="srow-b">
@@ -3638,7 +3657,7 @@ function coletarForm(){
     escopo:gV('escopo'), dataSvc:gV('data-svc'), dataStr, vData, sub:sub(), desc:disc(sub()), tot:tot(),
     descTipo:numBR(gV('disc-v'))>0?(gV('disc-t')==='%'?'%':'R$'):null, descValor:numBR(gV('disc-v'))||null,
     municipioServico:gV('municipio-servico')||null,
-    svcs:svcs.filter(s=>s.d.trim()).map(s=>({desc:s.d.trim(),preco:gP(s),precoUnit:parseFloat(s.p)||0,qty:parseInt(s.qty)||1,produto_id:s.produto_id||null})) };
+    svcs:svcs.filter(s=>s.d.trim()).map(s=>({desc:s.d.trim(),preco:gP(s),precoUnit:parseFloat(s.p)||0,qty:parseInt(s.qty)||1,produto_id:s.produto_id||null,tipo:_svcTipo(s)})) };
 }
 
 function preencherDocOrc(d, num){
@@ -3697,6 +3716,13 @@ function preencherDocOrc(d, num){
   if(!ocultarValores&&d.desc>0){
     th+=`<div class="pd-tot-row"><span>Subtotal</span><span>${brl(d.sub)}</span></div>`;
     th+=`<div class="pd-tot-row is-dis"><span>Desconto aplicado</span><span>− ${brl(d.desc)}</span></div>`;
+  }
+  if(!ocultarValores){
+    const tt=_orcTotaisPorTipo(d.svcs);
+    if(tt.pecas>0&&tt.mo>0){
+      th+=`<div class="pd-tot-row"><span>Peças e equipamentos</span><span>${brl(tt.pecas)}</span></div>`;
+      th+=`<div class="pd-tot-row"><span>Mão de obra</span><span>${brl(tt.mo)}</span></div>`;
+    }
   }
   th+=`<div class="pd-tot-final" style="background:${c1}"><span class="pd-tot-final-lbl">Total</span><span class="pd-tot-final-val">${brl(d.tot)}</span></div>`;
   tw.innerHTML=th;
@@ -5315,7 +5341,7 @@ function abrirOrc(id){
   // Restaura desconto salvo (bug: antes o desconto sumia ao editar e salvar)
   _orcRestaurarDesconto(o);
   { const tov=document.getElementById('toggle-ocultar-valores'); if(tov) tov.checked=!!o.ocultar_valores; }
-  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null}));
+  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null,tipo:s.tipo||null}));
   if(!svcs.length) svcs=[{id:Date.now(),d:'',p:''}];
   // Compatibilidade: antigo=string, novo=JSON array
   try{
@@ -5378,7 +5404,7 @@ function duplicarOrc(id){
   setV('orc-loja',o.loja_id||LOJA_PADRAO_ID);
   document.getElementById('data-orc').value=_hojeLocal();
   _orcRestaurarDesconto(o);
-  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null}));
+  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null,tipo:s.tipo||null}));
   if(!svcs.length) svcs=[{id:Date.now(),d:'',p:''}];
   renderFotosOrcSlots();
   const tog=document.getElementById('toggle-os'); if(tog) tog.checked=false;
@@ -8511,8 +8537,8 @@ function audioUsarRascunho(){
   const loc=[r.bairro, r.cidade].filter(Boolean).join(', ');
   if(loc) setV('loc', loc);
   try{ svcs.length=0; }catch(e){}
-  addSvc(r.descricao_servico||r.tipo_servico||'Serviço', (+r.preco>0)?String(+r.preco):'', 1);
-  if(+r.material>0) addSvc('Material / peças', String(+r.material), 1);
+  addSvc(r.descricao_servico||r.tipo_servico||'Serviço', (+r.preco>0)?String(+r.preco):'', 1, 'servico');
+  if(+r.material>0) addSvc('Material / peças', String(+r.material), 1, 'peca');
   const nota=['— Montado por áudio (IA), revisar —',
     r.transcricao?('Transcrição: '+r.transcricao):'',
     r.visto_nas_fotos?('Visto nas fotos: '+r.visto_nas_fotos):'',
