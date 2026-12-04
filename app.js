@@ -8967,7 +8967,72 @@ function _gestaoRenderRevisoes(){
         <div style="margin-top:6px"><button type="button" class="tb" style="background:var(--wa);color:#fff;border-color:var(--wa);font-size:12px" onclick="_gestaoWaVistoria('${esc(String(l.id||''))}')">💬 Agendar no WhatsApp</button></div>
       </div>`).join('') : '<div class="gp-mini">Nenhuma vistoria recorrente atrasada 🎉</div>'}
   </div>`;
-  el.innerHTML=cardGar+cardVis;
+  const revs=revisaoCandidatos();
+  const meses=parseInt(CFG.revisao_meses)||12;
+  const cardRev=`<div class="card">
+    <div class="ct">Clientes no tempo de revisão${revs.length?` · ${revs.length}`:''}</div>
+    <p class="gp-mini" style="margin:-4px 0 8px">Quem fez serviço há cerca de ${meses} meses e não tem orçamento em aberto. A mensagem sai pronta; você só aperta enviar.</p>
+    ${revs.length?revs.map(c=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${_cxGrupoCliente(c.orc)==='condominio'?'🏢':'🏠'} ${esc(c.cliente)}</span>
+          <span class="gp-mini" style="flex:0 0 auto">último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}</span>
+        </div>
+        ${c.servicos.length?`<div class="gp-mini" style="margin-top:2px">${esc(c.servicos.slice(0,2).join(' · '))}</div>`:''}
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="tb" style="background:var(--wa);color:#fff;border-color:var(--wa);font-size:12px" onclick="revisaoWhats('${esc(c.chave)}')">💬 Oferecer revisão</button>
+          <button type="button" class="tb" style="font-size:12px" onclick="revisaoAdiar('${esc(c.chave)}')">Agora não</button>
+        </div>
+      </div>`).join(''):'<div class="gp-mini">Ninguém no tempo de revisão agora.</div>'}
+    <div class="gp-mini" style="margin-top:8px">Intervalo: <select onchange="revisaoSetMeses(this.value)" style="font-size:13px">${[6,12,18,24].map(m=>`<option value="${m}"${m===meses?' selected':''}>${m} meses</option>`).join('')}</select></div>
+  </div>`;
+  el.innerHTML=cardRev+cardGar+cardVis;
+}
+function revisaoSetMeses(v){ CFG.revisao_meses=parseInt(v)||12; try{ lsSet('empresa_cfg', JSON.stringify(CFG)); _persistirConfigEmpresa&&_persistirConfigEmpresa(); }catch(e){ console.warn('[revMeses]', e?.message||e); } _gestaoRenderRevisoes(); }
+// ── Clientes no tempo de revisão ──
+// Quem já fez serviço com a gente (motobomba, filtro, bomba de calor…) volta
+// a precisar de revisão. Último serviço do cliente (aprovação ou OS) + o
+// intervalo (CFG.revisao_meses, padrão 12) → entra na lista 30 dias antes.
+// "Agora não" esconde aquele cliente por 60 dias.
+const LS_REV_SNOOZE='fluxa_revisao_snooze';
+function _revSnoozeLer(){ try{ return JSON.parse(ls(LS_REV_SNOOZE)||'{}'); }catch(e){ return {}; } }
+function revisaoAdiar(chave){ const m=_revSnoozeLer(); m[chave]=_gestaoDataOffset(60); lsSet(LS_REV_SNOOZE, JSON.stringify(m)); _gestaoRenderRevisoes(); try{ renderPainelFilaHoje(); }catch(e){ console.warn('[revAdiar]', e?.message||e); } }
+function revisaoCandidatos(){
+  const meses=parseInt(CFG.revisao_meses)||12;
+  const hoje=_hojeLocal(); const snooze=_revSnoozeLer();
+  const porCli={};
+  const chaveDe=o=>o.cliente_id?('id:'+o.cliente_id):('n:'+(o.cliente||'').trim().toLowerCase());
+  filtrarPorLoja(todosOrc||[]).forEach(o=>{
+    if(!o.cliente) return;
+    const k=chaveDe(o); const c=porCli[k]=porCli[k]||{chave:k, cliente:o.cliente, cliente_id:o.cliente_id||'', ultima:'', orc:null, aberto:false};
+    if(o.status==='pendente') c.aberto=true;
+    if(o.status!=='aprovado') return;
+    const os=(todosOS||[]).find(x=>x.orcamento_id===o.id && x.status==='concluido');
+    const d=String((os&&os.data_servico)||o.data_aprovacao||'').slice(0,10);
+    if(d && d>c.ultima){ c.ultima=d; c.orc=o; }
+  });
+  const out=[];
+  Object.values(porCli).forEach(c=>{
+    if(!c.ultima || c.aberto) return; // tem orçamento em aberto: já está em conversa
+    if(snooze[c.chave] && snooze[c.chave]>hoje) return;
+    const venc=new Date(c.ultima+'T12:00:00'); venc.setMonth(venc.getMonth()+meses);
+    const vencIso=venc.toISOString().slice(0,10);
+    const aviso=new Date(venc); aviso.setDate(aviso.getDate()-30);
+    if(aviso.toISOString().slice(0,10)>hoje) return;
+    const mesesDesde=Math.floor((new Date(hoje+'T12:00:00')-new Date(c.ultima+'T12:00:00'))/(30.44*86400000));
+    out.push({...c, venc:vencIso, mesesDesde, servicos:((c.orc&&c.orc.servicos)||[]).filter(s=>s&&_svcTipo(s)==='servico').map(s=>s.desc).filter(Boolean)});
+  });
+  return out.sort((a,b)=>a.venc.localeCompare(b.venc));
+}
+function _revisaoMsg(c){
+  const nome=(c.cliente||'').split(' ')[0];
+  const oque=c.servicos.length?c.servicos.slice(0,2).join(' e ').toLowerCase():'o serviço na sua piscina';
+  const tempo=c.mesesDesde>=12?`faz ${c.mesesDesde>=24?Math.floor(c.mesesDesde/12)+' anos':'1 ano'}`:`faz ${c.mesesDesde} meses`;
+  return `Olá, ${nome}! Aqui é da ${CFG.nome||'Fluxa'}. ${tempo.charAt(0).toUpperCase()+tempo.slice(1)} que a gente fez ${oque} aí. Vale uma revisão pra conferir se está tudo funcionando bem e evitar parada na hora que você mais precisa. Quer que eu agende uma visita?`;
+}
+function revisaoWhats(chave){
+  const c=revisaoCandidatos().find(x=>x.chave===chave); if(!c) return;
+  const tel=_gestaoTelCliente(c.cliente, c.cliente_id)||(c.orc&&c.orc.tel_cliente)||'';
+  enviarNotifWA(_revisaoMsg(c), tel);
 }
 function _gestaoWaGarantia(eqId){
   const e=((typeof todosEq!=='undefined'&&todosEq)?todosEq:[]).find(x=>String(x.id)===String(eqId)); if(!e){ toast('Equipamento não encontrado'); return; }
@@ -19296,6 +19361,11 @@ function _notifDerivadosHTML(){
 
 function _filaHojeItens(){
   const itens=[];
+  // Revisão: cliente antigo no tempo de revisão (só gestor; venda que volta sozinha).
+  if(eGestor()){ try{ revisaoCandidatos().slice(0,5).forEach(c=>{
+    itens.push({ peso:3, icone:'🔁', titulo:c.cliente, sub:`no tempo de revisão · último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}`,
+      onclick:`revisaoWhats('${esc(c.chave)}')`, dismiss:`event.stopPropagation();revisaoAdiar('${esc(c.chave)}')` });
+  }); }catch(e){ console.warn('[fila revisao]', e?.message||e); } }
   // Oportunidades de vistoria: laudo do técnico esperando virar orçamento.
   // Crítico pesa mais que atenção; um clique já abre o orçamento pré-preenchido.
   _visOportunidades().forEach(op=>{
