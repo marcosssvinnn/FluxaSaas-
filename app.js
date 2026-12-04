@@ -9481,7 +9481,7 @@ function notifConcluida(os){
     nome:(os.cliente||'').split(' ')[0],
     tecnico:os.tecnico||'',
     servico:(os.servicos||[]).join(', '),
-    link_portal:getPortalLinkCliente(os.cliente||'')
+    link_portal:getPortalLinkCliente(os.cliente||'', os.cliente_id)
   };
   return aplicarVars(template, vars, os.loja_id);
 }
@@ -12105,9 +12105,32 @@ function _marcarRelatorioEnviado(id){
   if(dbOk&&db&&!String(id).startsWith('local_')) dbUpdate('ordens_servico',{relatorio_enviado_em:agora},'id',id).catch(e=>console.warn('[relatorio]',e?.message||e));
 }
 function _relFecharModal(){ document.querySelectorAll('.rel-env-bg').forEach(x=>x.remove()); }
+function _relCliente(o){
+  try{ const l=lsCliLer(); return l.find(x=>o.cliente_id&&x.id===o.cliente_id)||l.find(x=>(x.nome||'').trim().toLowerCase()===(o.cliente||'').trim().toLowerCase())||null; }catch(e){ console.warn('[relCliente]', e?.message||e); return null; }
+}
+// Relatório direto pro responsável (síndico, zelador, administradora): em
+// condomínio é quem aprova o próximo orçamento — receber o "antes e depois"
+// é o que gera confiança.
+function _relEnviarResp(id){
+  const o=(todosOS||[]).find(x=>x.id===id); if(!o) return;
+  const c=_relCliente(o); if(!c||!c.responsavel_tel){ toast('⚠️ Cadastre o telefone do responsável na ficha do cliente'); return; }
+  const link=getPortalLinkCliente(o.cliente||'', o.cliente_id);
+  const svcs=(o.servicos||[]).map(s=>typeof s==='string'?s:(s&&s.desc)).filter(Boolean).slice(0,3).join(', ');
+  const nome=(c.responsavel_nome||'').split(' ')[0];
+  const msg=`Olá${nome?', '+nome:''}! Aqui é da ${CFG.nome||'nossa equipe'}. Concluímos o serviço em ${o.cliente||'seu condomínio'}${o.data_servico?' no dia '+_dataBR(o.data_servico):''}${svcs?': '+svcs:''}.`+(link?`
+
+O relatório com as fotos de antes e depois está aqui: ${link}`:'')+`
+
+Qualquer dúvida, é só chamar.`;
+  enviarNotifWA(msg, c.responsavel_tel);
+  _marcarRelatorioEnviado(id);
+  _relFecharModal();
+  toast('💬 WhatsApp do responsável aberto · relatório marcado como enviado');
+  try{ renderOSTabela(); }catch(e){ console.warn('[relResp]', e?.message||e); }
+}
 function _relEnviarWhats(id){
   const o=(todosOS||[]).find(x=>x.id===id); if(!o) return;
-  enviarNotifWA(notifConcluida(o), o.tel_cliente||'');
+  enviarNotifWA(notifConcluida(o), o.tel_cliente||_gestaoTelCliente(o.cliente, o.cliente_id)||'');
   _marcarRelatorioEnviado(id);
   _relFecharModal();
   toast('💬 WhatsApp aberto · relatório marcado como enviado');
@@ -12122,8 +12145,9 @@ function _relBaixarPDF(id){
 function abrirEnvioRelatorioOS(id){
   const o=(todosOS||[]).find(x=>x.id===id); if(!o){ toast('OS não encontrada'); return; }
   const num=String(o.numero||'').padStart(3,'0');
-  const link=getPortalLinkCliente(o.cliente||'');
+  const link=getPortalLinkCliente(o.cliente||'', o.cliente_id);
   const enviado=o.relatorio_enviado_em;
+  const _cRel=_relCliente(o);
   const m=document.createElement('div');
   m.className='rel-env-bg';
   m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -12131,7 +12155,8 @@ function abrirEnvioRelatorioOS(id){
     <div style="font-size:17px;font-weight:700;color:var(--c2);margin-bottom:2px">📄 Relatório de serviço</div>
     <div style="font-size:13px;color:var(--gray);margin-bottom:4px">${esc(o.cliente||'—')} · OS #${num}</div>
     <div style="font-size:12px;color:${enviado?'#16a34a':'#d97706'};margin-bottom:18px">${enviado?('✅ Já enviado em '+_dataBR(enviado)):'Pronto pra enviar ao cliente'}</div>
-    <button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:6px;background:var(--wa,#25D366);border:none" onclick="_relEnviarWhats('${id}')">💬 Enviar no WhatsApp</button>
+    ${_cRel&&_cRel.responsavel_tel?`<button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:8px;background:var(--wa,#25D366);border:none" onclick="_relEnviarResp('${id}')">👤 Enviar pro responsável · ${esc((_cRel.responsavel_nome||'responsável').split(' ')[0])}${_cRel.responsavel_cargo?' ('+esc(_cRel.responsavel_cargo)+')':''}</button>`:''}
+    <button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:6px;background:var(--wa,#25D366);border:none" onclick="_relEnviarWhats('${id}')">💬 Enviar ${_cRel&&_cRel.responsavel_tel?'pro telefone do cliente':'no WhatsApp'}</button>
     <div style="font-size:11px;color:var(--gray);margin:0 0 16px;line-height:1.45">${link?'Abre o WhatsApp do cliente com a mensagem + link. Ele clica e vê o relatório com as fotos antes/depois, sem baixar nada.':'⚠️ Este cliente ainda não tem link de portal — o WhatsApp abre sem o link. Abra a ficha do cliente uma vez pra gerar o link.'}</div>
     <button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:${eVendas()?'16':'10'}px" onclick="_relBaixarPDF('${id}')">📄 Baixar / imprimir PDF</button>
     ${!eVendas()?`<button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:16px;font-size:12px;color:var(--gray)" onclick="_relFecharModal();gerarRelatorioOS('${id}','interna')">🔒 Versão interna (custo e margem) — só pra você</button>`:''}
