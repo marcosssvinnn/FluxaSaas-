@@ -665,6 +665,14 @@
     /* ── Orçamento por áudio ── */
     .audio-mic{width:92px;height:92px;border-radius:50%;border:none;background:var(--c1);color:#fff;font-size:38px;cursor:pointer;box-shadow:0 6px 20px rgba(255,106,0,.35);transition:transform .1s}
     .audio-mic:active{transform:scale(.96)}
+    .ia-fotos{display:flex;gap:8px;flex-wrap:wrap}
+    .ia-foto{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;background:#f3f5f9;flex:0 0 auto}
+    .ia-foto img{width:100%;height:100%;object-fit:cover;display:block}
+    .ia-foto button{position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;font-size:13px;line-height:1;cursor:pointer}
+    .ia-foto-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px dashed var(--line,#d6dbe4);cursor:pointer;font-size:22px;color:var(--gray)}
+    .ia-foto-add span{font-size:11px;font-weight:700}
+    .fl .ia-fotos label.ia-foto-add{display:flex;margin:0;padding:0;letter-spacing:0;text-transform:none;font-size:22px;line-height:1.1}
+    #ia-montar-btn:disabled{opacity:.45;cursor:not-allowed}
     .audio-mic.rec{background:var(--red,#ef4444);animation:audiopulse 1.2s infinite}
     @keyframes audiopulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}70%{box-shadow:0 0 0 18px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
     .audio-spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--c1);border-radius:50%;margin:0 auto;animation:audiospin .8s linear infinite}
