@@ -124,7 +124,11 @@ self.addEventListener('push', e => {
 // Clique na notificação: foca uma aba já aberta do Fluxa, ou abre uma nova.
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/';
+  // O app mora numa subpasta (GitHub Pages: /FluxaSaas-/). URL "/#x" vinda do
+  // push tem que ser resolvida a partir do escopo do app, não da raiz do domínio.
+  const bruto = (e.notification.data && e.notification.data.url) || '';
+  let url = self.registration.scope;
+  try { url = new URL(String(bruto).replace(/^\//, ''), self.registration.scope).href; } catch (err) {}
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientsArr => {
       const existente = clientsArr.find(c => 'focus' in c);
