@@ -12478,12 +12478,50 @@ function fecharLegal(){
 window.addEventListener('hashchange', ()=>{
   const hp=(location.hash||'').replace('#','');
   if(hp==='termos'||hp==='privacidade') abrirLegal(hp);
+  else if(hp.startsWith('orc/') && getSessao()){ const id=hp.slice(4).trim(); history.replaceState(null,'',location.pathname+location.search); if(id) _abrirOrcPorLink(id); }
   else { const ov=document.getElementById('legal-overlay'); if(ov&&ov.style.display!=='none') fecharLegal(); }
 });
+
+// Link "#orc/<id>" — vem do assistente de orçamentos (projeto do Claude ligado ao
+// banco): abre o orçamento já criado e oferece o PDF. O PDF sai por clique (gesto
+// do usuário), senão o iPhone ignora o window.print().
+let _orcLinkEmAndamento=false;
+async function _abrirOrcPorLink(id){
+  if(_orcLinkEmAndamento) return; _orcLinkEmAndamento=true;
+  try{
+    if(!getSessao()){ toast('Entre na sua conta pra abrir o orçamento'); return; }
+    if(!(eGestor()||eVendas())){ toast('Acesso não permitido.'); return; }
+    let o=(todosOrc||[]).find(x=>String(x.id)===String(id));
+    // espera a conexão (até ~12 s) pra buscar o orçamento recém-criado no banco
+    for(let i=0;!o && i<24 && !(dbOk&&db);i++) await new Promise(r=>setTimeout(r,500));
+    if(!o && dbOk && db && EMPRESA_ID){
+      try{
+        const {data,error}=await db.from('orcamentos').select('*').eq('id',id).eq('empresa_id',EMPRESA_ID).maybeSingle();
+        if(error) throw error;
+        if(data){ o=data; todosOrc=[data,...(todosOrc||[]).filter(x=>x.id!==data.id)]; try{ lsOrcUpsert(data); }catch(e){ console.warn('[orcLink ls]', e?.message||e); } }
+      }catch(e){ console.warn('[orcLink]', e?.message||e); }
+    }
+    if(!o){ toast(navigator.onLine?'⚠️ Orçamento não encontrado':'Sem internet — não consegui abrir o orçamento'); return; }
+    go('history');
+    const num=String(o.numero||'').padStart(3,'0');
+    confirmar({
+      titulo:'Orçamento #'+num+' pronto',
+      msg:(o.cliente||'Cliente')+' · '+brl(+o.total||0),
+      labelSim:'📄 Abrir PDF', labelNao:'✏️ Abrir pra revisar',
+      onSim:()=>verOrcPDF(o.id), onNao:()=>abrirOrc(o.id)
+    });
+  }finally{ _orcLinkEmAndamento=false; }
+}
 
 function checkQRHash(){
   const hash=window.location.hash;
   if(hash==='#termos'||hash==='#privacidade'){ abrirLegal(hash.replace('#','')); return; }
+  if(hash.startsWith('#orc/')){
+    const id=hash.replace('#orc/','').trim();
+    history.replaceState(null,'',location.pathname+location.search);
+    if(id) _abrirOrcPorLink(id);
+    return;
+  }
   if(hash.startsWith('#eq/')){
     const id=hash.replace('#eq/','');
     window.location.hash='';
