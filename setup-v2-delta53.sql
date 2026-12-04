@@ -1,0 +1,1 @@
+-- setup-v2-delta53.sql — orcamento_assistente_criar passa a gravar o tipo de cada item (servico = mão de obra, peca = peça/equipamento). Aplicado via DO que troca o jsonb_build_object do item; privilégios mantidos (só postgres/service_role).

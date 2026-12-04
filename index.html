@@ -462,6 +462,7 @@
          PARTIR de dados que o v2 já calcula em outro lugar (_crmComputarStats,
          cadenciaCandidatos, listaEncomendas) — nenhum cálculo novo, só
          junção + ranking. Some sozinho quando não há nada urgente. ── -->
+    <div class="dash-chart-card" id="painel-caixa-card" style="display:none"></div>
     <div class="dash-chart-card" id="painel-fila-card" style="display:none">
       <div class="dash-chart-hdr">
         <div class="dash-chart-titulo">🎯 Precisa de você hoje</div>
@@ -1307,6 +1308,15 @@
 <!-- ═══════════ CRM / FUNIL DE VENDAS ═══════════ -->
 <div class="page" id="page-crm">
   <div class="wrap">
+    <div class="crm-filtros">
+      <select id="crm-periodo" onchange="crmSetFiltro()" aria-label="Período"></select>
+      <select id="crm-tipo" onchange="crmSetFiltro()" aria-label="Tipo de cliente">
+        <option value="todos">Todos os clientes</option>
+        <option value="final">🏠 Cliente final</option>
+        <option value="condominio">🏢 Condomínio / empresa</option>
+      </select>
+      <div class="crm-periodo-resumo" id="crm-periodo-resumo"></div>
+    </div>
     <div class="dash">
       <div class="rd-card rd-card-dense rd-card-dark">
         <div class="rd-kpi-lbl">Em negociação</div>
@@ -1314,7 +1324,7 @@
         <div class="rd-kpi-apoio" id="crm-d-neg-q">— orçamentos</div>
       </div>
       <div class="rd-card rd-card-dense">
-        <div class="rd-kpi-lbl"><span class="rd-badge rd-badge-ok">Conversão (90d)</span></div>
+        <div class="rd-kpi-lbl"><span class="rd-badge rd-badge-ok" id="crm-d-conv-lbl">Conversão (90d)</span></div>
         <div class="rd-kpi-num rd-kpi-num-sm" style="color:var(--ok)" id="crm-d-conv">—</div>
         <div class="rd-kpi-apoio">aprovados ÷ decididos</div>
       </div>
@@ -1549,6 +1559,11 @@
       <div class="portal-section" id="portal-sec-orc" style="display:none">
         <div class="portal-section-title">📋 Orçamentos Pendentes</div>
         <div id="portal-orcs"></div>
+      </div>
+
+      <div class="portal-section" id="portal-sec-pag" style="display:none">
+        <div class="portal-section-title">💳 Seus pagamentos</div>
+        <div id="portal-pags"></div>
       </div>
 
       <!-- Histórico de OS -->
@@ -2223,10 +2238,10 @@
 
     <!-- Abas internas -->
     <div class="gestao-tabs" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;-webkit-overflow-scrolling:touch">
-      <button class="gestao-tab on" data-gtab="precos" onclick="gestaoTab('precos')">💰 Precificação</button>
-      <button class="gestao-tab" data-gtab="mei" onclick="gestaoTab('mei')">📊 Medidor do MEI</button>
-      <button class="gestao-tab" data-gtab="caixa" onclick="gestaoTab('caixa')">🏦 Caixa</button>
+      <button class="gestao-tab on" data-gtab="caixa" onclick="gestaoTab('caixa')">💰 Fluxo de caixa</button>
       <button class="gestao-tab" data-gtab="pipeline" onclick="gestaoTab('pipeline')">📈 Pipeline</button>
+      <button class="gestao-tab" data-gtab="mei" onclick="gestaoTab('mei')">📊 Medidor do MEI</button>
+      <button class="gestao-tab" data-gtab="precos" onclick="gestaoTab('precos')">🏷️ Precificação</button>
       <button class="gestao-tab" data-gtab="parceiros" onclick="gestaoTab('parceiros')">🤝 Parceiros</button>
       <button class="gestao-tab" data-gtab="revisoes" onclick="gestaoTab('revisoes')">🔧 Revisões</button>
       <button class="gestao-tab" data-gtab="relatorios" onclick="gestaoTab('relatorios')">📄 Relatórios <span id="gp-rel-badge" class="gp-badge" style="display:none">0</span></button>
@@ -3220,6 +3235,7 @@
 
 <div class="page" id="page-agendamentos">
   <div class="wrap">
+    <button type="button" class="tb gcal-sync-btn" id="gcal-sync-btn" style="display:none" onclick="abrirAgendaGoogle()">📅 Ver as OS no Google Agenda (automático)</button>
 
     <!-- Formulário novo contrato (oculto por padrão) -->
     <div class="card" id="ag-form-card" style="display:none">

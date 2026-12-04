@@ -1,0 +1,10 @@
+-- setup-v2-delta55.sql — Resumo da manhã no celular (aplicado 04/12/2026)
+-- pg_cron ligado; job 'resumo_manha' às 11:05 UTC (08:05 em Brasília).
+-- resumo_manha(p_empresa, p_enviar): por empresa com config.flags.resumo_manha=true,
+-- monta "N serviços hoje · R$ X a receber hoje · R$ Y atrasado · N clientes pra
+-- retornar · N aprovados sem data de pagamento" e manda push (enviar-push, segredo
+-- no Vault) pro gestor/master. Não manda nada se não houver item. Valores em
+-- formato brasileiro via translate(to_char(...), ',.', '.,').
+-- REVOKE de public/anon/authenticated (só o cron/postgres chama).
+-- Prévia sem enviar: select public.resumo_manha('<empresa>', false);
+-- Ligar pra outra empresa: jsonb_set(config,'{flags,resumo_manha}','true').

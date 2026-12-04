@@ -2359,6 +2359,7 @@ function go(p){
     setTimeout(renderGraficoDash,200);
     setTimeout(renderOnboarding,180);
     setTimeout(renderPainelCRM,250);
+    setTimeout(renderPainelCaixa,260);
     setTimeout(renderPainelFilaHoje,250); // task #45 — junta funil+estoque; roda de novo abaixo se a cadência ligar depois
     setTimeout(_notifAtualizarBadge,300); // sino reflete os mesmos alertas, alcançáveis de qualquer tela
     // Cadência de recompra — atrás de flag (ver comentário em renderPainelCadencia).
@@ -2393,7 +2394,7 @@ function go(p){
     loadEquipamentos();
     if(typeof loadPiscinas==='function') Promise.resolve(loadPiscinas()).then(()=>{ if(typeof _eqRenderPiscinas==='function') _eqRenderPiscinas(); }).catch(e=>console.warn('[go equipamentos loadPiscinas]', e?.message||e));
   }
-  if(p==='agendamentos'){ loadAgendamentos(); populaTecSelects(); initCal(); renderCal(); }
+  if(p==='agendamentos'){ { const gb=document.getElementById('gcal-sync-btn'); if(gb) gb.style.display=eGestor()?'':'none'; } loadAgendamentos(); populaTecSelects(); initCal(); renderCal(); }
   if(p==='despesas') loadDespesas();
   if(p==='estoque') loadEstoque();
   if(p==='produtividade'){ loadProdutividade(); Promise.resolve(loadRecebimentos()).then(renderContasReceber).catch(e=>console.warn('[go receb]',e?.message||e)); if(typeof loadDespesas==='function') Promise.resolve(loadDespesas()).then(()=>renderDRE()).catch(e=>console.warn('[go dre]',e?.message||e)); setTimeout(()=>{ renderRelatorioFinanceiro(); renderDRE(); },300); }
@@ -2555,6 +2556,9 @@ function abrirCustosOrc(id){
   abrirModal({id:'rd-modal-custos', corpo:`
     <div class="rd-modal-title">Custos e mão de obra</div>
     <div style="font-size:13px;color:var(--gray);margin-bottom:10px">#${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(o.cliente||'')} · cobrado <strong>${brl(o.total||0)}</strong>. Lance o que você comprou ou gastou pra fazer este serviço. Só você vê isso.</div>
+    ${(()=>{ const pecas=(o.servicos||[]).filter(x=>x&&_svcTipo(x)==='peca'&&x.desc); if(!pecas.length) return '';
+      return `<div style="font-size:12px;color:var(--gray);margin:2px 0 6px">Peças deste orçamento (toque pra lançar quanto você pagou):</div>
+      <div class="custos-sug">${pecas.map(x=>`<button type="button" class="rd-chip" onclick="custoSugerir(this)" data-desc="${esc(x.desc)}">📦 ${esc(x.desc)}</button>`).join('')}</div>`; })()}
     <div id="custos-lista"></div>
     <div class="custos-add">
       <select id="custo-tipo">${_CUSTO_TIPOS.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select>
@@ -2597,6 +2601,10 @@ function custoAdd(){
   _custosEdit.lista.push({id:'c'+Date.now(), tipo:gV('custo-tipo')||'peca', desc, valor, data:_hojeLocal()});
   setV('custo-desc',''); setV('custo-valor','');
   _custosRender(); document.getElementById('custo-desc')?.focus();
+}
+function custoSugerir(btn){
+  setV('custo-desc', btn.dataset.desc||''); setV('custo-tipo','peca');
+  document.getElementById('custo-valor')?.focus();
 }
 function custoRm(i){ _custosEdit.lista.splice(i,1); _custosRender(); }
 function custosSalvar(){
@@ -2885,7 +2893,18 @@ function savePP(d,inp){
 // ──────────────────────────────────────────────────
 //  SERVIÇOS (form)
 // ──────────────────────────────────────────────────
-function addSvc(d,p,qty){ svcs.push({id:Date.now()+Math.random(),d:d||'',p:p||'',qty:qty||1}); renderSvcs(); upd(); }
+function addSvc(d,p,qty,tipo){ svcs.push({id:Date.now()+Math.random(),d:d||'',p:p||'',qty:qty||1,tipo:tipo||null}); renderSvcs(); upd(); }
+// Cada item é MÃO DE OBRA ("servico") ou PEÇA/equipamento ("peca"). Item ligado
+// ao estoque é peça por padrão. Serve pro PDF separar os totais, pros custos do
+// serviço e pra nota de serviço (NFS-e só leva a mão de obra).
+function _svcTipo(s){ if(!s) return 'servico'; if(s.tipo==='peca'||s.tipo==='servico') return s.tipo; return s.produto_id?'peca':'servico'; }
+function trocarTipoSvc(id){ const s=svcs.find(x=>x.id===id); if(!s) return; s.tipo=_svcTipo(s)==='peca'?'servico':'peca'; renderSvcs(); upd(); }
+// Totais por tipo de uma lista de serviços já salvos ({preco,tipo,produto_id}).
+function _orcTotaisPorTipo(servicos){
+  let pecas=0, mo=0, marcados=0;
+  (servicos||[]).forEach(s=>{ if(!s) return; const v=parseFloat(s.preco)||((parseFloat(s.precoUnit)||0)*(parseInt(s.qty)||1)); if(s.tipo) marcados++; if(_svcTipo(s)==='peca') pecas+=v; else mo+=v; });
+  return {pecas, mo, marcados};
+}
 function rmSvc(id){ if(svcs.length===1){toast('⚠️ Mín. 1 serviço');return;} svcs=svcs.filter(s=>s.id!==id); renderSvcs(); upd(); }
 function renderSvcs(){
   const el=document.getElementById('slist'); el.innerHTML='';
@@ -2900,6 +2919,7 @@ function renderSvcs(){
     r.innerHTML=`<div class="srow-t">
       <input type="number" class="qty-f" placeholder="1" min="1" value="${qty}" data-id="${s.id}" data-f="qty" oninput="updSvcQty(this)" title="Quantidade">
       <input type="text" placeholder="Descrição do serviço ou produto" value="${esc(s.d)}" data-id="${s.id}" data-f="d" oninput="updSvc(this)" style="flex:1">
+      <button type="button" class="svc-tipo ${_svcTipo(s)}" onclick="trocarTipoSvc(${s.id})" title="Toque pra trocar entre mão de obra e peça">${_svcTipo(s)==='peca'?'📦 Peça':'🔧 Mão de obra'}</button>
       <button class="btn-rm" onclick="rmSvc(${s.id})">✕</button>
     </div>
     <div class="srow-b">
@@ -3638,7 +3658,7 @@ function coletarForm(){
     escopo:gV('escopo'), dataSvc:gV('data-svc'), dataStr, vData, sub:sub(), desc:disc(sub()), tot:tot(),
     descTipo:numBR(gV('disc-v'))>0?(gV('disc-t')==='%'?'%':'R$'):null, descValor:numBR(gV('disc-v'))||null,
     municipioServico:gV('municipio-servico')||null,
-    svcs:svcs.filter(s=>s.d.trim()).map(s=>({desc:s.d.trim(),preco:gP(s),precoUnit:parseFloat(s.p)||0,qty:parseInt(s.qty)||1,produto_id:s.produto_id||null})) };
+    svcs:svcs.filter(s=>s.d.trim()).map(s=>({desc:s.d.trim(),preco:gP(s),precoUnit:parseFloat(s.p)||0,qty:parseInt(s.qty)||1,produto_id:s.produto_id||null,tipo:_svcTipo(s)})) };
 }
 
 function preencherDocOrc(d, num){
@@ -3697,6 +3717,13 @@ function preencherDocOrc(d, num){
   if(!ocultarValores&&d.desc>0){
     th+=`<div class="pd-tot-row"><span>Subtotal</span><span>${brl(d.sub)}</span></div>`;
     th+=`<div class="pd-tot-row is-dis"><span>Desconto aplicado</span><span>− ${brl(d.desc)}</span></div>`;
+  }
+  if(!ocultarValores){
+    const tt=_orcTotaisPorTipo(d.svcs);
+    if(tt.pecas>0&&tt.mo>0){
+      th+=`<div class="pd-tot-row"><span>Peças e equipamentos</span><span>${brl(tt.pecas)}</span></div>`;
+      th+=`<div class="pd-tot-row"><span>Mão de obra</span><span>${brl(tt.mo)}</span></div>`;
+    }
   }
   th+=`<div class="pd-tot-final" style="background:${c1}"><span class="pd-tot-final-lbl">Total</span><span class="pd-tot-final-val">${brl(d.tot)}</span></div>`;
   tw.innerHTML=th;
@@ -4196,6 +4223,7 @@ function _refreshPainelIndicadores(){
     try{ renderPainelFilaHoje(); }catch(e){}
     try{ _notifAtualizarBadge(true); }catch(e){}
     try{ renderPainelCRM(); }catch(e){}
+    try{ renderPainelCaixa(); }catch(e){ console.warn('[painelCaixa]', e?.message||e); }
   }, 150);
 }
 
@@ -5315,7 +5343,7 @@ function abrirOrc(id){
   // Restaura desconto salvo (bug: antes o desconto sumia ao editar e salvar)
   _orcRestaurarDesconto(o);
   { const tov=document.getElementById('toggle-ocultar-valores'); if(tov) tov.checked=!!o.ocultar_valores; }
-  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null}));
+  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null,tipo:s.tipo||null}));
   if(!svcs.length) svcs=[{id:Date.now(),d:'',p:''}];
   // Compatibilidade: antigo=string, novo=JSON array
   try{
@@ -5378,7 +5406,7 @@ function duplicarOrc(id){
   setV('orc-loja',o.loja_id||LOJA_PADRAO_ID);
   document.getElementById('data-orc').value=_hojeLocal();
   _orcRestaurarDesconto(o);
-  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null}));
+  svcs=(o.servicos||[]).map(s=>({id:Date.now()+Math.random(),d:s.desc,p:String(s.precoUnit||s.preco||''),qty:s.qty||1,produto_id:s.produto_id||null,tipo:s.tipo||null}));
   if(!svcs.length) svcs=[{id:Date.now(),d:'',p:''}];
   renderFotosOrcSlots();
   const tog=document.getElementById('toggle-os'); if(tog) tog.checked=false;
@@ -8131,7 +8159,7 @@ function gestaoTab(name){
 // ── Entrada da tela ──
 async function loadGestao(){
   if(!flagAtiva('gestao')||!eGestor()) return;
-  gestaoTab('precos');
+  gestaoTab('caixa');
   _gpCarregarForm();
   _gestaoRenderTabela();
   try{ await Promise.all([ Promise.resolve(loadRecebimentos()), Promise.resolve(loadDespesas()) ]); }
@@ -8511,8 +8539,8 @@ function audioUsarRascunho(){
   const loc=[r.bairro, r.cidade].filter(Boolean).join(', ');
   if(loc) setV('loc', loc);
   try{ svcs.length=0; }catch(e){}
-  addSvc(r.descricao_servico||r.tipo_servico||'Serviço', (+r.preco>0)?String(+r.preco):'', 1);
-  if(+r.material>0) addSvc('Material / peças', String(+r.material), 1);
+  addSvc(r.descricao_servico||r.tipo_servico||'Serviço', (+r.preco>0)?String(+r.preco):'', 1, 'servico');
+  if(+r.material>0) addSvc('Material / peças', String(+r.material), 1, 'peca');
   const nota=['— Montado por áudio (IA), revisar —',
     r.transcricao?('Transcrição: '+r.transcricao):'',
     r.visto_nas_fotos?('Visto nas fotos: '+r.visto_nas_fotos):'',
@@ -8566,48 +8594,106 @@ function _gestaoRenderMei(){
 }
 
 // ── Bloco 3: caixa ──
+// ── FLUXO DE CAIXA ──
+// Fonte única: tabela recebimentos (cada parcela com vencimento e, quando
+// entra, data_pagamento). "Já entrou" = pago dentro do mês; "vai entrar" =
+// em aberto com vencimento no mês (de hoje em diante); "atrasado" = em aberto
+// com vencimento antes de hoje. Aprovado sem nenhuma parcela lançada fica num
+// bloco à parte: é dinheiro que existe mas não tem data — por isso NÃO entra
+// na previsão (seria inventar data).
+let _cxMes=null;
+function _cxGrupoCliente(o){
+  let c=null;
+  try{ const l=lsCliLer(); c=l.find(x=>o&&x.id===o.cliente_id)||l.find(x=>o&&(x.nome||'').toLowerCase()===(o.cliente||'').toLowerCase()); }catch(e){ console.warn('[cxGrupo]', e?.message||e); }
+  const t=(c&&c.tipo)||'';
+  return (t&&t!=='residencia')?'condominio':'final';
+}
+function _cxOrc(r){ return (todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id))||null; }
+function _cxMesAdd(ym,n){ const d=new Date(ym+'-01T12:00:00'); d.setMonth(d.getMonth()+n); return d.toISOString().slice(0,7); }
+function cxMudarMes(n){ _cxMes=_cxMesAdd(_cxMes||_hojeLocal().slice(0,7), n); _gestaoRenderCaixa(); }
+function _cxResumo(ym){
+  const hoje=_hojeLocal(), r=todosReceb||[];
+  const fim=ym+'-31';
+  const entrou=r.filter(x=>x.data_pagamento && String(x.data_pagamento).slice(0,7)===ym);
+  const vai=r.filter(x=>!x.data_pagamento && x.vencimento && String(x.vencimento).slice(0,7)===ym && x.vencimento>=hoje);
+  const atras=r.filter(x=>!x.data_pagamento && x.vencimento && x.vencimento<hoje);
+  const soma=l=>l.reduce((a,x)=>a+(+x.valor||0),0);
+  const porGrupo=(l)=>{ const g={final:0,condominio:0}; l.forEach(x=>{ g[_cxGrupoCliente(_cxOrc(x))]+= (+x.valor||0); }); return g; };
+  const saiu=(todasDesp||[]).filter(d=>d.data&&String(d.data).slice(0,7)===ym).reduce((a,d)=>a+(+d.valor||0),0);
+  return {entrou, vai, atras, tEntrou:soma(entrou), tVai:soma(vai), tAtras:soma(atras), gEntrou:porGrupo(entrou), gVai:porGrupo(vai), saiu, fim};
+}
+function _cxSemCobranca(){
+  return (todosOrc||[]).filter(o=>o.status==='aprovado' && (+o.total||0)>0 && !_recebDoOrc(o.id).length && !((+o.valor_recebido||0)>=(+o.total||0)));
+}
 function _gestaoRenderCaixa(){
   const el=document.getElementById('gp-caixa'); if(!el) return;
-  const hoje=_hojeLocal();
-  const d7=_gestaoDataOffset(-7), d30=_gestaoDataOffset(-30), v30=_gestaoDataOffset(30);
-  const receb=todosReceb||[], desp=todasDesp||[];
-  const entrou=(desde)=>receb.filter(r=>r.data_pagamento && r.data_pagamento>=desde && r.data_pagamento<=hoje).reduce((a,r)=>a+(+r.valor||0),0);
-  const saiu  =(desde)=>desp.filter(x=>x.data && x.data>=desde && x.data<=hoje).reduce((a,x)=>a+(+x.valor||0),0);
-  const entrou7=entrou(d7), entrou30=entrou(d30), saiu7=saiu(d7), saiu30=saiu(d30);
-  const vencidos=receb.filter(r=>!r.data_pagamento && r.vencimento && r.vencimento<hoje).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
-  const aVencer =receb.filter(r=>!r.data_pagamento && r.vencimento && r.vencimento>=hoje && r.vencimento<=v30).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
-  const totVencido=vencidos.reduce((a,r)=>a+(+r.valor||0),0);
-  const totVencer =aVencer.reduce((a,r)=>a+(+r.valor||0),0);
-  const rotulo=(r)=>{ const o=(todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id)); return o?('#'+String(o.numero||'').padStart(3,'0')+(o.cliente?' · '+o.cliente:'')):'Recebimento'; };
-  const linha=(r,cor)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
-      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(rotulo(r))}</span>
-      <span style="flex:0 0 auto;color:${cor};font-weight:600">${brl(+r.valor||0)} <span class="gp-mini" style="font-weight:400">${_gestaoFmtDiaMes(r.vencimento)}</span></span>
-    </div>
-    <div style="margin-top:6px"><button type="button" class="tb" style="background:var(--wa);color:#fff;border-color:var(--wa);font-size:12px" onclick="_gestaoCobrar('${esc(String(r.id))}')">💬 Cobrar no WhatsApp</button></div>
-  </div>`;
+  const hoje=_hojeLocal(); const ym=_cxMes||hoje.slice(0,7); const atual=ym===hoje.slice(0,7);
+  const R0=_cxResumo(ym), R1=_cxResumo(_cxMesAdd(ym,1));
+  const sem=_cxSemCobranca(); const tSem=sem.reduce((a,o)=>a+(+o.total||0),0);
+  const rot=(r)=>{ const o=_cxOrc(r); return (o?('#'+String(o.numero||'').padStart(3,'0')+' · '+(o.cliente||'')):'Recebimento')+(r.parcelas_total>1?` · ${r.parcela_n}/${r.parcelas_total}`:(r.obs==='Entrada'?' · entrada':'')); };
+  const ico=(r)=>_cxGrupoCliente(_cxOrc(r))==='condominio'?'🏢':'🏠';
+  const item=(r,tipo)=>`<div class="cx-item ${tipo}">
+      <div class="cx-item-t"><span class="cx-item-nome">${ico(r)} ${esc(rot(r))}</span><strong>${brl(+r.valor||0)}</strong></div>
+      <div class="cx-item-b"><span>${esc(r.forma||'forma não definida')}${tipo==='pago'?' · entrou '+_dataBR(r.data_pagamento):''}</span>
+        ${tipo==='pago'?`<button type="button" class="tb" onclick="_recebMarcarPago('${esc(String(r.id))}',false)">desfazer</button>`
+        :`<span style="display:flex;gap:6px">${tipo==='atras'?`<button type="button" class="tb" style="background:var(--wa);color:#fff;border-color:var(--wa)" onclick="_gestaoCobrar('${esc(String(r.id))}')">💬 Cobrar</button>`:''}<button type="button" class="tb cx-recebi" onclick="abrirRecebi('${esc(String(r.id))}')">✓ Recebi</button></span>`}</div></div>`;
+  // Agenda: atrasados + o que vai entrar no mês, agrupado por dia
+  const porDia={}; R0.vai.forEach(r=>{ (porDia[r.vencimento]=porDia[r.vencimento]||[]).push(r); });
+  const dias=Object.keys(porDia).sort();
+  const nomeDia=(d)=>{ if(d===hoje) return 'Hoje'; const am=_gestaoDataOffset(1); if(d===am) return 'Amanhã'; const dt=new Date(d+'T12:00:00'); return dt.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}); };
+  const mesNome=(s=>s.charAt(0).toUpperCase()+s.slice(1))(new Date(ym+'-01T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}));
+  const grupos=(g,lbl)=>`<div class="cx-grupo"><span>🏠 Cliente final</span><strong>${brl(g.final)}</strong></div><div class="cx-grupo"><span>🏢 Condomínio / empresa</span><strong>${brl(g.condominio)}</strong></div>`;
   el.innerHTML=`
     <div class="card">
-      <div class="ct">Fluxo de caixa</div>
-      <div class="row">
-        <div class="gp-stat"><div class="gp-stat-v" style="color:#16a34a">${brl(entrou7)}</div><div class="gp-stat-l">Entrou · 7 dias</div></div>
-        <div class="gp-stat"><div class="gp-stat-v" style="color:#ef4444">${brl(saiu7)}</div><div class="gp-stat-l">Saiu · 7 dias</div></div>
+      <div class="cx-mes"><button type="button" class="tb" onclick="cxMudarMes(-1)" aria-label="Mês anterior">‹</button>
+        <div class="cx-mes-nome">${esc(mesNome)}</div>
+        <button type="button" class="tb" onclick="cxMudarMes(1)" aria-label="Próximo mês">›</button></div>
+      <div class="cx-kpis">
+        <div class="cx-kpi ok"><div class="cx-kpi-l">Já entrou</div><div class="cx-kpi-v">${brl(R0.tEntrou)}</div></div>
+        <div class="cx-kpi"><div class="cx-kpi-l">${atual?'Ainda vai entrar':'Previsto'}</div><div class="cx-kpi-v">${brl(R0.tVai)}</div></div>
+        <div class="cx-kpi total"><div class="cx-kpi-l">Total do mês</div><div class="cx-kpi-v">${brl(R0.tEntrou+R0.tVai)}</div></div>
+        ${atual?`<div class="cx-kpi bad"><div class="cx-kpi-l">Atrasado</div><div class="cx-kpi-v">${brl(R0.tAtras)}</div></div>`:''}
       </div>
-      <div class="row">
-        <div class="gp-stat"><div class="gp-stat-v" style="color:#16a34a">${brl(entrou30)}</div><div class="gp-stat-l">Entrou · 30 dias</div></div>
-        <div class="gp-stat"><div class="gp-stat-v" style="color:#ef4444">${brl(saiu30)}</div><div class="gp-stat-l">Saiu · 30 dias</div></div>
-      </div>
+      <div class="cx-sub">Mês seguinte já programado: <strong>${brl(R1.tVai+R1.tEntrou)}</strong>${R0.saiu?` · despesas lançadas no mês: <strong>${brl(R0.saiu)}</strong>`:''}</div>
     </div>
-    <div class="card">
-      <div class="ct">A receber vencido${vencidos.length?` · ${brl(totVencido)}`:''}</div>
-      ${vencidos.length?vencidos.map(r=>linha(r,'#ef4444')).join(''):'<div class="gp-mini">Nada vencido 🎉</div>'}
+    <div class="card"><div class="ct">De onde vem (${esc(mesNome)})</div>
+      <div class="cx-sub" style="margin-bottom:6px">Já entrou</div>${grupos(R0.gEntrou)}
+      <div class="cx-sub" style="margin:10px 0 6px">Vai entrar</div>${grupos(R0.gVai)}
     </div>
-    <div class="card">
-      <div class="ct">A vencer · próximos 30 dias${aVencer.length?` · ${brl(totVencer)}`:''}</div>
-      ${aVencer.length?aVencer.map(r=>linha(r,'var(--c2)')).join(''):'<div class="gp-mini">Nada a vencer nos próximos 30 dias.</div>'}
+    ${sem.length?`<div class="card cx-alerta"><div class="ct">Aprovado sem data de pagamento · ${brl(tSem)}</div>
+      <div class="cx-sub" style="margin-bottom:8px">Esse dinheiro não entra na previsão porque não tem data. Diga como vai receber:</div>
+      ${sem.map(o=>`<div class="cx-item"><div class="cx-item-t"><span class="cx-item-nome">${_cxGrupoCliente(o)==='condominio'?'🏢':'🏠'} #${String(o.numero||'').padStart(3,'0')} · ${esc(o.cliente||'')}</span><strong>${brl(o.total||0)}</strong></div>
+        <div class="cx-item-b"><span>aprovado ${o.data_aprovacao?_dataBR(o.data_aprovacao):''}</span><button type="button" class="tb cx-recebi" onclick="abrirModalReceb('${o.id}')">Programar recebimento</button></div></div>`).join('')}</div>`:''}
+    ${atual&&R0.atras.length?`<div class="card"><div class="ct" style="color:var(--bad,#dc2626)">Atrasado · ${brl(R0.tAtras)}</div>${R0.atras.sort((a,b)=>a.vencimento<b.vencimento?-1:1).map(r=>`<div class="cx-dia-lbl">venceu ${_dataBR(r.vencimento)}</div>${item(r,'atras')}`).join('')}</div>`:''}
+    <div class="card"><div class="ct">Agenda de recebimentos</div>
+      ${dias.length?dias.map(d=>`<div class="cx-dia-lbl">${esc(nomeDia(d))} · ${brl(porDia[d].reduce((a,r)=>a+(+r.valor||0),0))}</div>${porDia[d].map(r=>item(r,'vai')).join('')}`).join(''):'<div class="gp-mini">Nada programado pra este mês.</div>'}
+    </div>
+    <div class="card"><div class="ct">Já entrou · ${brl(R0.tEntrou)}</div>
+      ${R0.entrou.length?R0.entrou.sort((a,b)=>a.data_pagamento<b.data_pagamento?1:-1).map(r=>item(r,'pago')).join(''):'<div class="gp-mini">Nada registrado como recebido neste mês. Quando o dinheiro entrar, toque em "✓ Recebi".</div>'}
     </div>`;
 }
-
+// Resumo curto no Painel: o que entrou hoje e o que entra nos próximos 7 dias.
+function renderPainelCaixa(){
+  const el=document.getElementById('painel-caixa-card'); if(!el) return;
+  if(!eGestor()){ el.style.display='none'; return; }
+  const hoje=_hojeLocal(), d7=_gestaoDataOffset(7), r=todosReceb||[];
+  const soma=l=>l.reduce((a,x)=>a+(+x.valor||0),0);
+  const hojeEntrou=soma(r.filter(x=>x.data_pagamento===hoje));
+  const prox=r.filter(x=>!x.data_pagamento&&x.vencimento&&x.vencimento>=hoje&&x.vencimento<=d7).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
+  const atras=soma(r.filter(x=>!x.data_pagamento&&x.vencimento&&x.vencimento<hoje));
+  const R0=_cxResumo(hoje.slice(0,7)); const sem=_cxSemCobranca();
+  el.style.display='';
+  el.innerHTML=`<div class="ct">💰 Caixa</div>
+    <div class="cx-kpis">
+      <div class="cx-kpi ok"><div class="cx-kpi-l">Entrou hoje</div><div class="cx-kpi-v">${brl(hojeEntrou)}</div></div>
+      <div class="cx-kpi"><div class="cx-kpi-l">Próx. 7 dias</div><div class="cx-kpi-v">${brl(soma(prox))}</div></div>
+      <div class="cx-kpi total"><div class="cx-kpi-l">Previsto no mês</div><div class="cx-kpi-v">${brl(R0.tEntrou+R0.tVai)}</div></div>
+      ${atras?`<div class="cx-kpi bad"><div class="cx-kpi-l">Atrasado</div><div class="cx-kpi-v">${brl(atras)}</div></div>`:''}
+    </div>
+    ${prox.length?`<div class="cx-sub" style="margin-top:8px">${prox.slice(0,4).map(x=>{ const o=_cxOrc(x); return `${_dataBR(x.vencimento).slice(0,5)} · ${esc(o?.cliente||'')} · <strong>${brl(+x.valor||0)}</strong>`; }).join('<br>')}</div>`:''}
+    ${sem.length?`<div class="cx-sub" style="margin-top:8px;color:var(--warn,#b45309)">⚠️ ${sem.length} aprovado${sem.length>1?'s':''} sem data de pagamento (${brl(sem.reduce((a,o)=>a+(+o.total||0),0))})</div>`:''}
+    <button type="button" class="tb" style="margin-top:10px" onclick="go('gestao');setTimeout(()=>gestaoTab('caixa'),50)">Abrir fluxo de caixa →</button>`;
+}
 // ── Bloco 6: Pipeline — fechado no mês (aprovado) + a receber por mês ──
 function _gestaoMesLabel(ym){
   const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -8711,7 +8797,7 @@ function _gestaoCobrar(recId){
   const r=(todosReceb||[]).find(x=>String(x.id)===String(recId)); if(!r){ toast('Recebimento não encontrado'); return; }
   const o=(todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id));
   const nome=((o?.cliente)||'').split(' ')[0]||'';
-  const tel=(o?.tel_cliente)||'';
+  const tel=(o?.tel_cliente)||_gestaoTelCliente(o?.cliente, o?.cliente_id)||'';
   const valor=+r.valor||0;
   const orcNum = o?('#'+String(o.numero||'').padStart(3,'0')):'';
   const msg=aplicarVars(CFG.notif_cobranca||CFG_DEF.notif_cobranca,
@@ -8881,7 +8967,72 @@ function _gestaoRenderRevisoes(){
         <div style="margin-top:6px"><button type="button" class="tb" style="background:var(--wa);color:#fff;border-color:var(--wa);font-size:12px" onclick="_gestaoWaVistoria('${esc(String(l.id||''))}')">💬 Agendar no WhatsApp</button></div>
       </div>`).join('') : '<div class="gp-mini">Nenhuma vistoria recorrente atrasada 🎉</div>'}
   </div>`;
-  el.innerHTML=cardGar+cardVis;
+  const revs=revisaoCandidatos();
+  const meses=parseInt(CFG.revisao_meses)||12;
+  const cardRev=`<div class="card">
+    <div class="ct">Clientes no tempo de revisão${revs.length?` · ${revs.length}`:''}</div>
+    <p class="gp-mini" style="margin:-4px 0 8px">Quem fez serviço há cerca de ${meses} meses e não tem orçamento em aberto. A mensagem sai pronta; você só aperta enviar.</p>
+    ${revs.length?revs.map(c=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${_cxGrupoCliente(c.orc)==='condominio'?'🏢':'🏠'} ${esc(c.cliente)}</span>
+          <span class="gp-mini" style="flex:0 0 auto">último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}</span>
+        </div>
+        ${c.servicos.length?`<div class="gp-mini" style="margin-top:2px">${esc(c.servicos.slice(0,2).join(' · '))}</div>`:''}
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="tb" style="background:var(--wa);color:#fff;border-color:var(--wa);font-size:12px" onclick="revisaoWhats('${esc(c.chave)}')">💬 Oferecer revisão</button>
+          <button type="button" class="tb" style="font-size:12px" onclick="revisaoAdiar('${esc(c.chave)}')">Agora não</button>
+        </div>
+      </div>`).join(''):'<div class="gp-mini">Ninguém no tempo de revisão agora.</div>'}
+    <div class="gp-mini" style="margin-top:8px">Intervalo: <select onchange="revisaoSetMeses(this.value)" style="font-size:13px">${[6,12,18,24].map(m=>`<option value="${m}"${m===meses?' selected':''}>${m} meses</option>`).join('')}</select></div>
+  </div>`;
+  el.innerHTML=cardRev+cardGar+cardVis;
+}
+function revisaoSetMeses(v){ CFG.revisao_meses=parseInt(v)||12; try{ lsSet('empresa_cfg', JSON.stringify(CFG)); _persistirConfigEmpresa&&_persistirConfigEmpresa(); }catch(e){ console.warn('[revMeses]', e?.message||e); } _gestaoRenderRevisoes(); }
+// ── Clientes no tempo de revisão ──
+// Quem já fez serviço com a gente (motobomba, filtro, bomba de calor…) volta
+// a precisar de revisão. Último serviço do cliente (aprovação ou OS) + o
+// intervalo (CFG.revisao_meses, padrão 12) → entra na lista 30 dias antes.
+// "Agora não" esconde aquele cliente por 60 dias.
+const LS_REV_SNOOZE='fluxa_revisao_snooze';
+function _revSnoozeLer(){ try{ return JSON.parse(ls(LS_REV_SNOOZE)||'{}'); }catch(e){ return {}; } }
+function revisaoAdiar(chave){ const m=_revSnoozeLer(); m[chave]=_gestaoDataOffset(60); lsSet(LS_REV_SNOOZE, JSON.stringify(m)); _gestaoRenderRevisoes(); try{ renderPainelFilaHoje(); }catch(e){ console.warn('[revAdiar]', e?.message||e); } }
+function revisaoCandidatos(){
+  const meses=parseInt(CFG.revisao_meses)||12;
+  const hoje=_hojeLocal(); const snooze=_revSnoozeLer();
+  const porCli={};
+  const chaveDe=o=>o.cliente_id?('id:'+o.cliente_id):('n:'+(o.cliente||'').trim().toLowerCase());
+  filtrarPorLoja(todosOrc||[]).forEach(o=>{
+    if(!o.cliente) return;
+    const k=chaveDe(o); const c=porCli[k]=porCli[k]||{chave:k, cliente:o.cliente, cliente_id:o.cliente_id||'', ultima:'', orc:null, aberto:false};
+    if(o.status==='pendente') c.aberto=true;
+    if(o.status!=='aprovado') return;
+    const os=(todosOS||[]).find(x=>x.orcamento_id===o.id && x.status==='concluido');
+    const d=String((os&&os.data_servico)||o.data_aprovacao||'').slice(0,10);
+    if(d && d>c.ultima){ c.ultima=d; c.orc=o; }
+  });
+  const out=[];
+  Object.values(porCli).forEach(c=>{
+    if(!c.ultima || c.aberto) return; // tem orçamento em aberto: já está em conversa
+    if(snooze[c.chave] && snooze[c.chave]>hoje) return;
+    const venc=new Date(c.ultima+'T12:00:00'); venc.setMonth(venc.getMonth()+meses);
+    const vencIso=venc.toISOString().slice(0,10);
+    const aviso=new Date(venc); aviso.setDate(aviso.getDate()-30);
+    if(aviso.toISOString().slice(0,10)>hoje) return;
+    const mesesDesde=Math.floor((new Date(hoje+'T12:00:00')-new Date(c.ultima+'T12:00:00'))/(30.44*86400000));
+    out.push({...c, venc:vencIso, mesesDesde, servicos:((c.orc&&c.orc.servicos)||[]).filter(s=>s&&_svcTipo(s)==='servico').map(s=>s.desc).filter(Boolean)});
+  });
+  return out.sort((a,b)=>a.venc.localeCompare(b.venc));
+}
+function _revisaoMsg(c){
+  const nome=(c.cliente||'').split(' ')[0];
+  const oque=c.servicos.length?c.servicos.slice(0,2).join(' e ').toLowerCase():'o serviço na sua piscina';
+  const tempo=c.mesesDesde>=12?`faz ${c.mesesDesde>=24?Math.floor(c.mesesDesde/12)+' anos':'1 ano'}`:`faz ${c.mesesDesde} meses`;
+  return `Olá, ${nome}! Aqui é da ${CFG.nome||'Fluxa'}. ${tempo.charAt(0).toUpperCase()+tempo.slice(1)} que a gente fez ${oque} aí. Vale uma revisão pra conferir se está tudo funcionando bem e evitar parada na hora que você mais precisa. Quer que eu agende uma visita?`;
+}
+function revisaoWhats(chave){
+  const c=revisaoCandidatos().find(x=>x.chave===chave); if(!c) return;
+  const tel=_gestaoTelCliente(c.cliente, c.cliente_id)||(c.orc&&c.orc.tel_cliente)||'';
+  enviarNotifWA(_revisaoMsg(c), tel);
 }
 function _gestaoWaGarantia(eqId){
   const e=((typeof todosEq!=='undefined'&&todosEq)?todosEq:[]).find(x=>String(x.id)===String(eqId)); if(!e){ toast('Equipamento não encontrado'); return; }
@@ -9330,7 +9481,7 @@ function notifConcluida(os){
     nome:(os.cliente||'').split(' ')[0],
     tecnico:os.tecnico||'',
     servico:(os.servicos||[]).join(', '),
-    link_portal:getPortalLinkCliente(os.cliente||'')
+    link_portal:getPortalLinkCliente(os.cliente||'', os.cliente_id)
   };
   return aplicarVars(template, vars, os.loja_id);
 }
@@ -9537,6 +9688,84 @@ function verOrcPortal(orcId){
   document.body.appendChild(v);
   document.body.style.overflow='hidden';
 }
+// Portal: parcelas dos orçamentos aprovados, com Pix pra pagar ali mesmo.
+function _portalRenderPagamentos(b){
+  const sec=document.getElementById('portal-sec-pag'); if(!sec) return;
+  const econf=(b.empresa&&b.empresa.config)||{};
+  const temPix=!!(econf.pix_chave||'').trim();
+  const orcs=(b.orcamentos||[]).filter(o=>o.status==='aprovado' && (o.parcelas||[]).length);
+  if(!orcs.length){ sec.style.display='none'; return; }
+  const hoje=_hojeLocal();
+  sec.style.display='';
+  document.getElementById('portal-pags').innerHTML=orcs.map(o=>`
+    <div class="portal-orc-item">
+      <div class="portal-orc-num">Orçamento #${esc(String(o.numero||'').padStart(3,'0'))} · ${brl(o.total||0)}</div>
+      ${(o.parcelas||[]).map(p=>{
+        const rot=p.entrada?'Entrada':(p.parcelas_total>1?`Parcela ${p.parcela_n}/${p.parcelas_total}`:'Pagamento');
+        const atras=!p.pago && p.vencimento && p.vencimento<hoje;
+        return `<div class="portal-parc ${p.pago?'pago':(atras?'atras':'')}">
+          <div><div class="portal-parc-l">${rot}</div><div class="portal-parc-d">${p.pago?'✅ pago':(atras?'venceu ':'vence ')+(p.pago?'':_gestaoDataBR(p.vencimento))}</div></div>
+          <div class="portal-parc-v">${brl(+p.valor||0)}</div>
+          ${(!p.pago&&temPix)?`<button type="button" class="portal-pix-btn" onclick="portalPagarPix('${esc(String(p.id))}')">Pagar com Pix</button>`:''}
+        </div>`; }).join('')}
+    </div>`).join('')+(temPix?'':`<div class="gp-mini" style="margin-top:6px">Pra pagar, fale com a gente pelo WhatsApp.</div>`);
+}
+function portalPagarPix(parcId){
+  const econf=(portalDados?.empresa?.config)||{};
+  let p=null, o=null;
+  (portalDados?.orcamentos||[]).forEach(x=>{ (x.parcelas||[]).forEach(y=>{ if(String(y.id)===String(parcId)){ p=y; o=x; } }); });
+  if(!p||!econf.pix_chave){ toast('Pix indisponível'); return; }
+  let payload='';
+  try{ payload=_pixPayload({chave:econf.pix_chave, nome:econf.pix_nome||econf.nome, cidade:econf.pix_cidade, valor:+p.valor||0}); }catch(e){ console.warn('[portalPix]', e?.message||e); toast('Não foi possível gerar o Pix'); return; }
+  document.getElementById('portal-pix-modal')?.remove();
+  const m=document.createElement('div'); m.id='portal-pix-modal'; m.className='cli-hist-overlay'; m.style.zIndex='1200';
+  m.innerHTML=`<div class="cli-hist-box" style="max-width:400px">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #eee">
+      <strong>Pagar ${brl(+p.valor||0)} com Pix</strong>
+      <button aria-label="Fechar" onclick="document.getElementById('portal-pix-modal').remove()" style="background:none;border:none;font-size:24px;cursor:pointer;min-width:44px;min-height:44px">×</button>
+    </div>
+    <div style="padding:16px;text-align:center">
+      <div style="font-size:13px;color:#6b7280;margin-bottom:8px">Orçamento #${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(econf.pix_nome||econf.nome||'')}</div>
+      <div id="portal-pix-qr" style="margin:6px 0 12px"></div>
+      <div style="font-size:13px;color:#6b7280;margin-bottom:6px">Ou copie o código e cole no app do seu banco:</div>
+      <textarea id="gestao-pix-code" readonly style="width:100%;height:88px;font-size:12px;border:1px solid #ddd;border-radius:8px;padding:8px">${esc(payload)}</textarea>
+      <button type="button" class="btn-primary" style="width:100%;margin-top:10px" onclick="_gestaoCopiarPix()">📋 Copiar código Pix</button>
+      <div style="font-size:12px;color:#6b7280;margin-top:10px">Depois de pagar, se puder, mande o comprovante pelo WhatsApp.</div>
+    </div></div>`;
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  document.body.appendChild(m);
+  _gestaoRenderQR('portal-pix-qr', payload);
+}
+// ── Google Agenda automático (assinatura por URL, sem login Google) ──
+// A edge function agenda-ics serve as OS em .ics pra um token secreto da empresa
+// (RPC agenda_link, só gestor). O Google atualiza agendas assinadas de tempos em
+// tempos (algumas horas), não na hora — o botão "📅 Pôr no Google Agenda" da OS
+// continua existindo pra quem quer o evento na hora.
+async function abrirAgendaGoogle(renovar){
+  if(!(dbOk&&db&&EMPRESA_ID)){ toast('⚠️ Precisa de internet pra gerar o link'); return; }
+  let tok=null;
+  try{ const {data,error}=await db.rpc('agenda_link',{p_empresa:EMPRESA_ID, p_renovar:!!renovar}); if(error) throw error; tok=data; }
+  catch(e){ console.warn('[agendaLink]', e?.message||e); toast('Não foi possível gerar o link (só o gestor pode)'); return; }
+  const url=SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/agenda-ics?t='+tok;
+  abrirModal({id:'gcal-modal', corpo:`
+    <h3>Suas OS no Google Agenda</h3>
+    <p class="rd-modal-sub">Assine este link uma vez e toda OS agendada aparece sozinha no Google Agenda (no computador e no celular).</p>
+    <div class="rd-field"><div class="rd-field-box"><input id="gcal-url" readonly value="${esc(url)}" style="width:100%;font-size:12px"></div></div>
+    <button type="button" class="btn-primary" style="width:100%;margin:6px 0 12px" onclick="_gcalCopiar()">📋 Copiar link</button>
+    <ol class="gcal-passos">
+      <li>No <strong>computador</strong>, abra <strong>calendar.google.com</strong> (no app do celular não tem essa opção).</li>
+      <li>Na esquerda, ao lado de <strong>Outras agendas</strong>, toque em <strong>+</strong> → <strong>Do URL</strong>.</li>
+      <li>Cole o link e toque em <strong>Adicionar agenda</strong>. Pronto: ela aparece no celular também.</li>
+    </ol>
+    <p class="gp-mini" style="margin-top:8px">O Google atualiza esse tipo de agenda a cada algumas horas. Pra uma OS aparecer na hora, use o botão "📅 Pôr no Google Agenda" dentro da OS.</p>
+    <p class="gp-mini">Esse link é secreto: quem tiver ele vê sua agenda. Se vazar, <a href="#" onclick="event.preventDefault();fecharModalGenerico('gcal-modal');abrirAgendaGoogle(true)">gere um link novo</a> (o antigo para de funcionar).</p>
+    <div class="rd-modal-acts"><button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('gcal-modal')">Fechar</button></div>`});
+  if(renovar) toast('🔁 Link novo gerado. Assine de novo no Google Agenda.');
+}
+function _gcalCopiar(){
+  const el=document.getElementById('gcal-url'); if(!el) return;
+  navigator.clipboard?.writeText(el.value).then(()=>toast('✅ Link copiado')).catch(()=>{ el.select(); try{ document.execCommand('copy'); toast('✅ Copiado'); }catch(e){ toast('Selecione e copie o link'); } });
+}
 function fecharOrcPortal(){ document.getElementById('portal-orc-view')?.remove(); document.body.style.overflow=''; }
 function verRelatorioPortalOS(osId){
   const os=(portalDados?.ordens_servico||[]).find(x=>x.id===osId);
@@ -9620,6 +9849,7 @@ async function renderPortal(bundle){
         </div>
       </div>`).join('');
   }
+  try{ _portalRenderPagamentos(b); }catch(e){ console.warn('[portalPagamentos]', e?.message||e); }
 
   // Equipamentos — do pacote (sem query direta)
   const eqCliente = Array.isArray(b.equipamentos) ? b.equipamentos : [];
@@ -9999,7 +10229,7 @@ let _recebCarregado=false;
 function _recebGarantirCarregado(){
   if(_recebCarregado || eVendas() || eTecnico()) return;
   _recebCarregado=true;
-  Promise.resolve(loadRecebimentos()).then(()=>{ atualizarDash(); }).catch(e=>{ _recebCarregado=false; console.warn('[receb load]', e?.message||e); });
+  Promise.resolve(loadRecebimentos()).then(()=>{ atualizarDash(); try{ renderPainelCaixa(); }catch(e){ console.warn('[painelCaixa]', e?.message||e); } }).catch(e=>{ _recebCarregado=false; console.warn('[receb load]', e?.message||e); });
 }
 async function loadRecebimentos(){
   todosReceb = lsRecebLer();
@@ -10011,7 +10241,11 @@ async function loadRecebimentos(){
     // Preserva parcela criada offline que ainda não subiu (mesmo padrão das
     // outras tabelas) e reenvia.
     const soLocal=todosReceb.filter(r=>!remotoIds.has(r.id) && String(r.id).startsWith('rec_'));
-    todosReceb=[...(data||[]), ...soLocal];
+    // Baixa feita no aparelho que ainda não subiu vence a linha velha do banco.
+    const pend=new Set(_recebPendLer()); const localPorId=new Map(todosReceb.map(r=>[r.id,r]));
+    const remoto=(data||[]).map(r=>{ if(!pend.has(r.id)) return r; const l=localPorId.get(r.id); return l?{...r,...l}:r; });
+    remoto.filter(r=>pend.has(r.id)).forEach(r=>_recebEnviarEdicao(r));
+    todosReceb=[...remoto, ...soLocal];
     lsRecebSalvar(todosReceb);
     soLocal.forEach(r=>{ dbInsert('recebimentos', r).catch(e=>console.warn('[receb reenvio]', e?.message||e)); });
   }catch(e){ console.warn('[loadRecebimentos]', e?.message||e); }
@@ -10276,27 +10510,43 @@ const _RECEB_FAIXAS=[
 
 // Cria as parcelas de um orçamento aprovado. Idempotente por orçamento —
 // nunca duplica se chamado de novo (ex.: aprovar → reverter → aprovar).
-async function _recebCriarParcelas(orcId, {n=1, primeiroVenc, intervaloDias=30, forma='', origem='aprovacao'}={}){
+async function _recebCriarParcelas(orcId, {n=1, primeiroVenc, intervaloDias=30, forma='', origem='aprovacao', entrada=0, entradaForma='', entradaData='', pagoAgora=false}={}){
   const o=todosOrc.find(x=>x.id===orcId); if(!o) return 0;
   if(_recebDoOrc(orcId).length) return 0;
-  const total=parseFloat(o.total)||0;
-  if(total<=0) return 0;
+  const totalOrc=parseFloat(o.total)||0;
+  if(totalOrc<=0) return 0;
+  const ent=Math.min(Math.max(+entrada||0,0), totalOrc);
+  const total=+(totalOrc-ent).toFixed(2);
+  const extras=[];
+  if(ent>0){
+    // Entrada: já recebida no dia informado (é dinheiro que entrou na mão).
+    extras.push({ id:'rec_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'_e', orcamento_id:orcId, loja_id:o.loja_id||lojaAtiva||LOJA_PADRAO_ID,
+      parcela_n:0, parcelas_total:0, vencimento:entradaData||_hojeLocal(), valor:ent,
+      data_pagamento:entradaData||_hojeLocal(), forma:entradaForma||forma||null, obs:'Entrada', origem });
+  }
+  if(total<=0){
+    todosReceb=[...todosReceb, ...extras]; lsRecebSalvar(todosReceb);
+    if(dbOk&&db) for(const r of extras){ try{ await dbInsert('recebimentos', r); }catch(e){ console.warn('[recebCriar]', e?.message||e); } }
+    return extras.length;
+  }
   const qtd=Math.max(1,parseInt(n)||1);
   // Centavos por parcela sem perder o resto: a diferença de arredondamento vai
   // toda pra ÚLTIMA parcela, senão a soma das parcelas não bate com o total.
   const base=Math.floor((total/qtd)*100)/100;
   const base0=new Date((primeiroVenc||_hojeLocal())+'T12:00:00');
   const novas=[];
+  const _uid=Date.now()+'_'+Math.random().toString(36).slice(2,8);
   for(let i=0;i<qtd;i++){
     const venc=new Date(base0); venc.setDate(venc.getDate()+i*intervaloDias);
     const valor = i===qtd-1 ? +(total-base*(qtd-1)).toFixed(2) : base;
     novas.push({
-      id:'rec_'+Date.now()+'_'+i, orcamento_id:orcId, loja_id:o.loja_id||lojaAtiva||LOJA_PADRAO_ID,
+      id:'rec_'+_uid+'_'+i, orcamento_id:orcId, loja_id:o.loja_id||lojaAtiva||LOJA_PADRAO_ID,
       parcela_n:i+1, parcelas_total:qtd,
       vencimento: venc.toISOString().slice(0,10),
-      valor, data_pagamento:null, forma:forma||null, obs:null, origem
+      valor, data_pagamento:(pagoAgora&&qtd===1)?venc.toISOString().slice(0,10):null, forma:forma||null, obs:null, origem
     });
   }
+  novas.unshift(...extras);
   todosReceb=[...todosReceb, ...novas]; lsRecebSalvar(todosReceb);
   if(dbOk&&db){
     for(const r of novas){ try{ await dbInsert('recebimentos', r); }catch(e){ console.warn('[recebCriar]', e?.message||e); } }
@@ -10304,17 +10554,54 @@ async function _recebCriarParcelas(orcId, {n=1, primeiroVenc, intervaloDias=30, 
   return novas.length;
 }
 
-async function _recebMarcarPago(id, pago){
-  const r=todosReceb.find(x=>x.id===id); if(!r) return;
-  const data = pago ? _hojeLocal() : null;
-  r.data_pagamento=data; lsRecebSalvar(todosReceb);
-  renderContasReceber();
-  if(dbOk&&db){
-    try{ const res=await dbUpdate('recebimentos', {data_pagamento:data}, 'id', id);
-      if(res?.error) throw res.error;
-    }catch(e){ console.warn('[recebPago]', e?.message||e); toast('⚠️ Não sincronizou — verifique a conexão'); }
+// Baixa de recebimento que ainda não subiu pro banco: sobrevive ao próximo
+// loadRecebimentos (que antes sobrescrevia com a linha velha e "desmarcava").
+const LS_RECEB_PEND='fluxa_receb_edit_pend';
+function _recebPendLer(){ try{ return JSON.parse(ls(LS_RECEB_PEND)||'[]'); }catch(e){ return []; } }
+function _recebPendSet(id,on){ const s=new Set(_recebPendLer()); on?s.add(id):s.delete(id); lsSet(LS_RECEB_PEND, JSON.stringify([...s])); }
+async function _recebEnviarEdicao(r){
+  if(!(dbOk&&db)){ _recebPendSet(r.id,true); return false; }
+  try{ const res=await dbUpdate('recebimentos', {data_pagamento:r.data_pagamento||null, forma:r.forma||null, vencimento:r.vencimento, valor:r.valor}, 'id', r.id);
+    if(res?.error) throw res.error; _recebPendSet(r.id,false); return true;
+  }catch(e){ console.warn('[recebEdicao]', e?.message||e); _recebPendSet(r.id,true); return false; }
+}
+function _recebAposMudar(){
+  try{ renderContasReceber(); }catch(e){ console.warn('[recebAposMudar]', e?.message||e); }
+  if(document.getElementById('page-gestao')?.classList.contains('on')){
+    try{ _gestaoRenderPipeline(); _gestaoRenderCaixa(); }catch(e){ console.warn('[receb->gestao]', e?.message||e); }
   }
-  toast(pago?'✅ Recebimento registrado':'↩ Recebimento desfeito');
+  try{ renderPainelCaixa(); }catch(e){ console.warn('[receb->painel]', e?.message||e); }
+}
+function _recebiConfirmar(id){
+  const data=gV('recebi-data')||_hojeLocal(), forma=gV('recebi-forma')||'';
+  if(data>_hojeLocal()){ toast('⚠️ A data não pode ser no futuro'); return; }
+  fecharModalGenerico('recebi-modal');
+  _recebMarcarPago(id, true, data, forma);
+}
+async function _recebMarcarPago(id, pago, dataPag, forma){
+  const r=todosReceb.find(x=>x.id===id); if(!r) return;
+  r.data_pagamento = pago ? (dataPag||_hojeLocal()) : null;
+  if(pago && forma) r.forma=forma;
+  lsRecebSalvar(todosReceb); _recebPendSet(id,true);
+  _recebAposMudar();
+  const ok=await _recebEnviarEdicao(r);
+  toast(pago?(ok?'✅ Recebimento registrado':'💾 Registrado no aparelho — sobe pra nuvem quando a conexão voltar'):'↩ Recebimento desfeito');
+}
+// "Recebi" com data e forma (o dinheiro pode ter entrado ontem, por Pix ou cartão).
+function abrirRecebi(id){
+  const r=todosReceb.find(x=>x.id===id); if(!r) return;
+  const o=(todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id));
+  abrirModal({id:'recebi-modal', corpo:`
+    <h3>Recebi</h3>
+    <p class="rd-modal-sub">${esc(o?.cliente||'Recebimento')} · ${brl(+r.valor||0)}${r.parcelas_total>1?` · parcela ${r.parcela_n}/${r.parcelas_total}`:''}</p>
+    <div class="rd-field"><label class="rd-field-lbl">Quando entrou</label>
+      <div class="rd-field-box"><input type="date" id="recebi-data" value="${_hojeLocal()}" style="width:100%"></div></div>
+    <div class="rd-field"><label class="rd-field-lbl">Como</label>
+      <div class="rd-field-box"><select id="recebi-forma" style="width:100%">${['Pix','Cartão','Dinheiro','Boleto','Transferência'].map(f=>`<option${(r.forma||'Pix')===f?' selected':''}>${f}</option>`).join('')}</select></div></div>
+    <div class="rd-modal-acts">
+      <button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('recebi-modal')">Cancelar</button>
+      <button class="rd-modal-btn rd-modal-btn-sim" onclick="_recebiConfirmar('${esc(String(id))}')">Confirmar</button>
+    </div>`});
 }
 
 // Modal "Como vai receber?" — aparece na aprovação. "Decidir depois" é opção
@@ -10323,34 +10610,51 @@ async function _recebMarcarPago(id, pago){
 function abrirModalReceb(orcId){
   const o=todosOrc.find(x=>x.id===orcId); if(!o) return;
   if(_recebDoOrc(orcId).length){ toast('Este orçamento já tem cobrança lançada'); return; }
+  const condo=_cxGrupoCliente(o)==='condominio';
+  const fOpt=sel=>['Pix','Cartão','Dinheiro','Boleto','Transferência'].map(f=>`<option${f===sel?' selected':''}>${f}</option>`).join('');
   abrirModal({id:'receb-modal-bg', corpo:`
     <h3>Como vai receber?</h3>
-    <p class="rd-modal-sub">${esc(o.cliente||'—')} · ${brl(o.total||0)}</p>
-    <div class="rd-field"><label class="rd-field-lbl">Parcelas</label>
-      <div class="rd-field-box"><input type="number" id="receb-n" min="1" max="24" value="1" style="width:100%"></div></div>
+    <p class="rd-modal-sub">${esc(o.cliente||'—')} · ${brl(o.total||0)} · ${condo?'🏢 condomínio / empresa':'🏠 cliente final'}</p>
+    <div class="receb-atalhos">
+      <button type="button" class="rd-chip" onclick="_recebAtalho('vista')">À vista (já recebi)</button>
+      <button type="button" class="rd-chip" onclick="_recebAtalho('cartao')">Cartão (entra à vista)</button>
+      <button type="button" class="rd-chip" onclick="_recebAtalho('boleto3')">Boleto 3x</button>
+      <button type="button" class="rd-chip" onclick="_recebAtalho('entrada')">Entrada + resto</button>
+    </div>
+    <div class="rd-field" id="receb-ent-wrap" style="display:none"><label class="rd-field-lbl">Entrada já recebida (R$)</label>
+      <div class="rd-field-box"><input type="text" inputmode="decimal" id="receb-ent" placeholder="0,00" style="width:100%"></div></div>
+    <div class="rd-field"><label class="rd-field-lbl">Parcelas (do que falta)</label>
+      <div class="rd-field-box"><input type="number" id="receb-n" min="1" max="24" value="${condo?3:1}" style="width:100%"></div></div>
     <div class="rd-field"><label class="rd-field-lbl">Primeiro vencimento</label>
       <div class="rd-field-box"><input type="date" id="receb-venc" value="${_hojeLocal()}" style="width:100%"></div></div>
     <div class="rd-field"><label class="rd-field-lbl">Forma</label>
-      <div class="rd-field-box"><select id="receb-forma" style="width:100%">
-        <option value="">—</option><option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Boleto</option><option>Transferência</option>
-      </select></div></div>
+      <div class="rd-field-box"><select id="receb-forma" style="width:100%"><option value="">—</option>${fOpt(condo?'Boleto':'Pix')}</select></div></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" id="receb-pago"> Já recebi (o dinheiro entrou)</label>
     <div class="rd-modal-acts">
       <button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('receb-modal-bg')">Decidir depois</button>
       <button class="rd-modal-btn rd-modal-btn-sim" onclick="_recebConfirmarModal('${orcId}')">Lançar cobrança</button>
     </div>`});
 }
+function _recebAtalho(t){
+  const ent=document.getElementById('receb-ent-wrap'); if(ent) ent.style.display=t==='entrada'?'':'none';
+  const pago=document.getElementById('receb-pago');
+  if(t==='vista'){ setV('receb-n','1'); setV('receb-venc',_hojeLocal()); setV('receb-forma','Pix'); if(pago) pago.checked=true; }
+  if(t==='cartao'){ setV('receb-n','1'); setV('receb-venc',_hojeLocal()); setV('receb-forma','Cartão'); if(pago) pago.checked=true; }
+  if(t==='boleto3'){ setV('receb-n','3'); const d=new Date(); d.setDate(d.getDate()+30); setV('receb-venc',d.toISOString().slice(0,10)); setV('receb-forma','Boleto'); if(pago) pago.checked=false; }
+  if(t==='entrada'){ setV('receb-n','2'); const d=new Date(); d.setDate(d.getDate()+30); setV('receb-venc',d.toISOString().slice(0,10)); if(pago) pago.checked=false; document.getElementById('receb-ent')?.focus(); }
+}
 async function _recebConfirmarModal(orcId){
   const n=parseInt(gV('receb-n'))||1;
   const venc=gV('receb-venc')||_hojeLocal();
   const forma=gV('receb-forma')||'';
+  const entWrap=document.getElementById('receb-ent-wrap');
+  const entrada=(entWrap&&entWrap.style.display!=='none')?numBR(gV('receb-ent')):0;
+  const pagoAgora=!!document.getElementById('receb-pago')?.checked;
+  if(pagoAgora&&n>1){ toast('⚠️ "Já recebi" vale pra pagamento único. Pra parcelado, marque cada parcela quando entrar.'); return; }
   fecharModalGenerico('receb-modal-bg');
-  const criadas=await _recebCriarParcelas(orcId,{n, primeiroVenc:venc, forma});
-  if(criadas) toast(`✅ ${criadas} parcela${criadas!==1?'s':''} lançada${criadas!==1?'s':''}`);
-  renderContasReceber();
-  // Se a Gestão estiver aberta, atualiza Pipeline/Caixa na hora.
-  if(document.getElementById('page-gestao')?.classList.contains('on')){
-    try{ _gestaoRenderPipeline(); _gestaoRenderCaixa(); }catch(e){ console.warn('[receb->gestao]', e?.message||e); }
-  }
+  const criadas=await _recebCriarParcelas(orcId,{n, primeiroVenc:venc, forma, entrada, entradaForma:forma, entradaData:_hojeLocal(), pagoAgora});
+  if(criadas) toast(`✅ ${criadas} lançamento${criadas!==1?'s':''} no caixa`);
+  _recebAposMudar();
 }
 
 // ══════════════════════════════════════════════════
@@ -10734,7 +11038,7 @@ function renderContasReceber(){
     return `<tr>
       <td><strong>#${String(o.numero||'—').padStart(3,'0')}</strong></td>
       <td>${esc(o.cliente||'—')} ${atraso}</td>
-      <td>${r.parcelas_total>1?`${r.parcela_n}/${r.parcelas_total}`:'única'}</td>
+      <td>${r.obs==='Entrada'?'entrada':(r.parcelas_total>1?`${r.parcela_n}/${r.parcelas_total}`:'única')}</td>
       <td${dias>0?' style="color:var(--red);font-weight:700"':''}>${r.vencimento?_dataBR(r.vencimento):'—'}</td>
       <td><strong>${brl(r.valor||0)}</strong></td>
       <td><button class="tb g" style="font-size:11px" onclick="_recebMarcarPago('${r.id}',true)">✓ Recebi</button></td>
@@ -11880,9 +12184,32 @@ function _marcarRelatorioEnviado(id){
   if(dbOk&&db&&!String(id).startsWith('local_')) dbUpdate('ordens_servico',{relatorio_enviado_em:agora},'id',id).catch(e=>console.warn('[relatorio]',e?.message||e));
 }
 function _relFecharModal(){ document.querySelectorAll('.rel-env-bg').forEach(x=>x.remove()); }
+function _relCliente(o){
+  try{ const l=lsCliLer(); return l.find(x=>o.cliente_id&&x.id===o.cliente_id)||l.find(x=>(x.nome||'').trim().toLowerCase()===(o.cliente||'').trim().toLowerCase())||null; }catch(e){ console.warn('[relCliente]', e?.message||e); return null; }
+}
+// Relatório direto pro responsável (síndico, zelador, administradora): em
+// condomínio é quem aprova o próximo orçamento — receber o "antes e depois"
+// é o que gera confiança.
+function _relEnviarResp(id){
+  const o=(todosOS||[]).find(x=>x.id===id); if(!o) return;
+  const c=_relCliente(o); if(!c||!c.responsavel_tel){ toast('⚠️ Cadastre o telefone do responsável na ficha do cliente'); return; }
+  const link=getPortalLinkCliente(o.cliente||'', o.cliente_id);
+  const svcs=(o.servicos||[]).map(s=>typeof s==='string'?s:(s&&s.desc)).filter(Boolean).slice(0,3).join(', ');
+  const nome=(c.responsavel_nome||'').split(' ')[0];
+  const msg=`Olá${nome?', '+nome:''}! Aqui é da ${CFG.nome||'nossa equipe'}. Concluímos o serviço em ${o.cliente||'seu condomínio'}${o.data_servico?' no dia '+_dataBR(o.data_servico):''}${svcs?': '+svcs:''}.`+(link?`
+
+O relatório com as fotos de antes e depois está aqui: ${link}`:'')+`
+
+Qualquer dúvida, é só chamar.`;
+  enviarNotifWA(msg, c.responsavel_tel);
+  _marcarRelatorioEnviado(id);
+  _relFecharModal();
+  toast('💬 WhatsApp do responsável aberto · relatório marcado como enviado');
+  try{ renderOSTabela(); }catch(e){ console.warn('[relResp]', e?.message||e); }
+}
 function _relEnviarWhats(id){
   const o=(todosOS||[]).find(x=>x.id===id); if(!o) return;
-  enviarNotifWA(notifConcluida(o), o.tel_cliente||'');
+  enviarNotifWA(notifConcluida(o), o.tel_cliente||_gestaoTelCliente(o.cliente, o.cliente_id)||'');
   _marcarRelatorioEnviado(id);
   _relFecharModal();
   toast('💬 WhatsApp aberto · relatório marcado como enviado');
@@ -11897,8 +12224,9 @@ function _relBaixarPDF(id){
 function abrirEnvioRelatorioOS(id){
   const o=(todosOS||[]).find(x=>x.id===id); if(!o){ toast('OS não encontrada'); return; }
   const num=String(o.numero||'').padStart(3,'0');
-  const link=getPortalLinkCliente(o.cliente||'');
+  const link=getPortalLinkCliente(o.cliente||'', o.cliente_id);
   const enviado=o.relatorio_enviado_em;
+  const _cRel=_relCliente(o);
   const m=document.createElement('div');
   m.className='rel-env-bg';
   m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -11906,7 +12234,8 @@ function abrirEnvioRelatorioOS(id){
     <div style="font-size:17px;font-weight:700;color:var(--c2);margin-bottom:2px">📄 Relatório de serviço</div>
     <div style="font-size:13px;color:var(--gray);margin-bottom:4px">${esc(o.cliente||'—')} · OS #${num}</div>
     <div style="font-size:12px;color:${enviado?'#16a34a':'#d97706'};margin-bottom:18px">${enviado?('✅ Já enviado em '+_dataBR(enviado)):'Pronto pra enviar ao cliente'}</div>
-    <button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:6px;background:var(--wa,#25D366);border:none" onclick="_relEnviarWhats('${id}')">💬 Enviar no WhatsApp</button>
+    ${_cRel&&_cRel.responsavel_tel?`<button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:8px;background:var(--wa,#25D366);border:none" onclick="_relEnviarResp('${id}')">👤 Enviar pro responsável · ${esc((_cRel.responsavel_nome||'responsável').split(' ')[0])}${_cRel.responsavel_cargo?' ('+esc(_cRel.responsavel_cargo)+')':''}</button>`:''}
+    <button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:6px;background:var(--wa,#25D366);border:none" onclick="_relEnviarWhats('${id}')">💬 Enviar ${_cRel&&_cRel.responsavel_tel?'pro telefone do cliente':'no WhatsApp'}</button>
     <div style="font-size:11px;color:var(--gray);margin:0 0 16px;line-height:1.45">${link?'Abre o WhatsApp do cliente com a mensagem + link. Ele clica e vê o relatório com as fotos antes/depois, sem baixar nada.':'⚠️ Este cliente ainda não tem link de portal — o WhatsApp abre sem o link. Abra a ficha do cliente uma vez pra gerar o link.'}</div>
     <button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:${eVendas()?'16':'10'}px" onclick="_relBaixarPDF('${id}')">📄 Baixar / imprimir PDF</button>
     ${!eVendas()?`<button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:16px;font-size:12px;color:var(--gray)" onclick="_relFecharModal();gerarRelatorioOS('${id}','interna')">🔒 Versão interna (custo e margem) — só pra você</button>`:''}
@@ -18706,13 +19035,37 @@ function notifOrcamentoPorSituacao(o){
 
 // Núcleo de cálculo do funil — compartilhado entre o board completo (renderCRM)
 // e o resumo do Painel (renderPainelCRM), pra nunca divergir os dois números.
-function _crmComputarStats(){
-  const lista=filtrarPorLoja(todosOrc||[]);
-  const limite=Date.now()-_CRM_JANELA_DIAS*86400000;
+// Período e tipo de cliente do Funil. "atual" = o de sempre (tudo em aberto +
+// fechados dos últimos 90 dias). Nos outros períodos cada card entra pela SUA
+// data: em negociação/perdido pela criação, aprovado/concluído pela aprovação.
+let _crmPeriodo='atual', _crmTipoCli='todos';
+const _CRM_PERIODOS=[['atual','Atual (em aberto + 90 dias)'],['mes','Este mês'],['mes_ant','Mês passado'],['90d','Últimos 90 dias'],['ano','Este ano'],['tudo','Tudo']];
+function _crmRange(per){
+  const h=new Date(); const y=h.getFullYear(), m=h.getMonth();
+  const iso=d=>d.toISOString().slice(0,10);
+  if(per==='mes') return [iso(new Date(y,m,1,12)), iso(new Date(y,m+1,0,12))];
+  if(per==='mes_ant') return [iso(new Date(y,m-1,1,12)), iso(new Date(y,m,0,12))];
+  if(per==='90d') return [iso(new Date(Date.now()-90*86400000)), iso(h)];
+  if(per==='ano') return [y+'-01-01', y+'-12-31'];
+  return null;
+}
+function _crmRefData(o){
+  const et=_crmEtapaDoOrc(o);
+  const d=(et==='aprovado'||et==='concluido')?(o.data_aprovacao||o.data_criacao):o.data_criacao;
+  return d?String(d).slice(0,10):'';
+}
+function crmSetFiltro(){ _crmPeriodo=gV('crm-periodo')||'atual'; _crmTipoCli=gV('crm-tipo')||'todos'; renderCRM(); }
+function _crmComputarStats(opts){
+  const per=(opts&&opts.periodo)||'atual', tipo=(opts&&opts.tipo)||'todos';
+  let lista=filtrarPorLoja(todosOrc||[]);
+  if(tipo!=='todos') lista=lista.filter(o=>_cxGrupoCliente(o)===tipo);
+  const rng=_crmRange(per);
+  if(rng) lista=lista.filter(o=>{ const d=_crmRefData(o); return d&&d>=rng[0]&&d<=rng[1]; });
+  const limite=per==='atual'?Date.now()-_CRM_JANELA_DIAS*86400000:0;
   const porEtapa={pendente:[],aprovado:[],concluido:[],perdido:[]};
   lista.forEach(o=>{
     const et=_crmEtapaDoOrc(o);
-    if((et==='concluido'||et==='perdido')){
+    if(limite&&(et==='concluido'||et==='perdido')){
       const ref=new Date(o.data_aprovacao||o.data_criacao||0).getTime();
       if(ref&&ref<limite) return; // fechados antigos ficam só no Histórico
     }
@@ -18722,6 +19075,7 @@ function _crmComputarStats(){
   const neg=porEtapa.pendente;
   const decididos=lista.filter(o=>{
     const et=_crmEtapaDoOrc(o); if(et==='pendente') return false;
+    if(!limite) return true;
     const ref=new Date(o.data_aprovacao||o.data_criacao||0).getTime();
     return ref>=limite;
   });
@@ -19111,6 +19465,11 @@ function _notifDerivadosHTML(){
 
 function _filaHojeItens(){
   const itens=[];
+  // Revisão: cliente antigo no tempo de revisão (só gestor; venda que volta sozinha).
+  if(eGestor()){ try{ revisaoCandidatos().slice(0,5).forEach(c=>{
+    itens.push({ peso:3, icone:'🔁', titulo:c.cliente, sub:`no tempo de revisão · último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}`,
+      onclick:`revisaoWhats('${esc(c.chave)}')`, dismiss:`event.stopPropagation();revisaoAdiar('${esc(c.chave)}')` });
+  }); }catch(e){ console.warn('[fila revisao]', e?.message||e); } }
   // Oportunidades de vistoria: laudo do técnico esperando virar orçamento.
   // Crítico pesa mais que atenção; um clique já abre o orçamento pré-preenchido.
   _visOportunidades().forEach(op=>{
@@ -19242,7 +19601,13 @@ function renderPainelFilaHoje(){
 function renderCRM(){
   const board=document.getElementById('crm-board'); if(!board) return;
   if(typeof verificarVencidos==='function') verificarVencidos();
-  const {porEtapa, soma, neg, negSoma, fuDue, conversao, esfriandoQtd}=_crmComputarStats();
+  const {porEtapa, soma, neg, negSoma, fuDue, conversao, esfriandoQtd}=_crmComputarStats({periodo:_crmPeriodo, tipo:_crmTipoCli});
+  { const sp=document.getElementById('crm-periodo'); if(sp&&!sp.options.length) sp.innerHTML=_CRM_PERIODOS.map(([v,l])=>`<option value="${v}">${l}</option>`).join(''); if(sp) sp.value=_crmPeriodo;
+    const st=document.getElementById('crm-tipo'); if(st) st.value=_crmTipoCli;
+    const lc=document.getElementById('crm-d-conv-lbl'); if(lc) lc.textContent='Conversão'+(_crmPeriodo==='atual'?' (90d)':'');
+    const ganho=[...porEtapa.aprovado,...porEtapa.concluido];
+    const rs=document.getElementById('crm-periodo-resumo');
+    if(rs) rs.innerHTML=_crmPeriodo==='atual'?'':(n=>`No período: <strong>${n}</strong> orçamento${n===1?'':'s'} · `)(porEtapa.pendente.length+ganho.length+porEtapa.perdido.length)+`aprovados <strong>${brl(soma(ganho))}</strong> · perdidos <strong>${brl(soma(porEtapa.perdido))}</strong>`; }
   // Urgência primeiro: follow-up atrasado > hoje > esfriando > mais recentes
   const peso=o=>{ const f=_crmFuStatus(o); if(f==='atrasado') return 0; if(f==='hoje') return 1; if(_crmEsfriando(o)) return 2; return 3; };
   porEtapa.pendente.sort((a,b)=>peso(a)-peso(b)||new Date(b.data_criacao||0)-new Date(a.data_criacao||0));
@@ -19288,7 +19653,7 @@ function renderCRM(){
         <div class="crm-col-titulo"><span class="crm-col-dot" style="background:${et.cor}"></span>${et.nome}</div>
         <span class="crm-col-count">${cards.length}</span>
       </div>
-      <div class="crm-col-total">${brl(soma(cards))}${(et.id==='concluido'||et.id==='perdido')?` · ${_CRM_JANELA_DIAS}d`:''}</div>
+      <div class="crm-col-total">${brl(soma(cards))}${(_crmPeriodo==='atual'&&(et.id==='concluido'||et.id==='perdido'))?` · ${_CRM_JANELA_DIAS}d`:''}</div>
       ${cards.length?cards.map(o=>_crmCardHTML(o,et.id)).join(''):`<div class="crm-vazio">${et.id==='pendente'?'Nenhum orçamento em negociação':'—'}</div>`}
     </div>`;
   }).join('');

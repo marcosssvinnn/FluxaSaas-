@@ -4166,3 +4166,43 @@ Pedido do Marcos: sem pagar API, ele abre um projeto separado no Claude (com o c
   "💰 Lançar custos e peças" no cartão de execução. Lista tipo/descrição/valor; mostra cobrado − peças/material =
   mão de obra, − outros custos = lucro. `_margemOrc` e `_osCustoMaterial` usam esses valores reais quando existem
   (fonte `compras`). Só gestor; fora do portal.
+
+### Leva "tudo" de 04/12/2026 (sw v119→v120)
+- **Item mão de obra × peça:** cada linha do orçamento tem `tipo` (`servico`/`peca`; padrão: peça se ligada ao
+  estoque). Botão "🔧 Mão de obra / 📦 Peça" na linha (`trocarTipoSvc`, `_svcTipo`). PDF mostra os dois subtotais
+  quando há os dois (`_orcTotaisPorTipo`). "💰 Custos" sugere as peças do orçamento. `orcamento_assistente_criar`
+  grava `tipo` (delta53) e o prompt do assistente pede uma linha por peça.
+- **Fluxo de caixa (Gestão → 1ª aba, abre por padrão):** mês a mês (‹ ›): já entrou (pago no mês), ainda vai
+  entrar (em aberto com vencimento no mês), total, atrasado, mês seguinte já programado; "de onde vem" separando
+  🏠 cliente final × 🏢 condomínio/empresa (`_cxGrupoCliente`: `clientes.tipo` ≠ vazio/residência = condomínio);
+  "Aprovado sem data de pagamento" (fora da previsão de propósito, com "Programar recebimento"); agenda de
+  recebimentos por dia; "✓ Recebi" com data e forma (`abrirRecebi`). Card "💰 Caixa" no Painel
+  (`renderPainelCaixa`). Modal "Como vai receber?" com atalhos (à vista/cartão já recebido, boleto 3x, entrada +
+  resto) e padrão por tipo de cliente; entrada vira parcela `parcela_n=0`, `obs='Entrada'`, já paga.
+  🔴 Corrigido: id de parcela era `rec_<ms>_<i>` e repetia entre orçamentos criados no mesmo ms (o "Recebi"
+  marcava a parcela errada) — agora tem sufixo aleatório; baixa de recebimento agora tem fila de pendentes
+  (`fluxa_receb_edit_pend`) e não é desfeita pelo `loadRecebimentos`.
+  ⚠️ Dado real em 04/12: 9 aprovados, nenhum marcado como recebido, 5 sem nenhuma parcela (R$ 6.290).
+- **Funil por período e tipo de cliente:** Atual / Este mês / Mês passado / 90 dias / Este ano / Tudo +
+  Todos / 🏠 / 🏢 (`_crmPeriodo`, `_crmTipoCli`, `_crmRange`, `_crmRefData`: pendente/perdido pela criação,
+  aprovado/concluído pela aprovação). O Painel continua no "Atual".
+- **Revisão de clientes antigos:** Gestão → Revisões, card "Clientes no tempo de revisão" (`revisaoCandidatos`:
+  último serviço aprovado/OS concluída + `CFG.revisao_meses` (padrão 12), entra 30 dias antes, some se há
+  orçamento pendente; "Agora não" = 60 dias). Também na fila "Precisa de você hoje". WhatsApp com texto pronto.
+- **Relatório pro responsável:** no envio do relatório da OS, "👤 Enviar pro responsável · João (Síndico)" quando
+  o cliente tem `responsavel_tel` (`_relEnviarResp`). Telefone do cliente agora cai no cadastro se a OS não tiver.
+- **Pix no portal:** seção "💳 Seus pagamentos" com as parcelas de cada orçamento aprovado e "Pagar com Pix"
+  (QR + copia e cola com o valor da parcela, `portalPagarPix`).
+  🔴 **`portal_dados` expunha o `empresas.config` INTEIRO** (pin, emailjs, precificação, técnicos,
+  `locais_vistoria` com dados de outros clientes) a qualquer um com link de portal. delta54: allowlist
+  (nome, appName, sub, tagline, logoB64, cor, cor2, tel, cidades, whatsapp, pix_*, avaliacao_google) +
+  `parcelas` por orçamento. Verificado: sem pin/emailjs/precificacao no retorno.
+- **Resumo da manhã no celular (delta55):** `pg_cron` ligado; job `resumo_manha` 11:05 UTC (08:05 BRT) →
+  `resumo_manha()` monta "serviços hoje · a receber hoje · atrasado · clientes pra retornar · aprovados sem data"
+  e manda push pro gestor (flag `resumo_manha`, ligada só na Fluxa). Prévia: `select resumo_manha('<emp>', false)`.
+  🔴 Corrigido no `sw.js`: clique na notificação abria `/#x` na raiz do domínio (o app mora em `/FluxaSaas-/`).
+- **Google Agenda automático (delta56 + edge `agenda-ics`, verify_jwt off):** botão "📅 Ver as OS no Google
+  Agenda" na Agenda (gestor). RPC `agenda_link(empresa, renovar)` (só gestor/master) cria/renova
+  `empresas.agenda_token`; a edge devolve .ics das OS (−60d a +1 ano). Assinar em calendar.google.com →
+  Outras agendas → Do URL (não dá pelo app do celular). Google atualiza a cada algumas horas. Testado via pg_net:
+  200 com as OS reais; token falso = 404.
