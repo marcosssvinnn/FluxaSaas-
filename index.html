@@ -311,9 +311,10 @@
         <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h4"></path></svg>
         <span class="slabel">Histórico</span>
       </button>
-      <button class="snb" id="snb-estoque" data-act="go" data-a="estoque">
-        <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"></path></svg>
-        <span class="slabel">Estoque</span>
+      <button class="snb" id="snb-gestao" data-act="go" data-a="gestao" style="display:none">
+        <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 14l3-3 3 3 5-6"></path></svg>
+        <span class="slabel">Gestão</span>
+        <span class="sbadge" id="snb-gestao-badge" style="display:none">0</span>
       </button>
     </div>
 
@@ -334,6 +335,10 @@
       <button class="snb" id="snb-visitas" data-act="go" data-a="visitas">
         <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.5 16.5L21 21"></path></svg>
         <span class="slabel">Vistorias</span>
+      </button>
+      <button class="snb" id="snb-estoque" data-act="go" data-a="estoque">
+        <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"></path></svg>
+        <span class="slabel">Estoque</span>
       </button>
       <button class="snb" id="snb-minhas-os" data-act="go" data-a="minhas-os" style="display:none">
         <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
@@ -363,11 +368,6 @@
         <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>
         <span class="slabel">Produtividade</span>
       </button>
-      <button class="snb" id="snb-gestao" data-act="go" data-a="gestao" style="display:none">
-        <svg class="sicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 14l3-3 3 3 5-6"></path></svg>
-        <span class="slabel">Gestão</span>
-        <span class="sbadge" id="snb-gestao-badge" style="display:none">0</span>
-      </button>
     </div>
   </nav>
 
@@ -385,27 +385,16 @@
 
 <!-- ══ BOTTOM NAV (mobile) ══ -->
 <nav class="mob-nav" id="mob-nav">
-  <!-- Técnico: Minhas OS | Vistorias | Mais -->
-  <!-- Gestor/Master: Vistorias | Orçam. | OS | Histórico | Mais -->
-  <!-- Vendas: Orçam. | OS | Histórico | Mais -->
-  <button class="mob-nb" id="mnb-visitas" data-act="go" data-a="visitas" style="display:none">
-    <span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.5 16.5L21 21"></path></svg></span><span>Vistorias</span>
-  </button>
-  <button class="mob-nb" id="mnb-minhas-os" data-act="go" data-a="minhas-os" style="display:none">
-    <span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></span><span>Minhas OS</span>
-  </button>
-  <button class="mob-nb on" id="mnb-form" data-act="go" data-a="form" style="display:none">
-    <span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></span><span>Orçam.</span>
-  </button>
-  <button class="mob-nb" id="mnb-os" data-act="irNovaOS" style="display:none">
-    <span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></span><span>OS</span>
-  </button>
-  <button class="mob-nb" id="mnb-history" data-act="go" data-a="history" style="display:none">
-    <span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h4"></path></svg></span><span>Histórico</span>
-  </button>
-  <button class="mob-nb" id="mnb-mais" data-act="openSidebar">
-    <span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></span><span>Mais</span>
-  </button>
+  <!-- Gestor: Painel | Funil | ＋ | Histórico | Mais  ·  Vendas: Funil | ＋ | OS | Histórico | Mais
+       Técnico: Minhas OS | Vistorias | Mais  (regras em mnbRules, app.js) -->
+  <button class="mob-nb" id="mnb-painel" data-act="go" data-a="painel" style="display:none"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h4l3-7 4 14 3-7h4"></path></svg></span><span>Painel</span></button>
+  <button class="mob-nb" id="mnb-crm" data-act="go" data-a="crm" style="display:none"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6.5 8v6l-3 2v-8z"></path></svg></span><span>Funil</span></button>
+  <button class="mob-nb" id="mnb-minhas-os" data-act="go" data-a="minhas-os" style="display:none"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></span><span>Minhas OS</span></button>
+  <button class="mob-nb" id="mnb-visitas" data-act="go" data-a="visitas" style="display:none"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.5 16.5L21 21"></path></svg></span><span>Vistorias</span></button>
+  <button class="mob-nb mob-nb-cta" id="mnb-form" data-act="irNovoOrc" style="display:none" aria-label="Novo orçamento"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></span><span>Orçamento</span></button>
+  <button class="mob-nb" id="mnb-os" data-act="irNovaOS" style="display:none"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></span><span>OS</span></button>
+  <button class="mob-nb" id="mnb-history" data-act="go" data-a="history" style="display:none"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h4"></path></svg></span><span>Histórico</span></button>
+  <button class="mob-nb" id="mnb-mais" data-act="openSidebar"><span class="micon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></span><span>Mais</span></button>
 </nav>
 
 <!-- ══ MAIN CONTENT ══ -->
@@ -415,26 +404,62 @@
 <div class="page" id="page-painel">
   <div class="wrap">
     <div class="painel-hero">
-      <div class="painel-hero-titulo">Olá, <span id="painel-nome">👋</span></div>
-      <div class="painel-hero-sub" id="painel-mes-label">Como está o mês —</div>
+      <div>
+        <div class="painel-hero-titulo">Olá, <span id="painel-nome"></span></div>
+        <div class="painel-hero-sub" id="painel-mes-label"></div>
+      </div>
+      <button class="rd-btn rd-btn-primary painel-hero-cta" data-act="irNovoOrc">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+        Novo orçamento
+      </button>
     </div>
 
-    <div class="painel-acoes">
-      <button class="painel-acao-btn" data-act="irNovoOrc"><span class="sicon">＋</span> Novo Orçamento</button>
-      <button class="painel-acao-btn" data-act="go" data-a="history"><span class="sicon">📄</span> Histórico</button>
-      <button class="painel-acao-btn" data-act="irNovaOS"><span class="sicon">📋</span> Nova OS</button>
-      <button class="painel-acao-btn" id="painel-acao-gestao" data-act="go" data-a="gestao" style="display:none"><span class="sicon">📊</span> Gestão</button>
-      <button class="painel-acao-btn" data-act="go" data-a="crm"><span class="sicon">🎯</span> Funil</button>
+    <!-- Atalhos neutros: a única ação em cor é "Novo orçamento" -->
+    <div class="painel-atalhos">
+      <button class="painel-atalho" data-act="irNovaOS"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Nova OS</button>
+      <button class="painel-atalho" id="painel-acao-gestao" data-act="go" data-a="gestao" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l3-3 3 3 5-6"></path></svg>Gestão</button>
+      <button class="painel-atalho" data-act="go" data-a="agendamentos"><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM8 3v4M16 3v4M4 10h16"></path></svg>Agenda</button>
+      <button class="painel-atalho" data-act="go" data-a="clientes"><svg viewBox="0 0 24 24"><path d="M4 20c0-3.3 3.6-5 8-5s8 1.7 8 5M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8"></path></svg>Clientes</button>
     </div>
 
     <!-- Onboarding (Fase 46): guia da empresa nova até o primeiro uso.
          Some sozinho quando os passos estão completos ou é dispensado. -->
     <div id="onboarding-card" style="display:none"></div>
 
-    <!-- KPIs no padrão .rd-card/.rd-kpi-* (portado do v1, 16/08) — mesmos
-         IDs de sempre, atualizarDash() (app.js) não mudou. -->
+    <!-- Os 3 números do dia a dia (renderPainelCaixa): dinheiro que entrou,
+         que ainda vai entrar no mês, e o que está em negociação. -->
+    <div class="painel-nums" id="painel-nums"></div>
+
+    <!-- "Precisa de você hoje": follow-ups, cobranças, OS, estoque, revisões… -->
+    <div class="painel-bloco" id="painel-fila-card">
+      <div class="painel-bloco-hdr"><span class="painel-bloco-tit">Precisa de você hoje</span><span class="painel-bloco-cont" id="painel-fila-cont"></span></div>
+      <div id="painel-fila-body"></div>
+    </div>
+
+    <div class="painel-duas">
+      <!-- Próximos recebimentos (renderPainelCaixa) -->
+      <div class="painel-bloco" id="painel-caixa-card" style="display:none"></div>
+      <!-- Funil resumido (renderPainelCRM) -->
+      <div class="painel-bloco" id="painel-crm-card">
+        <div class="painel-bloco-hdr"><span class="painel-bloco-tit">Funil de vendas</span><button class="painel-bloco-link" data-act="go" data-a="crm">Abrir funil →</button></div>
+        <div id="painel-crm-body"></div>
+      </div>
+    </div>
+
+    <!-- ── Cadência de recompra — atrás de flag 'crm_cadencia' (desligada por
+         padrão; ver renderPainelCadencia em app.js). Escondido via JS até
+         a flag ligar E existir cliente pra avisar. ── -->
+    <div class="dash-chart-card" id="painel-cadencia-card" style="display:none">
+      <div class="dash-chart-hdr">
+        <div class="dash-chart-titulo">Cadência de recompra</div>
+      </div>
+      <div id="painel-cadencia-body"></div>
+    </div>
+
+    <div class="painel-secao-tit">Vendas do mês <span id="painel-vendas-mes"></span></div>
+    <!-- KPIs no padrão .rd-card/.rd-kpi-* — mesmos IDs de sempre (atualizarDash). -->
     <div class="dash">
-      <div class="rd-card rd-card-dense rd-card-dark">
+      <div class="rd-card rd-card-dense">
         <div class="rd-kpi-lbl">Total emitido</div>
         <div class="rd-kpi-num" id="d-emit">—</div>
         <div class="rd-kpi-apoio" id="d-emit-q">— orç.</div>
@@ -445,7 +470,7 @@
         <div class="rd-kpi-apoio" id="d-aprov-q">— aprovados</div>
       </div>
       <div class="rd-card rd-card-dense">
-        <div class="rd-kpi-lbl">A receber</div>
+        <div class="rd-kpi-lbl">Aprovado sem pagamento</div>
         <div class="rd-kpi-num" id="d-rec">—</div>
         <div class="rd-kpi-apoio" id="d-rec-q">aprovado s/ pagto</div>
       </div>
@@ -456,43 +481,10 @@
       </div>
     </div>
 
-    <!-- ── Fila unificada "Precisa de você hoje" (17/08) — junta follow-up
-         do funil + cadência de recompra (atrás de flag) + estoque a
-         comprar numa lista só, ranqueada por urgência. Portado só a
-         PARTIR de dados que o v2 já calcula em outro lugar (_crmComputarStats,
-         cadenciaCandidatos, listaEncomendas) — nenhum cálculo novo, só
-         junção + ranking. Some sozinho quando não há nada urgente. ── -->
-    <div class="dash-chart-card" id="painel-caixa-card" style="display:none"></div>
-    <div class="dash-chart-card" id="painel-fila-card" style="display:none">
-      <div class="dash-chart-hdr">
-        <div class="dash-chart-titulo">🎯 Precisa de você hoje</div>
-      </div>
-      <div id="painel-fila-body"></div>
-    </div>
-
-    <!-- ── Resumo do Funil de Vendas ── -->
-    <div class="dash-chart-card" id="painel-crm-card">
-      <div class="dash-chart-hdr">
-        <div class="dash-chart-titulo">🎯 Funil de Vendas</div>
-        <button class="ba" style="background:var(--gray-light);color:var(--c2);padding:5px 12px;font-size:12px" data-act="go" data-a="crm">Ver funil completo →</button>
-      </div>
-      <div id="painel-crm-body"></div>
-    </div>
-
-    <!-- ── Cadência de recompra — atrás de flag 'crm_cadencia' (desligada por
-         padrão; ver renderPainelCadencia em app.js). Escondido via JS até
-         a flag ligar E existir cliente pra avisar. ── -->
-    <div class="dash-chart-card" id="painel-cadencia-card" style="display:none">
-      <div class="dash-chart-hdr">
-        <div class="dash-chart-titulo">🔁 Cadência de recompra</div>
-      </div>
-      <div id="painel-cadencia-body"></div>
-    </div>
-
     <!-- ── Gráfico de faturamento ── -->
-    <div class="dash-chart-card">
+    <div class="dash-chart-card" id="dash-chart-card">
       <div class="dash-chart-hdr">
-        <div class="dash-chart-titulo" id="dash-chart-titulo">📊 Faturamento</div>
+        <div class="dash-chart-titulo" id="dash-chart-titulo">Faturamento</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <select id="dash-chart-periodo" onchange="renderGraficoDash()" style="padding:5px 10px;border:1.5px solid var(--gray-mid);border-radius:50px;font-size:12px;font-family:'Inter',sans-serif;outline:none;cursor:pointer">
             <option value="3">3 meses</option>
@@ -516,7 +508,7 @@
     <!-- ── Origem dos clientes ── -->
     <div class="dash-chart-card" id="dash-origem-card" style="display:none">
       <div class="dash-chart-hdr">
-        <div class="dash-chart-titulo">📣 Origem dos Clientes</div>
+        <div class="dash-chart-titulo">De onde vêm os clientes</div>
         <select id="dash-origem-periodo" onchange="renderOrigemDash()" style="padding:5px 10px;border:1.5px solid var(--gray-mid);border-radius:50px;font-size:12px;font-family:'Inter',sans-serif;outline:none;cursor:pointer">
           <option value="mes" selected>Este mês</option>
           <option value="3">3 meses</option>
@@ -530,7 +522,7 @@
     <!-- ── Estoque: produtos para repor ── -->
     <div class="dash-chart-card" id="dash-estoque-card" style="display:none">
       <div class="dash-chart-hdr">
-        <div class="dash-chart-titulo">📦 Estoque — comprar / repor</div>
+        <div class="dash-chart-titulo">Estoque — comprar / repor</div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="ba" style="background:var(--gray-light);color:var(--c2);padding:5px 12px;font-size:12px" data-act="go" data-a="estoque">Abrir estoque →</button>
           <button class="ba" style="background:transparent;color:var(--gray);padding:5px 8px;font-size:12px;border:1.5px solid var(--gray-mid)" data-act="dispensarAlertaEstoque" title="Ocultar este aviso por 7 dias">✕ Ignorar 7 dias</button>
@@ -940,7 +932,10 @@
         <div class="fl"><label>Data</label><input type="date" id="data-orc" oninput="upd()"></div>
       </div>
       <div class="row f4">
-        <div class="fl" style="grid-column:1/3"><label>Data prevista do serviço</label><input type="date" id="data-svc" oninput="upd()"></div>
+        <div class="fl" style="grid-column:1/3"><label>Previsão de início do serviço</label><input type="date" id="data-svc" oninput="upd()"></div>
+        <div class="fl" style="grid-column:3/5"><label>Prazo de execução</label>
+          <div style="display:flex;align-items:center;gap:8px"><input type="number" id="prazo-dias" min="1" max="365" inputmode="numeric" placeholder="—" oninput="upd()" style="max-width:110px"><span style="font-size:13px;color:var(--gray)">dias</span></div>
+        </div>
       </div>
       <div class="row">
         <div class="fl">
@@ -1278,7 +1273,7 @@
     <div class="card">
       <!-- ── Cabeçalho com navegação de mês ── -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
-        <div style="font-size:17px;font-weight:800;color:var(--c2)">📋 Orçamentos</div>
+        <div style="font-size:20px;font-weight:700;letter-spacing:-.02em;color:var(--c2)">Orçamentos</div>
         <div class="orc-mes-nav">
           <button class="orc-mes-btn" onclick="orcNavMes(-1)" title="Mês anterior">◀</button>
           <span class="orc-mes-lbl" id="orc-mes-label">—</span>
@@ -1308,6 +1303,13 @@
 <!-- ═══════════ CRM / FUNIL DE VENDAS ═══════════ -->
 <div class="page" id="page-crm">
   <div class="wrap">
+    <div class="crm-topo">
+      <div class="crm-titulo">Funil de vendas</div>
+      <div class="crm-seg" id="crm-tipo-chips" role="group" aria-label="Tipo de cliente">
+        <button type="button" data-tipo="todos">Todos</button><button type="button" data-tipo="final">Cliente final</button><button type="button" data-tipo="condominio">Condomínio</button>
+      </div>
+    </div>
+    <div class="crm-chips" id="crm-periodo-chips" role="group" aria-label="Período"></div>
     <div class="crm-filtros">
       <select id="crm-periodo" onchange="crmSetFiltro()" aria-label="Período"></select>
       <select id="crm-tipo" onchange="crmSetFiltro()" aria-label="Tipo de cliente">
@@ -1341,12 +1343,12 @@
     </div>
 
     <div class="card" id="crm-leads-card" style="display:none">
-      <div class="ct">📥 Leads do site <span class="crm-leads-n" id="crm-leads-n"></span></div>
+      <div class="ct">Leads do site <span class="crm-leads-n" id="crm-leads-n"></span></div>
       <div id="crm-leads-lista"></div>
     </div>
 
     <div class="card" id="crm-fu-card" style="display:none">
-      <div class="ct">📞 Follow-ups do dia</div>
+      <div class="ct">Retornar hoje</div>
       <div id="crm-fu-lista"></div>
     </div>
 
@@ -1652,6 +1654,10 @@
       <div class="pd-g2card">
         <div class="pd-g2lbl">Validade do Orçamento</div>
         <div class="pd-g2val" id="pd-val-orc"></div>
+      </div>
+      <div class="pd-g2card" id="pd-prazo-card-orc" style="display:none;grid-column:1/-1">
+        <div class="pd-g2lbl">Início previsto e prazo de execução</div>
+        <div class="pd-g2val" id="pd-prazo-orc"></div>
       </div>
     </div>
     <!-- PHOTOS -->
@@ -3315,6 +3321,8 @@
         <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#FF6A00;display:inline-block"></span>📄 Do orçamento</span>
         <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#2563eb;display:inline-block"></span>🔧 Serviço avulso</span>
         <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#16a34a;display:inline-block"></span>✅ Concluída</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#fff;border:1.5px dashed #F59E0B;display:inline-block"></span>⏳ Previsto (aprovado, sem OS)</span>
+        <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#E7F0FC;display:inline-block"></span>↳ Dias seguintes do prazo</span>
       </div>
     </div>
 

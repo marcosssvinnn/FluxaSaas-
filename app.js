@@ -276,14 +276,16 @@ function aplicarPermissoesPerfil(){
   });
 
   // ── Mobile nav — prioridade por perfil ──
-  // Técnico:       Vistorias | Minhas OS | Mais
-  // Gestor/Master: Vistorias | Orçam. | OS | Histórico | Mais
-  // Vendas:        Orçam. | OS | Histórico | Mais
+  // Gestor/Master: Painel | Funil | ＋ | Histórico | Mais
+  // Vendas:        Funil | ＋ | OS | Histórico | Mais
+  // Técnico:       Minhas OS | Vistorias | Mais
   const mnbRules = {
-    'mnb-visitas'  : gestor||tecnico,
+    'mnb-painel'   : gestor,
+    'mnb-crm'      : (gestor||vendas)&&_crmAtivo(),
+    'mnb-visitas'  : tecnico,
     'mnb-minhas-os': tecnico,
     'mnb-form'     : gestor||vendas,
-    'mnb-os'       : gestor||vendas,
+    'mnb-os'       : vendas,
     'mnb-history'  : gestor||vendas,
   };
   Object.entries(mnbRules).forEach(([id,pode])=>{
@@ -292,7 +294,7 @@ function aplicarPermissoesPerfil(){
 
   // ── Cards financeiros e gráfico: ocultos para vendas ──
   const dashEl   =document.querySelector('.dash');
-  const chartCard=document.querySelector('.dash-chart-card');
+  const chartCard=document.getElementById('dash-chart-card');
   if(dashEl)    dashEl.style.display   =vendas?'none':'';
   if(chartCard) chartCard.style.display=vendas?'none':'';
 
@@ -1018,6 +1020,8 @@ function populaLojaSelect(){
     principais.map(l=>`<option value="${l.id}">${esc(l.nome)}</option>`).join('')+
     (outros.length?'<option disabled>──────────</option>'+outros.map(l=>`<option value="${l.id}">${esc(l.nome)}</option>`).join(''):'');
   sel.value=lojaAtiva;
+  // Uma loja só: o seletor "Todas" não serve pra nada e ocupa o cabeçalho do celular.
+  if(principais.length+outros.length<=1){ sel.style.display='none'; if(lojaAtiva) sel.value=lojaAtiva; }
 }
 // Preenche os <select> de empresa dos formulários (orçamento, OS, usuários) a
 // partir das lojas configuradas — antes eram options chumbadas no HTML.
@@ -2355,7 +2359,8 @@ function go(p){
   if(p==='painel'){
     initOrcMes(); loadHist(); loadOSHist(); _recebGarantirCarregado();
     document.getElementById('painel-nome').textContent=getSessao()?.nome||'';
-    document.getElementById('painel-mes-label').textContent='Como está '+_renderOrcMesLabelStr();
+    document.getElementById('painel-mes-label').textContent=(s=>s.charAt(0).toUpperCase()+s.slice(1))(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}));
+    { const vm=document.getElementById('painel-vendas-mes'); if(vm) vm.textContent='· '+_renderOrcMesLabelStr(); }
     setTimeout(renderGraficoDash,200);
     setTimeout(renderOnboarding,180);
     setTimeout(renderPainelCRM,250);
@@ -2547,7 +2552,100 @@ function _orcCustosLista(o){ const c=o&&o.custos_servico; if(Array.isArray(c)) r
 function _orcCustosResumo(o){
   const l=_orcCustosLista(o); let pecas=0, outros=0;
   l.forEach(x=>{ const v=parseFloat(x.valor)||0; if(x.tipo==='peca'||x.tipo==='material') pecas+=v; else outros+=v; });
-  return {itens:l.length, pecas, outros, total:pecas+outros};
+  const repasse=_orcRepasseTotal(o);
+  return {itens:l.length+_orcRepasses(o).length, pecas, outros, repasse, total:pecas+outros+repasse};
+}
+// ── Repasse a terceiros (04/12) ──
+// Parte do valor do orçamento que é de outra pessoa (ex.: equipamento de
+// terceiro vendido junto). Não é lucro: sai do resultado e entra no fluxo de
+// caixa como dinheiro a pagar, com data de lançamento e de pagamento.
+function _orcRepasses(o){ const c=o&&o.repasses; if(Array.isArray(c)) return c; try{ const p=JSON.parse(c||'[]'); return Array.isArray(p)?p:[]; }catch(e){ return []; } }
+function _orcRepasseTotal(o){ return _orcRepasses(o).reduce((a,x)=>a+(parseFloat(x.valor)||0),0); }
+// Todos os repasses de todos os orçamentos aprovados, com o orçamento junto
+function _repassesTodos(){
+  const out=[]; (todosOrc||[]).forEach(o=>{ if(o.status!=='aprovado') return; _orcRepasses(o).forEach(r=>out.push({...r, _orc:o})); });
+  return out;
+}
+let _repEditId=null;
+function abrirRepassesOrc(id){
+  const o=(todosOrc||[]).find(x=>x.id===id); if(!o) return;
+  _repEditId=id;
+  const nomes=[...new Set([...(typeof todosParceiros!=='undefined'?todosParceiros:[]).map(p=>p.nome), ..._repassesTodos().map(r=>r.para)].filter(Boolean))];
+  abrirModal({id:'rd-modal-repasse', corpo:`
+    <div class="rd-modal-title">Repasse a terceiros</div>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:10px">#${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(o.cliente||'')} · cobrado <strong>${brl(o.total||0)}</strong>. Lance a parte deste valor que é de outra pessoa (ex.: equipamento de terceiro). Ela sai do seu lucro e aparece no fluxo de caixa como valor a pagar.</div>
+    <div id="rep-lista"></div>
+    <div class="rep-add">
+      <input id="rep-para" type="text" maxlength="80" placeholder="Pra quem?" list="rep-nomes">
+      <datalist id="rep-nomes">${nomes.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+      <input id="rep-desc" type="text" maxlength="120" placeholder="O quê? (ex.: bomba de calor do fornecedor X)">
+      <input id="rep-valor" type="text" inputmode="decimal" placeholder="R$">
+      <label class="rep-venc"><span>Pagar até</span><input id="rep-venc" type="date"></label>
+      <button type="button" class="rd-btn rd-btn-secondary" onclick="repasseAdd()">＋ Lançar repasse</button>
+    </div>
+    <div id="rep-resumo"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <button type="button" class="rd-btn rd-btn-primary" onclick="fecharModalGenerico('rd-modal-repasse');_repasseAtualizarTelas()">Pronto</button>
+    </div>`});
+  _repasseRender();
+}
+function _repasseRender(){
+  const o=(todosOrc||[]).find(x=>x.id===_repEditId); if(!o) return;
+  const l=_orcRepasses(o), hoje=_hojeLocal();
+  const el=document.getElementById('rep-lista');
+  if(el) el.innerHTML=l.length?l.map(r=>{
+    const pago=!!r.pago_em, atras=!pago&&r.vencimento&&r.vencimento<hoje;
+    return `<div class="custo-item rep-item">
+      <div><div class="custo-desc">${esc(r.para||'—')}${r.desc?` · <span style="font-weight:500">${esc(r.desc)}</span>`:''}</div>
+        <div class="custo-tipo ${atras?'pn-bad':''}">${pago?`pago em ${_dataBR(r.pago_em)}${r.pago_por?' por '+esc(r.pago_por):''}`:(r.vencimento?(atras?'atrasado · venceu ':'pagar até ')+_dataBR(r.vencimento):'sem data')} · lançado ${r.criado_em?_dataBR(r.criado_em):''}</div></div>
+      <div class="custo-val">${brl(r.valor||0)}</div>
+      <div class="rep-acts">${pago?`<button type="button" class="tb" onclick="repassePago('${esc(r.id)}',false)">desfazer</button>`
+        :`<button type="button" class="tb cx-recebi" onclick="repassePago('${esc(r.id)}',true)">Paguei</button><button type="button" class="custo-rm" aria-label="Remover" onclick="repasseRm('${esc(r.id)}')">✕</button>`}</div>
+    </div>`; }).join('')
+    :'<div style="font-size:13px;color:var(--gray);padding:6px 0">Nenhum repasse lançado.</div>';
+  const tot=+o.total||0, rep=_orcRepasseTotal(o);
+  const r=document.getElementById('rep-resumo');
+  if(r) r.innerHTML=`<div class="custos-res">
+    <div><span>Cobrado do cliente</span><strong>${brl(tot)}</strong></div>
+    <div><span>Repasse a terceiros</span><strong>− ${brl(rep)}</strong></div>
+    <div class="custos-mo"><span>Fica pra você</span><strong>${brl(tot-rep)}</strong></div></div>`;
+}
+function _repasseSalvar(o, lista, log){
+  _orcPatchSeguro(o.id, {repasses:lista});
+  logAcao('orcamento_repasse', `#${o.numero||'?'} ${o.cliente||''}: ${log}`, {ref:'orc:'+o.id});
+  _repasseRender();
+}
+function repasseAdd(){
+  const o=(todosOrc||[]).find(x=>x.id===_repEditId); if(!o) return;
+  const para=(gV('rep-para')||'').trim(), valor=numBR(gV('rep-valor'));
+  if(!para){ toast('⚠️ Pra quem é o repasse?'); document.getElementById('rep-para')?.focus(); return; }
+  if(!(valor>0)){ toast('⚠️ Informe o valor'); document.getElementById('rep-valor')?.focus(); return; }
+  if(valor+_orcRepasseTotal(o)>(+o.total||0)+0.004){ toast('⚠️ O repasse passa do valor cobrado do cliente'); return; }
+  const item={id:'rep_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), para, desc:(gV('rep-desc')||'').trim(), valor,
+    vencimento:gV('rep-venc')||null, pago_em:null, criado_em:new Date().toISOString(), criado_por:getSessao()?.nome||null};
+  _repasseSalvar(o, [..._orcRepasses(o), item], `repasse lançado ${brl(valor)} pra ${para}`);
+  ['rep-para','rep-desc','rep-valor','rep-venc'].forEach(k=>setV(k,''));
+  toast('✅ Repasse lançado');
+}
+function repassePago(rid, pago){
+  const o=(todosOrc||[]).find(x=>x.id===_repEditId)||(todosOrc||[]).find(x=>_orcRepasses(x).some(r=>r.id===rid)); if(!o) return;
+  _repEditId=o.id;
+  const lista=_orcRepasses(o).map(r=>r.id!==rid?r:{...r, pago_em:pago?_hojeLocal():null, pago_por:pago?(getSessao()?.nome||null):null, pago_registrado_em:pago?new Date().toISOString():null});
+  const r=lista.find(x=>x.id===rid);
+  _repasseSalvar(o, lista, pago?`repasse pago ${brl(r?.valor||0)} pra ${r?.para||''}`:`pagamento de repasse desfeito (${r?.para||''})`);
+  _repasseAtualizarTelas();
+}
+function repasseRm(rid){
+  const o=(todosOrc||[]).find(x=>x.id===_repEditId); if(!o) return;
+  const r=_orcRepasses(o).find(x=>x.id===rid); if(!r) return;
+  confirmar(`Apagar o repasse de ${brl(r.valor||0)} pra ${r.para||''}?`, ()=>{
+    _repasseSalvar(o, _orcRepasses(o).filter(x=>x.id!==rid), `repasse apagado ${brl(r.valor||0)} pra ${r.para||''}`);
+  }, 'Apagar repasse');
+}
+function _repasseAtualizarTelas(){
+  try{ if(document.getElementById('page-history')?.classList.contains('on')) renderTabela(); }catch(e){ console.warn('[repasse telas]', e?.message||e); }
+  try{ renderPainelCaixa(); }catch(e){ console.warn('[repasse painel]', e?.message||e); }
+  try{ if(document.getElementById('page-gestao')?.classList.contains('on')) _gestaoRenderCaixa(); }catch(e){ console.warn('[repasse gestao]', e?.message||e); }
 }
 let _custosEdit=null;
 function abrirCustosOrc(id){
@@ -2584,11 +2682,12 @@ function _custosRender(){
       <div class="custo-val">${brl(x.valor||0)}</div>
       <button type="button" class="custo-rm" aria-label="Remover" onclick="custoRm(${i})">✕</button></div>`).join('')
     :'<div style="font-size:13px;color:var(--gray);padding:6px 0">Nada lançado ainda.</div>';
-  const cr=_orcCustosResumo({custos_servico:ed.lista}), tot=parseFloat(o.total)||0;
-  const mo=tot-cr.pecas, lucro=tot-cr.total;
+  const cr=_orcCustosResumo({custos_servico:ed.lista, repasses:o.repasses}), tot=parseFloat(o.total)||0;
+  const mo=tot-cr.pecas-cr.repasse, lucro=tot-cr.total;
   const r=document.getElementById('custos-resumo');
   if(r) r.innerHTML=`<div class="custos-res">
     <div><span>Cobrado do cliente</span><strong>${brl(tot)}</strong></div>
+    ${cr.repasse?`<div><span>Repasse a terceiros</span><strong>− ${brl(cr.repasse)}</strong></div>`:''}
     <div><span>Peças e material</span><strong>− ${brl(cr.pecas)}</strong></div>
     <div class="custos-mo"><span>Ficou de mão de obra</span><strong>${brl(mo)}</strong></div>
     <div><span>Outros custos</span><strong>− ${brl(cr.outros)}</strong></div>
@@ -2819,7 +2918,7 @@ async function criarOSdeAprovacao(){
 function _limparCamposOrc(){
   editId=null; fotosB64=[];
   svcs=[{id:Date.now(),d:'',p:''}];
-  ['cli','cli-id','loc','tel-cli','cpf-cli','cnpj-cli','obs','escopo','data-svc','data-orc','nota-interna','origem-cli','origem-cli-outro','orc-parceiro','pag-parcelas','pag-entrada'].forEach(id=>setV(id,''));
+  ['cli','cli-id','loc','tel-cli','cpf-cli','cnpj-cli','obs','escopo','data-svc','prazo-dias','data-orc','nota-interna','origem-cli','origem-cli-outro','orc-parceiro','pag-parcelas','pag-entrada'].forEach(id=>setV(id,''));
   { const pw=document.getElementById('orc-parceiro-wrap'); if(pw) pw.style.display='none'; }
   updOrigemCli();
   setV('pag','A combinar'); setV('val','5'); setV('disc-v',''); setV('disc-t','R$');
@@ -3110,8 +3209,10 @@ function updPag(){
   if(fParc) fParc.style.display=temParc?'block':'none';
 }
 function formatPagamento(pag, total){
-  const entrada=numBR(gV('pag-entrada'));
-  const parcelas=parseInt(gV('pag-parcelas'))||2;
+  return _formatPagamentoCom(pag, total, parseInt(gV('pag-parcelas'))||2, numBR(gV('pag-entrada')));
+}
+function _formatPagamentoCom(pag, total, parcelas, entrada){
+  parcelas=parseInt(parcelas)||2; entrada=+entrada||0;
   if(pag==='boleto-parc'){
     const vParc=total/parcelas;
     return `Boleto parcelado — ${parcelas}x de ${brl(vParc)}`;
@@ -3386,7 +3487,7 @@ const _orcSyncInFlight = new Set();
 // (só o id + carimbo; os dados ficam no próprio registro local) até o banco
 // confirmar: o loadHist preserva a versão local e reenvia; falha avisa.
 const LS_ORC_EDIT_PEND='fluxa_orc_edit_pend';
-const _ORC_CAMPOS_EDIT=['custos_servico','cliente','cliente_id','local_servico','tel_cliente','cnpj','cpf_cliente','loja_id','origem_cliente','parceiro_id','servicos','subtotal','desconto','desconto_tipo','desconto_valor','total','pagamento','pag_cod','pag_parcelas','pag_entrada','validade_dias','validade_data','data_servico','escopo','obs','municipio_servico_ibge','ocultar_valores','foto_base64','nota_interna','bonificacao_paga_em','bonificacao_paga_valor','aguardando_motivo','aguardando_previsao'];
+const _ORC_CAMPOS_EDIT=['custos_servico','cliente','cliente_id','local_servico','tel_cliente','cnpj','cpf_cliente','loja_id','origem_cliente','parceiro_id','servicos','subtotal','desconto','desconto_tipo','desconto_valor','total','pagamento','pag_cod','pag_parcelas','pag_entrada','validade_dias','validade_data','data_servico','escopo','obs','municipio_servico_ibge','ocultar_valores','foto_base64','nota_interna','bonificacao_paga_em','bonificacao_paga_valor','aguardando_motivo','aguardando_previsao','prazo_dias','valor_enviado','negociado_em','negociado_por','motivo_ajuste','repasses','valor_recebido'];
 function _orcPendLer(){ try{ return JSON.parse(ls(LS_ORC_EDIT_PEND)||'{}')||{}; }catch(e){ console.warn('[orcPend] leitura', e?.message||e); return {}; } }
 function _orcPendSalvar(m){ try{ lsSet(LS_ORC_EDIT_PEND, JSON.stringify(m||{})); }catch(e){ console.warn('[orcPend] gravação', e?.message||e); } }
 function _orcPick(rec){ const o={}; _ORC_CAMPOS_EDIT.forEach(k=>{ if(rec&&k in rec) o[k]=rec[k]; }); return o; }
@@ -3477,7 +3578,7 @@ async function salvarApenas(){
       servicos:dados.svcs, subtotal:dados.sub, desconto:dados.desc, desconto_tipo:dados.descTipo, desconto_valor:dados.descValor, total:dados.tot,
       pagamento:dados.pagFormatado, pag_cod:dados.pag, pag_parcelas:dados.pagParcelas, pag_entrada:dados.pagEntrada,
       validade_dias:dados.dias, validade_data:dados.vData,
-      data_servico:dados.dataSvc, escopo:dados.escopo, obs:dados.obs,
+      data_servico:dados.dataSvc||null, prazo_dias:dados.prazoDias, escopo:dados.escopo, obs:dados.obs,
     municipio_servico_ibge:dados.municipioServico||null,
     ocultar_valores:dados.ocultarValores||false,
       foto_base64:fotosB64.filter(Boolean).length?JSON.stringify(fotosB64.filter(Boolean)):null, nota_interna:gV('nota-interna')||null
@@ -3568,7 +3669,7 @@ async function gerarPDF(){
     servicos:dados.svcs, subtotal:dados.sub, desconto:dados.desc, desconto_tipo:dados.descTipo, desconto_valor:dados.descValor, total:dados.tot,
     pagamento:dados.pagFormatado, pag_cod:dados.pag, pag_parcelas:dados.pagParcelas, pag_entrada:dados.pagEntrada,
     validade_dias:dados.dias, validade_data:dados.vData,
-    data_servico:dados.dataSvc, escopo:dados.escopo, obs:dados.obs,
+    data_servico:dados.dataSvc||null, prazo_dias:dados.prazoDias, escopo:dados.escopo, obs:dados.obs,
     municipio_servico_ibge:dados.municipioServico||null,
     ocultar_valores:dados.ocultarValores||false,
     foto_base64:fotosB64.filter(Boolean).length?JSON.stringify(fotosB64.filter(Boolean)):null, nota_interna:gV('nota-interna')||null
@@ -3671,7 +3772,7 @@ function coletarForm(){
     pagParcelas:parseInt(gV('pag-parcelas'))||null,
     pagEntrada:numBR(gV('pag-entrada'))||null,
     dias, obs:gV('obs'),
-    escopo:gV('escopo'), dataSvc:gV('data-svc'), dataStr, vData, sub:sub(), desc:disc(sub()), tot:tot(),
+    escopo:gV('escopo'), dataSvc:gV('data-svc'), prazoDias:Math.max(0,parseInt(gV('prazo-dias'))||0)||null, dataStr, vData, sub:sub(), desc:disc(sub()), tot:tot(),
     descTipo:numBR(gV('disc-v'))>0?(gV('disc-t')==='%'?'%':'R$'):null, descValor:numBR(gV('disc-v'))||null,
     municipioServico:gV('municipio-servico')||null,
     svcs:svcs.filter(s=>s.d.trim()).map(s=>({desc:s.d.trim(),preco:gP(s),precoUnit:parseFloat(s.p)||0,qty:parseInt(s.qty)||1,produto_id:s.produto_id||null,tipo:_svcTipo(s)})) };
@@ -3702,6 +3803,10 @@ function preencherDocOrc(d, num){
   setV_el('pd-cli-loc-orc',d.loc||'','textContent');
   setV_el('pd-pag-orc',d.pagFormatado||d.pag,'textContent');
   setV_el('pd-val-orc',d.dias+' dias'+(d.vData?' · até '+d.vData:''),'textContent');
+  { const card=document.getElementById('pd-prazo-card-orc');
+    if(card){ const pz=parseInt(d.prazoDias)||0; const ini=d.dataSvc?_dataBR(d.dataSvc):'';
+      const txt=[ini?'Início previsto: '+ini:'', pz?'Prazo de execução: '+pz+' dia'+(pz>1?'s':''):''].filter(Boolean).join('  ·  ');
+      card.style.display=txt?'':'none'; setV_el('pd-prazo-orc',txt,'textContent'); } }
   setV_el('pd-sign-resp-orc',LC.nome+' — Responsável Técnico','textContent');
   setV_el('pd-foot-orc',LC.nome+(LC.tel?'   ·   '+LC.tel:'')+(LC.cidades?'   ·   '+LC.cidades:''),'textContent');
   // table body
@@ -3960,7 +4065,7 @@ async function gerarOSPDF(modo='os'){
       const base=o.validade_data?null:null; // já temos os dados
       const dadosOrc={
         cli:o.cliente||'—', loc:o.local_servico||'', pag:o.pagamento||'—',
-        dias:o.validade_dias||5, obs:o.obs||'', dataSvc:o.data_servico||'',
+        dias:o.validade_dias||5, obs:o.obs||'', dataSvc:o.data_servico||'', prazoDias:o.prazo_dias||null,
         dataStr:new Date(o.data_criacao||Date.now()).toLocaleDateString('pt-BR'),
         vData:o.validade_data||'', sub:o.subtotal||0, desc:o.desconto||0, tot:o.total||0,
         svcs:o.servicos||[], loja_id:o.loja_id||LOJA_PADRAO_ID
@@ -4456,7 +4561,7 @@ function renderGraficoDash(){
   // Atualiza o título dinamicamente
   const titulos={'3':'3 meses','6':'6 meses','12':'12 meses','24':'24 meses','ano':'Este ano','tudo':'Todo o período'};
   const tituloEl=document.getElementById('dash-chart-titulo');
-  if(tituloEl) tituloEl.textContent='📊 Faturamento — '+titulos[periodo];
+  if(tituloEl) tituloEl.textContent='Faturamento — '+titulos[periodo];
 
   const valores=meses.map(({y,m})=>{
     return orcFilt.filter(o=>{
@@ -4892,6 +4997,103 @@ function _orcListaFiltradaAtual(){
   );
   return lista;
 }
+// ── Histórico: status em português, próximo passo e menu "⋯" (redesign 04/12) ──
+function _orcStatusBadge(o){
+  const st=o.status||'pendente';
+  return ({pendente:{txt:'Em aberto',cls:'rd-badge-info'},aprovado:{txt:'Aprovado',cls:'rd-badge-ok'},recusado:{txt:'Recusado',cls:'rd-badge-bad'},vencido:{txt:'Vencido',cls:'rd-badge-neutral'}})[st]||{txt:st,cls:'rd-badge-neutral'};
+}
+// O botão que aparece sozinho na linha: o que normalmente se faz a seguir.
+function _orcAcaoPrincipal(o){
+  const id=o.id, st=o.status||'pendente';
+  if(st==='pendente') return {txt:'WhatsApp', fn:`enviarNotifWA(notifOrcamento(getNC('${id}')), '${esc(o.tel_cliente||'')}')`, primaria:false};
+  if(st==='aprovado'){
+    const os=(todosOS||[]).find(x=>String(x.orcamento_id)===String(id));
+    if(os){
+      if(os.status==='concluido' && !os.relatorio_enviado_em) return {txt:'Enviar relatório', fn:`enviarRelatorioOS('${os.id}')`, primaria:true};
+      return {txt:'OS #'+String(os.numero||'').padStart(3,'0'), fn:`verDetalhesOS('${os.id}')`, primaria:false};
+    }
+    if(_orcAguardando(o)) return {txt:'Aguardando', fn:`abrirAguardandoOrc('${id}')`, primaria:false};
+    return {txt:'Agendar OS', fn:`gerarOS_deOrc('${id}')`, primaria:true};
+  }
+  return {txt:'Abrir', fn:`abrirOrc('${id}')`, primaria:false};
+}
+function _orcMenuItens(o){
+  const id=o.id, st=o.status||'pendente', vend=eVendas(), ttl=+o.total||0;
+  const os=(todosOS||[]).find(x=>String(x.orcamento_id)===String(id));
+  const it=[];
+  const add=(txt,fn,extra)=>it.push({txt,fn,...(extra||{})});
+  add('Abrir / editar',`abrirOrc('${id}')`);
+  add('Ver PDF',`verOrcPDF('${id}')`);
+  add('Enviar no WhatsApp',`enviarNotifWA(notifOrcamento(getNC('${id}')), '${esc(o.tel_cliente||'')}')`);
+  add('Duplicar',`duplicarOrc('${id}')`);
+  it.push({sep:'Mudar status'});
+  if(st!=='aprovado') add('Marcar como aprovado',`_orcMenuStatus('${id}','aprovado')`);
+  if(st!=='pendente') add('Voltar pra em aberto',`_orcMenuStatus('${id}','pendente')`);
+  if(st!=='recusado') add('Marcar como recusado',`_orcMenuStatus('${id}','recusado')`);
+  if(st==='aprovado'){
+    it.push({sep:'Serviço'});
+    if(os) add('Ver OS #'+String(os.numero||'').padStart(3,'0'),`verDetalhesOS('${os.id}')`);
+    else{
+      add('Agendar OS',`gerarOS_deOrc('${id}')`);
+      add(_orcAguardando(o)?'Aguardando: '+o.aguardando_motivo.replace(/^Aguardando /i,''):'Ainda não dá pra agendar',`abrirAguardandoOrc('${id}')`);
+      if(!vend) add('Já fiz o serviço (registrar e mandar relatório)',`registrarServicoFeitoDeOrc('${id}')`);
+    }
+    if((o.servicos||[]).length) add('Ordem de entrega do material',`gerarOrdemEntrega('${id}')`);
+    if(orcTemEntregaPendente(o)) add('Dar baixa no estoque (entregue)',`entregarOrcamento(getNC('${id}'),'manual')`);
+  }
+  if(!vend){
+    it.push({sep:'Dinheiro'});
+    if(_recebDoOrc(id).length) add('Ver cobranças no fluxo de caixa', flagAtiva('gestao')?`go('gestao');setTimeout(()=>gestaoTab('caixa'),50)`:`go('produtividade')`);
+    else if(st==='aprovado') add('Programar recebimento',`abrirModalReceb('${id}')`);
+    else add('Registrar pagamento',`abrirModalPg('${id}',${ttl})`);
+    if(st==='aprovado'){
+      add('Custos e mão de obra',`abrirCustosOrc('${id}')`);
+      add('Repasse a terceiros'+(_orcRepasses(o).length?' ('+brl(_orcRepasseTotal(o))+')':''),`abrirRepassesOrc('${id}')`);
+      add(o.valor_enviado!=null?'Valor fechado: '+brl(o.total)+' (enviado '+brl(o.valor_enviado)+')':'Ajustar valor fechado',`ajustarValorFechado('${id}')`);
+      add('Corrigir mês da aprovação',`corrigirDataAprovacao('${id}')`);
+      add('Nota fiscal',`abrirModalNFe('${id}')`);
+    }
+    it.push({sep:''});
+    add('Excluir orçamento',`excluirOrc('${id}')`,{perigo:true});
+  }
+  return it;
+}
+function _orcMenuStatus(id, st){
+  Promise.resolve(_setStatusOrc(id, st)).then(()=>{ try{ renderTabela(); }catch(e){ console.warn('[orcMenuStatus]', e?.message||e); } });
+}
+function _orcMenuFechar(){
+  document.getElementById('oc-menu')?.remove();
+  document.getElementById('oc-menu-fundo')?.remove();
+  document.removeEventListener('keydown', _orcMenuEsc);
+}
+function _orcMenuEsc(e){ if(e.key==='Escape') _orcMenuFechar(); }
+function orcMenu(id, btn){
+  const o=getNC(id)||(todosOrc||[]).find(x=>String(x.id)===String(id)); if(!o||!o.id) return;
+  _orcMenuFechar();
+  const celular=window.innerWidth<=680;
+  const fundo=document.createElement('div'); fundo.id='oc-menu-fundo'; fundo.className='oc-menu-fundo'+(celular?' escuro':'');
+  fundo.onclick=_orcMenuFechar;
+  const m=document.createElement('div'); m.id='oc-menu'; m.className='oc-menu'+(celular?' oc-menu-sheet':'');
+  m.setAttribute('role','menu');
+  const num=String(o.numero||'').padStart(3,'0');
+  m.innerHTML=(celular?`<div class="oc-menu-tit">#${num} · ${esc(o.cliente||'')}</div>`:'')+
+    _orcMenuItens(o).map(x=>x.sep!==undefined?(x.sep?`<div class="oc-menu-sep">${esc(x.sep)}</div>`:'<div class="oc-menu-linha"></div>')
+      :`<button type="button" role="menuitem" class="oc-menu-it${x.perigo?' perigo':''}" data-fn="${esc(x.fn)}">${esc(x.txt)}</button>`).join('');
+  m.addEventListener('click', e=>{
+    const b=e.target.closest('.oc-menu-it'); if(!b) return;
+    const fn=b.getAttribute('data-fn'); _orcMenuFechar();
+    try{ (new Function(fn))(); }catch(err){ console.warn('[orcMenu]', err?.message||err); toast('Não foi possível fazer isso agora.'); }
+  });
+  document.body.appendChild(fundo); document.body.appendChild(m);
+  if(!celular){
+    const r=btn.getBoundingClientRect(); const mh=m.offsetHeight, mw=m.offsetWidth;
+    let top=r.bottom+4; if(top+mh>window.innerHeight-8) top=Math.max(8, r.top-mh-4);
+    m.style.top=top+'px'; m.style.left=Math.max(8, Math.min(window.innerWidth-mw-8, r.right-mw))+'px';
+  }
+  document.addEventListener('keydown', _orcMenuEsc);
+  m.querySelector('.oc-menu-it')?.focus();
+}
+
 function renderTabela(){
   // auto-vence orçamentos pendentes com prazo expirado
   autoVencerOrc(todosOrc);
@@ -4921,7 +5123,8 @@ function renderTabela(){
     ${chipSemOS}
     <button type="button" class="rd-btn rd-btn-secondary" style="font-size:12px;padding:6px 12px" onclick="_orcExportarCSV()">⬇ Exportar CSV</button>
   </div>`;
-  h+=`<div class="htw"><table class="ht"><thead><tr><th>#</th><th>Cliente</th>${ocultarFinanceiro?'':'<th>Total / Recebido</th>'}<th>Data</th><th>Status</th><th>Execução</th><th>Ações</th></tr></thead><tbody>`;
+  h+=`<div class="htw"><table class="ht ht-orc"><thead><tr><th>#</th><th>Cliente</th>${ocultarFinanceiro?'':'<th>Total / Recebido</th>'}<th>Data</th><th>Status</th><th>Execução</th><th>Ações</th></tr></thead><tbody>`;
+  let cards='<div class="oc-lista">';
   lista.forEach(o=>{
     _nc[o.id]=o;
     const num=String(o.numero||'—').padStart(3,'0');
@@ -4936,39 +5139,35 @@ function renderTabela(){
     // pendente de verdade, reaproveitando o mesmo cálculo do Funil.
     const acao=_orcProximaAcaoTxt(o);
     const acaoHtml=acao?`<div style="margin-top:3px"><span class="rd-badge ${acao.urgente?'rd-badge-warn':'rd-badge-neutral'}" style="font-size:10px">${esc(acao.txt)}</span></div>`:'';
-    // Execução (3i.2) — substitui a trilha de 4 pontos que ficava aqui: a
-    // coluna dedicada já diz o mesmo (e mais: dias parado, data, etc.) sem
-    // duplicar a informação duas vezes na mesma linha.
     const exec=_orcExecucaoInfo(o);
     const linhaDestaque=exec.linha?' style="background:var(--warn-row)"':'';
+    // Ações (redesign 04/12): UM botão com o próximo passo + menu "⋯" com o resto.
+    const ap=_orcAcaoPrincipal(o);
+    const apBtn=ap?`<button type="button" class="rd-btn ${ap.primaria?'rd-btn-primary':'rd-btn-secondary'} oc-ap" onclick="${ap.fn}">${esc(ap.txt)}</button>`:'';
+    const menuBtn=`<button type="button" class="oc-mais" title="Mais ações" aria-label="Mais ações" onclick="orcMenu('${o.id}',this)">⋯</button>`;
     h+=`<tr${linhaDestaque}>
       <td><span class="on">#${num}</span>${pendSync?'<div title="Não sincronizado com o banco — aguardando conexão" style="font-size:9px;font-weight:700;color:#dc2626;background:#fee2e2;border-radius:4px;padding:1px 5px;margin-top:2px;text-align:center">⚠ PEND.</div>':''}</td>
-      <td><div class="ocl">${esc(o.cliente||'—')}${notaIcon}</div><div class="oloc">${esc(o.local_servico||'')}</div><div class="osvc" title="${esc(svs)}">${esc(svs)}</div><div style="margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">${getLojaBadge(o.loja_id)}${getOrigemBadge(o.origem_cliente)}${o.parceiro_id&&getParceiro(o.parceiro_id)?`<span style="font-size:11px;color:var(--gray)">🤝 ${esc(getParceiro(o.parceiro_id).nome)}</span>`:''}</div>${acaoHtml}</td>
-      ${ocultarFinanceiro?'':'<td><span class="otot">'+brl(ttl)+'</span><br><span class="'+recCl+'" style="font-size:11px">'+recTxt+'</span></td>'}
+      <td><div class="ocl ocl-link" onclick="abrirOrc('${o.id}')">${esc(o.cliente||'—')}${notaIcon}</div><div class="oloc">${esc(o.local_servico||'')}</div><div class="osvc" title="${esc(svs)}">${esc(svs)}</div><div style="margin-top:3px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">${getLojaBadge(o.loja_id)}${getOrigemBadge(o.origem_cliente)}${o.parceiro_id&&getParceiro(o.parceiro_id)?`<span style="font-size:11px;color:var(--gray)">🤝 ${esc(getParceiro(o.parceiro_id).nome)}</span>`:''}</div>${acaoHtml}</td>
+      ${ocultarFinanceiro?'':'<td><span class="otot">'+brl(ttl)+'</span>'+(o.valor_enviado!=null&&+o.valor_enviado!==ttl?'<div class="oc-neg" title="Valor enviado no orçamento">enviado '+brl(o.valor_enviado)+'</div>':'')+(_orcRepasseTotal(o)?'<div class="oc-neg" title="Parte que é de terceiros">repasse '+brl(_orcRepasseTotal(o))+'</div>':'')+'<span class="'+recCl+'" style="font-size:11px;display:block">'+recTxt+'</span></td>'}
       <td><span class="odt">${dt}</span></td>
       <td><select class="ss ${o.status||'pendente'}" onchange="mudarSt('${o.id}',this)">${sopts(o.status||'pendente')}</select></td>
       <td><span style="font-size:12px;font-weight:600;color:${exec.cor};font-variant-numeric:tabular-nums">${esc(exec.texto)}</span></td>
-      <td><div class="ta">
-        <button class="tb" title="Ver PDF" onclick="verOrcPDF('${o.id}')">👁</button>
-        <button class="tb" title="Editar" onclick="abrirOrc('${o.id}')">✎</button>
-        <button class="tb" title="Duplicar" onclick="duplicarOrc('${o.id}')">⧉</button>
-        ${(()=>{ const osVinc=(todosOS||[]).find(x=>x.orcamento_id===o.id); if(osVinc){ const stOS=osVinc.status||'agendado'; const stLabel={agendado:'agendada',em_andamento:'em andamento',concluido:'concluída'}[stOS]||stOS; return `${(!eVendas()&&o.status==='aprovado')?`<button class="tb" title="Custos e mão de obra" onclick="abrirCustosOrc('${o.id}')">💰</button>`:''}<button class="tb" title="OS #${String(osVinc.numero||'').padStart(3,'0')} — ${stLabel}" onclick="verDetalhesOS('${osVinc.id}')" style="background:#16a34a;color:white;border-color:#16a34a;font-weight:700">✅ OS#${String(osVinc.numero||'').padStart(3,'0')}</button>`; } if(o.status==='aprovado') return `${eVendas()?'':`<button class="tb" title="Custos e mão de obra" onclick="abrirCustosOrc('${o.id}')">💰</button>`}<button class="tb" title="Gerar Ordem de Serviço" onclick="gerarOS_deOrc('${o.id}')" style="background:#FF6A00;color:white;border-color:#FF6A00;font-weight:700">📋 Gerar OS</button><button class="tb" title="${_orcAguardando(o)?'Aguardando: '+esc(o.aguardando_motivo)+' (mudar)':'Ainda não dá pra agendar'}" onclick="abrirAguardandoOrc('${o.id}')">⏸</button>`; return `<button class="tb" title="Gerar OS" onclick="gerarOS_deOrc('${o.id}')">📋</button>`; })()}
-        ${o.status==='aprovado' && !eVendas() && !(todosOS||[]).find(x=>String(x.orcamento_id)===String(o.id)) ? `<button class="tb" title="Já fiz o serviço — registrar como feito e mandar o relatório ao cliente" onclick="registrarServicoFeitoDeOrc('${o.id}')" style="background:#16a34a;color:white;border-color:#16a34a">✅ Serviço feito</button>` : ''}
-        ${orcTemEntregaPendente(o)?`<button class="tb g" title="Marcar como entregue (baixa do estoque)" onclick="entregarOrcamento(getNC('${o.id}'),'manual')">📦 Entregar</button>`:''}
-        ${o.status==='aprovado'&&(o.servicos||[]).length?`<button class="tb" title="Ordem de Entrega — papel que vai junto com o material, pra quem recebe conferir e assinar" onclick="gerarOrdemEntrega('${o.id}')">🧾 Entrega</button>`:''}
-        ${ocultarFinanceiro?'':(_recebDoOrc(o.id).length
-            ? `<button class="tb g" title="Cobrança lançada em parcelas — acompanhe em A Receber" onclick="go('produtividade')">💰</button>`
-            : (o.status==='aprovado'
-               ? `<button class="tb g" title="Lançar cobrança (parcelas e vencimento)" onclick="abrirModalReceb('${o.id}')">💰</button>`
-               : '<button class="tb g" title="Registrar pagamento" onclick="abrirModalPg(\''+o.id+'\','+ttl+')">💰</button>'))}
-        ${o.status==='aprovado'?`<button class="tb" title="Corrigir mês de aprovação no faturamento" onclick="corrigirDataAprovacao('${o.id}')" style="font-size:10px;font-weight:700;color:#b45309;border-color:#fbbf24;background:#fef9c3">MÊS</button>`:''}
-        ${!ocultarFinanceiro&&o.status==='aprovado'?`<button class="tb" title="Emitir Nota Fiscal" onclick="abrirModalNFe('${o.id}')" style="background:#7c3aed;color:white;border-radius:6px;padding:4px 7px;font-size:11px;font-weight:700;border:none;cursor:pointer">NF</button>`:''}
-        <button class="tb" title="Enviar no WhatsApp" style="background:var(--wa);color:white;border-color:var(--wa)" onclick="enviarNotifWA(notifOrcamento(getNC('${o.id}')), '${o.tel_cliente||''}')">💬 WA</button>
-        ${ocultarFinanceiro?'':'<button class="tb d" title="Excluir" onclick="excluirOrc(\''+o.id+'\')">🗑</button>'}
-      </div></td>
+      <td><div class="oc-acts-tb">${apBtn}${menuBtn}</div></td>
     </tr>`;
+    const st=_orcStatusBadge(o);
+    cards+=`<div class="oc-card${exec.linha?' oc-alerta':''}">
+      <div class="oc-corpo" onclick="abrirOrc('${o.id}')">
+        <div class="oc-l1"><span class="oc-num">#${num}</span><span class="oc-dt">${dt.slice(0,5)}</span>${pendSync?'<span class="rd-badge rd-badge-bad">não sincronizado</span>':''}<span class="rd-badge ${st.cls} oc-st">${st.txt}</span></div>
+        <div class="oc-cli">${esc(o.cliente||'—')}${notaIcon}</div>
+        <div class="oc-svc">${esc(svs)}</div>
+        <div class="oc-l2">${ocultarFinanceiro?'':`<strong class="oc-tot">${brl(ttl)}</strong>${o.valor_enviado!=null&&+o.valor_enviado!==ttl?`<span class="oc-neg">enviado ${brl(o.valor_enviado)}</span>`:''}${rec>0?`<span class="oc-rec">recebido ${brl(rec)}</span>`:''}`}${exec.tipo!=='-'?`<span class="oc-exec" style="color:${exec.cor}">${esc(exec.texto)}</span>`:''}</div>
+        ${acao?`<div class="oc-prox"><span class="rd-badge ${acao.urgente?'rd-badge-warn':'rd-badge-neutral'}">${esc(acao.txt)}</span></div>`:''}
+      </div>
+      <div class="oc-acts">${apBtn}${menuBtn}</div>
+    </div>`;
   });
-  h+='</tbody></table></div>'+_rzBotaoReset('orc');
+  cards+='</div>';
+  h+='</tbody></table></div>'+_rzBotaoReset('orc')+cards;
   // Paginação (16/08) — só aparece com mais de 1 página do que já está
   // carregado; independente do "Carregar mais" abaixo (esse busca MAIS do
   // servidor, isto pagina o que já está na memória).
@@ -5040,7 +5239,66 @@ function _salvarDataAprovacao(id){
 
 async function mudarSt(id, sel){
   const st=sel.value; sel.className='ss '+st;
-  await _setStatusOrc(id, st);
+  const ok=await _setStatusOrc(id, st);
+  if(ok===false){ try{ renderTabela(); }catch(e){ console.warn('[mudarSt cancel]', e?.message||e); } }
+}
+// ── Valor fechado na aprovação (04/12) ──
+// Mostra o valor enviado; se fechou diferente, grava o enviado em valor_enviado
+// (uma vez só — o primeiro valor que o cliente recebeu) e ajusta o total pelo
+// desconto em R$, pra que orçamento, PDF, caixa e relatórios usem o fechado.
+const _MOTIVOS_AJUSTE=['Desconto pra fechar','Mudou o escopo (tirou ou pôs serviço)','Outro'];
+function _perguntarValorFechado(o){
+  return new Promise(res=>{
+    const mid='rd-modal-fechado'; let feito=false;
+    const fim=(v)=>{ if(feito) return; feito=true; fecharModalGenerico(mid); res(v); };
+    const tot=+o.total||0;
+    const bg=abrirModal({id:mid, corpo:`
+      <div class="rd-modal-title">Fechou por quanto?</div>
+      <div style="font-size:13px;color:var(--gray);margin-bottom:12px">#${esc(String(o.numero||'').padStart(3,'0'))} · ${esc(o.cliente||'')}. Valor enviado: <strong>${brl(o.valor_enviado!=null?o.valor_enviado:tot)}</strong>${o.valor_enviado!=null?` (atual ${brl(tot)})`:''}</div>
+      <div class="fl"><label>Valor fechado</label><input id="fech-valor" type="text" inputmode="decimal" value="${esc(numParaCampo(tot))}" style="font-size:18px;font-weight:700"></div>
+      <div id="fech-dif" style="font-size:13px;margin:-2px 0 8px;min-height:18px"></div>
+      <div class="fl" id="fech-motivo-wrap" style="display:none"><label>Por que mudou?</label>
+        <select id="fech-motivo">${_MOTIVOS_AJUSTE.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button type="button" class="rd-btn rd-btn-secondary" id="fech-cancel">Cancelar</button>
+        <button type="button" class="rd-btn rd-btn-primary" id="fech-ok">Aprovar</button>
+      </div>`});
+    bg.onclick=(e)=>{ if(e.target===bg) fim(null); };
+    const inp=bg.querySelector('#fech-valor');
+    const ref=o.valor_enviado!=null?+o.valor_enviado:tot;
+    const atualiza=()=>{ const v=numBR(inp.value); const d=ref-v; const dif=bg.querySelector('#fech-dif');
+      const mudou=v>0 && Math.abs(v-tot)>0.004;
+      bg.querySelector('#fech-motivo-wrap').style.display=mudou?'':'none';
+      dif.innerHTML=!(v>0)?'':Math.abs(d)<0.005?'<span style="color:var(--ok)">Mesmo valor enviado.</span>'
+        :d>0?`<span style="color:var(--warn)">Desconto de ${brl(d)} (${ref>0?Math.round(d/ref*1000)/10:0}%)</span>`:`<span style="color:var(--info)">${brl(-d)} acima do enviado</span>`; };
+    inp.addEventListener('input', atualiza); atualiza();
+    setTimeout(()=>{ inp.focus(); inp.select(); },60);
+    bg.querySelector('#fech-cancel').onclick=()=>fim(null);
+    bg.querySelector('#fech-ok').onclick=()=>{
+      const v=numBR(inp.value);
+      if(!(v>0)){ toast('⚠️ Informe o valor fechado'); inp.focus(); return; }
+      if(Math.abs(v-tot)<0.005) return fim({});
+      const sub=+o.subtotal||(o.servicos||[]).reduce((a,s)=>a+(+s.preco||0),0)||tot;
+      if(v>sub+0.004){ toast('⚠️ Fechou acima do orçamento: aumente o valor dos itens no orçamento e aprove de novo.'); return; }
+      const desc=Math.round((sub-v)*100)/100;
+      const campos={ total:v, desconto:desc, desconto_tipo:desc>0?'R$':null, desconto_valor:desc>0?desc:null,
+        valor_enviado: o.valor_enviado!=null?+o.valor_enviado:tot,
+        negociado_em:new Date().toISOString(), negociado_por:getSessao()?.nome||null,
+        motivo_ajuste: bg.querySelector('#fech-motivo')?.value||null };
+      if(o.pag_cod) campos.pagamento=_formatPagamentoCom(o.pag_cod, v, o.pag_parcelas, o.pag_entrada);
+      fim(campos);
+    };
+  });
+}
+// Ajustar o valor fechado depois de aprovado (menu ⋯)
+async function ajustarValorFechado(id){
+  const o=todosOrc.find(x=>x.id===id); if(!o) return;
+  const r=await _perguntarValorFechado(o); if(!r||!Object.keys(r).length) return;
+  _orcPatchSeguro(id, r);
+  logAcao('orcamento_negociado', `#${o.numero||'?'} ${o.cliente||''}: enviado ${brl(r.valor_enviado)} → fechado ${brl(r.total)}${r.motivo_ajuste?' ('+r.motivo_ajuste+')':''}`, {ref:'orc:'+id});
+  toast('✅ Valor fechado: '+brl(r.total));
+  atualizarDash(); try{ renderTabela(); }catch(e){ console.warn('[ajustarValor]', e?.message||e); }
+  if(_recebDoOrc(id).length) toast('⚠️ Este orçamento já tem parcelas lançadas: confira os valores no fluxo de caixa.');
 }
 // Núcleo compartilhado de mudança de status (select do histórico + funil CRM).
 // extras = campos adicionais a gravar junto (ex.: motivo_perda no CRM).
@@ -5088,6 +5346,15 @@ function _margemOrc(orc){
 
 async function _setStatusOrc(id, st, extras){
   const _stAntigo=(todosOrc.find(x=>x.id===id)||{}).status||'pendente';
+  // Ao aprovar: pergunta por quanto fechou (mandou 2.500, fechou 2.000). Cancelar = não aprova.
+  if(st==='aprovado' && _stAntigo!=='aprovado'){
+    const o0=todosOrc.find(x=>x.id===id);
+    if(o0){
+      const r=await _perguntarValorFechado(o0);
+      if(!r) return false;
+      extras={...(extras||{}), ...r};
+    }
+  }
   const changes={status:st, etapa_desde:new Date().toISOString(), ...(extras||{})};
   if(st==='aprovado') changes.data_aprovacao=new Date().toISOString();
   // Sair de "pendente" limpa a situação/decisão prevista — não fazem mais sentido fora da negociação
@@ -5099,8 +5366,12 @@ async function _setStatusOrc(id, st, extras){
   lsOrcAtualizar(id, changes);
   if(o) sincronizarBaixaOrcamento(o);
   atualizarDash();
-  if(dbOk&&db&&!String(id).startsWith('local_'))
-    orcSyncUpdate(id, changes).catch(e=>console.warn('[mudarSt]', e?.message||e));
+  if(dbOk&&db&&!String(id).startsWith('local_')){
+    Promise.resolve(orcSyncUpdate(id, changes)).then(r=>{ if(r&&r.error) throw new Error(r.error.message); })
+      .catch(e=>{ console.warn('[mudarSt]', e?.message||e); _orcEdicaoRegistrar(id); toast('⚠️ A mudança ficou salva neste aparelho e sobe quando a conexão voltar.'); });
+  } else if(!String(id).startsWith('local_')) _orcEdicaoRegistrar(id);
+  if(changes.valor_enviado!=null && changes.total!=null)
+    logAcao('orcamento_negociado', `#${o?.numero||'?'} ${o?.cliente||''}: enviado ${brl(changes.valor_enviado)} → fechado ${brl(changes.total)}${changes.motivo_ajuste?' ('+changes.motivo_ajuste+')':''}`, {ref:'orc:'+id});
   logAcao('orcamento_status', `#${o?.numero||'?'} ${o?.cliente||''}`, {antes:_stAntigo, depois:st, ref:'orc:'+id});
   // Feedback de reserva de estoque ao aprovar + modal para criar OS
   if(st==='aprovado' && o){
@@ -5352,7 +5623,7 @@ function abrirOrc(id){
   if(o.pag_parcelas) setV('pag-parcelas',String(o.pag_parcelas));
   if(o.pag_entrada!=null&&o.pag_entrada!==0) setV('pag-entrada',numParaCampo(o.pag_entrada));
   setV('val',String(o.validade_dias||5));
-  setV('obs',o.obs||''); setV('escopo',o.escopo||''); setV('data-svc',o.data_servico||'');
+  setV('obs',o.obs||''); setV('escopo',o.escopo||''); setV('data-svc',o.data_servico||''); setV('prazo-dias',o.prazo_dias?String(o.prazo_dias):'');
   setV('nota-interna',o.nota_interna||'');
   setOrigemCli(o.origem_cliente||'');
   _orcParceiroSetar(o.parceiro_id||'');
@@ -5385,7 +5656,7 @@ function verOrcPDF(id){
     cli:o.cliente||'—', loc:o.local_servico||'', tel:o.tel_cliente||'', cnpj:o.cnpj||'', cpf:o.cpf_cliente||'',
     pag:o.pag_cod||o.pagamento||'A combinar', pagFormatado:o.pagamento||'A combinar',
     dias:o.validade_dias||5, obs:o.obs||'', escopo:o.escopo||'',
-    dataSvc:o.data_servico||'', vData:o.validade_data||'',
+    dataSvc:o.data_servico||'', prazoDias:o.prazo_dias||null, vData:o.validade_data||'',
     dataStr:new Date(o.data_criacao||Date.now()).toLocaleDateString('pt-BR'),
     sub:o.subtotal||0, desc:o.desconto||0, tot:o.total||0,
     svcs:o.servicos||[], loja_id:o.loja_id||LOJA_PADRAO_ID,
@@ -5416,7 +5687,7 @@ function duplicarOrc(id){
   setV('val',String(o.validade_dias||5));
   setV('obs',o.obs||''); setV('escopo',o.escopo||'');
   setV('nota-interna',''); // não copia nota interna
-  setV('data-svc','');
+  setV('data-svc',''); setV('prazo-dias',o.prazo_dias?String(o.prazo_dias):'');
   setOrigemCli(o.origem_cliente||'');
   _orcParceiroSetar(o.parceiro_id||'');
   setV('orc-loja',o.loja_id||LOJA_PADRAO_ID);
@@ -5503,10 +5774,9 @@ function abrirModalPg(id, tot){ modalOrcId=id; setV('mg-tot',brl(tot)); setV('mg
 function fecharModal(){ document.getElementById('modal-pg').classList.remove('on'); modalOrcId=null; }
 async function salvarPagamento(){
   const v=parseFloat(gV('mg-val'))||0;
-  const o=todosOrc.find(x=>x.id===modalOrcId); if(o){ o.valor_recebido=v; }
-  lsOrcAtualizar(modalOrcId,{valor_recebido:v}); // persiste local
-  if(dbOk&&db&&!String(modalOrcId||'').startsWith('local_'))
-    db.from('orcamentos').update({valor_recebido:v}).eq('id',modalOrcId).then(()=>{}).catch(()=>{});
+  // Mesmo caminho das outras edições: fica pendente até o banco confirmar (antes falhava calado)
+  _orcPatchSeguro(modalOrcId, {valor_recebido:v});
+  logAcao('orcamento_pagamento', '#'+((todosOrc.find(x=>x.id===modalOrcId)||{}).numero||'?')+' recebido '+brl(v), {ref:'orc:'+modalOrcId});
   fecharModal(); atualizarDash(); renderTabela();
   if(document.getElementById('page-produtividade')?.classList.contains('on')) renderContasReceber();
   toast('💰 Pagamento registrado: '+brl(v));
@@ -8649,7 +8919,12 @@ function _cxResumo(ym){
   const soma=l=>l.reduce((a,x)=>a+(+x.valor||0),0);
   const porGrupo=(l)=>{ const g={final:0,condominio:0}; l.forEach(x=>{ g[_cxGrupoCliente(_cxOrc(x))]+= (+x.valor||0); }); return g; };
   const saiu=(todasDesp||[]).filter(d=>d.data&&String(d.data).slice(0,7)===ym).reduce((a,d)=>a+(+d.valor||0),0);
-  return {entrou, vai, atras, tEntrou:soma(entrou), tVai:soma(vai), tAtras:soma(atras), gEntrou:porGrupo(entrou), gVai:porGrupo(vai), saiu, fim};
+  // Repasses a terceiros: o que vai sair (vence no mês, ou sem data) e o que já foi pago no mês
+  const reps=_repassesTodos();
+  const repPagar=reps.filter(x=>!x.pago_em && (!x.vencimento || String(x.vencimento).slice(0,7)<=ym));
+  const repPagos=reps.filter(x=>x.pago_em && String(x.pago_em).slice(0,7)===ym);
+  return {entrou, vai, atras, tEntrou:soma(entrou), tVai:soma(vai), tAtras:soma(atras), gEntrou:porGrupo(entrou), gVai:porGrupo(vai), saiu, fim,
+    repPagar, repPagos, tRepPagar:soma(repPagar), tRepPagos:soma(repPagos)};
 }
 function _cxSemCobranca(){
   return (todosOrc||[]).filter(o=>o.status==='aprovado' && (+o.total||0)>0 && !_recebDoOrc(o.id).length && !((+o.valor_recebido||0)>=(+o.total||0)));
@@ -8684,7 +8959,14 @@ function _gestaoRenderCaixa(){
         ${atual?`<div class="cx-kpi bad"><div class="cx-kpi-l">Atrasado</div><div class="cx-kpi-v">${brl(R0.tAtras)}</div></div>`:''}
       </div>
       <div class="cx-sub">Mês seguinte já programado: <strong>${brl(R1.tVai+R1.tEntrou)}</strong>${R0.saiu?` · despesas lançadas no mês: <strong>${brl(R0.saiu)}</strong>`:''}</div>
+      ${(R0.tRepPagar||R0.tRepPagos)?`<div class="cx-sub" style="margin-top:4px">Repasses a terceiros: <strong>${brl(R0.tRepPagos)}</strong> pagos${R0.tRepPagar?` · <strong style="color:var(--warn)">${brl(R0.tRepPagar)}</strong> a pagar`:''} · fica pra você: <strong>${brl(R0.tEntrou+R0.tVai-R0.tRepPagos-R0.tRepPagar)}</strong></div>`:''}
     </div>
+    ${(R0.repPagar.length||R0.repPagos.length)?`<div class="card"><div class="ct">Repasses a terceiros</div>
+      ${R0.repPagar.sort((a,b)=>(a.vencimento||'9')<(b.vencimento||'9')?-1:1).map(r=>`<div class="cx-item ${r.vencimento&&r.vencimento<hoje?'atras':'vai'}"><div class="cx-item-t"><span class="cx-item-nome">↗ ${esc(r.para||'')} · #${String(r._orc.numero||'').padStart(3,'0')} ${esc(r._orc.cliente||'')}</span><strong>${brl(+r.valor||0)}</strong></div>
+        <div class="cx-item-b"><span>${r.vencimento?(r.vencimento<hoje?'atrasado · venceu ':'pagar até ')+_dataBR(r.vencimento):'sem data'}${r.desc?' · '+esc(r.desc):''}</span><button type="button" class="tb cx-recebi" onclick="repassePago('${esc(r.id)}',true)">Paguei</button></div></div>`).join('')}
+      ${R0.repPagos.map(r=>`<div class="cx-item pago"><div class="cx-item-t"><span class="cx-item-nome">↗ ${esc(r.para||'')} · #${String(r._orc.numero||'').padStart(3,'0')} ${esc(r._orc.cliente||'')}</span><strong>${brl(+r.valor||0)}</strong></div>
+        <div class="cx-item-b"><span>pago em ${_dataBR(r.pago_em)}</span><button type="button" class="tb" onclick="repassePago('${esc(r.id)}',false)">desfazer</button></div></div>`).join('')}
+    </div>`:''}
     <div class="card"><div class="ct">De onde vem (${esc(mesNome)})</div>
       <div class="cx-sub" style="margin-bottom:6px">Já entrou</div>${grupos(R0.gEntrou)}
       <div class="cx-sub" style="margin:10px 0 6px">Vai entrar</div>${grupos(R0.gVai)}
@@ -8701,27 +8983,56 @@ function _gestaoRenderCaixa(){
       ${R0.entrou.length?R0.entrou.sort((a,b)=>a.data_pagamento<b.data_pagamento?1:-1).map(r=>item(r,'pago')).join(''):'<div class="gp-mini">Nada registrado como recebido neste mês. Quando o dinheiro entrar, toque em "✓ Recebi".</div>'}
     </div>`;
 }
-// Resumo curto no Painel: o que entrou hoje e o que entra nos próximos 7 dias.
+// Painel: os 3 números do dia a dia (entrou / vai entrar no mês / em
+// negociação) + o cartão "Próximos recebimentos".
 function renderPainelCaixa(){
-  const el=document.getElementById('painel-caixa-card'); if(!el) return;
-  if(!eGestor()){ el.style.display='none'; return; }
-  const hoje=_hojeLocal(), d7=_gestaoDataOffset(7), r=todosReceb||[];
+  const nums=document.getElementById('painel-nums');
+  const el=document.getElementById('painel-caixa-card');
+  if(!eGestor()){ if(el) el.style.display='none'; if(nums) nums.innerHTML=''; return; }
+  const hoje=_hojeLocal(), d15=_gestaoDataOffset(15), r=todosReceb||[];
   const soma=l=>l.reduce((a,x)=>a+(+x.valor||0),0);
-  const hojeEntrou=soma(r.filter(x=>x.data_pagamento===hoje));
-  const prox=r.filter(x=>!x.data_pagamento&&x.vencimento&&x.vencimento>=hoje&&x.vencimento<=d7).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
-  const atras=soma(r.filter(x=>!x.data_pagamento&&x.vencimento&&x.vencimento<hoje));
   const R0=_cxResumo(hoje.slice(0,7)); const sem=_cxSemCobranca();
+  const hojeEntrou=soma(r.filter(x=>x.data_pagamento===hoje));
+  let neg={qtd:0,soma:0};
+  try{ if(_crmAtivo()){ const st=_crmComputarStats(); neg={qtd:st.neg.length, soma:st.negSoma}; } }catch(e){ console.warn('[painelNums crm]', e?.message||e); }
+  const abrirCaixa=`go('gestao');setTimeout(()=>gestaoTab('caixa'),50)`;
+  const podeGestao=flagAtiva('gestao');
+  if(nums) nums.innerHTML=`
+    <button type="button" class="pn-card pn-ok" ${podeGestao?`onclick="${abrirCaixa}"`:''}>
+      <span class="pn-lbl">Entrou no mês</span>
+      <span class="pn-val">${brl(R0.tEntrou)}</span>
+      <span class="pn-sub">${hojeEntrou?'hoje: '+brl(hojeEntrou):'nada registrado hoje'}</span>
+    </button>
+    <button type="button" class="pn-card" ${podeGestao?`onclick="${abrirCaixa}"`:''}>
+      <span class="pn-lbl">Vai entrar no mês</span>
+      <span class="pn-val">${brl(R0.tVai)}</span>
+      <span class="pn-sub ${R0.tAtras?'pn-bad':''}">${R0.tAtras?'atrasado: '+brl(R0.tAtras):(R0.vai.length?R0.vai.length+' recebimento'+(R0.vai.length>1?'s':'')+' programado'+(R0.vai.length>1?'s':''):'nada programado')}</span>
+    </button>
+    <button type="button" class="pn-card" onclick="go('crm')">
+      <span class="pn-lbl">Em negociação</span>
+      <span class="pn-val">${brl(neg.soma)}</span>
+      <span class="pn-sub">${neg.qtd} orçamento${neg.qtd!==1?'s':''} em aberto</span>
+    </button>`;
+  if(!el) return;
+  const prox=r.filter(x=>!x.data_pagamento&&x.vencimento&&x.vencimento<=d15).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
+  const repProx=_repassesTodos().filter(x=>!x.pago_em&&x.vencimento&&x.vencimento<=d15).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
+  const nomeDia=(d)=>{ if(d<hoje) return 'Atrasado'; if(d===hoje) return 'Hoje'; if(d===_gestaoDataOffset(1)) return 'Amanhã'; return _dataBR(d).slice(0,5); };
   el.style.display='';
-  el.innerHTML=`<div class="ct">💰 Caixa</div>
-    <div class="cx-kpis">
-      <div class="cx-kpi ok"><div class="cx-kpi-l">Entrou hoje</div><div class="cx-kpi-v">${brl(hojeEntrou)}</div></div>
-      <div class="cx-kpi"><div class="cx-kpi-l">Próx. 7 dias</div><div class="cx-kpi-v">${brl(soma(prox))}</div></div>
-      <div class="cx-kpi total"><div class="cx-kpi-l">Previsto no mês</div><div class="cx-kpi-v">${brl(R0.tEntrou+R0.tVai)}</div></div>
-      ${atras?`<div class="cx-kpi bad"><div class="cx-kpi-l">Atrasado</div><div class="cx-kpi-v">${brl(atras)}</div></div>`:''}
-    </div>
-    ${prox.length?`<div class="cx-sub" style="margin-top:8px">${prox.slice(0,4).map(x=>{ const o=_cxOrc(x); return `${_dataBR(x.vencimento).slice(0,5)} · ${esc(o?.cliente||'')} · <strong>${brl(+x.valor||0)}</strong>`; }).join('<br>')}</div>`:''}
-    ${sem.length?`<div class="cx-sub" style="margin-top:8px;color:var(--warn,#b45309)">⚠️ ${sem.length} aprovado${sem.length>1?'s':''} sem data de pagamento (${brl(sem.reduce((a,o)=>a+(+o.total||0),0))})</div>`:''}
-    <button type="button" class="tb" style="margin-top:10px" onclick="go('gestao');setTimeout(()=>gestaoTab('caixa'),50)">Abrir fluxo de caixa →</button>`;
+  el.innerHTML=`<div class="painel-bloco-hdr"><span class="painel-bloco-tit">Próximos recebimentos</span>${podeGestao?`<button class="painel-bloco-link" onclick="${abrirCaixa}">Fluxo de caixa →</button>`:''}</div>
+    ${prox.length?prox.slice(0,5).map(x=>{ const o=_cxOrc(x); const atr=x.vencimento<hoje; return `<div class="pr-item">
+        <span class="pr-dia ${atr?'pn-bad':''}">${nomeDia(x.vencimento)}</span>
+        <span class="pr-nome">${esc(o?.cliente||'Recebimento')}${x.parcelas_total>1?` <small>${x.parcela_n}/${x.parcelas_total}</small>`:''}</span>
+        <strong class="pr-val">${brl(+x.valor||0)}</strong>
+        <button type="button" class="pr-btn" title="Marcar como recebido" onclick="abrirRecebi('${esc(String(x.id))}')">Recebi</button>
+      </div>`; }).join('')+(prox.length>5?`<div class="painel-vazio">+ ${prox.length-5} nos próximos 15 dias</div>`:'')
+      :'<div class="painel-vazio">Nenhum recebimento programado pros próximos 15 dias.</div>'}
+    ${repProx.length?`<div class="pr-sep">A pagar (repasse a terceiros)</div>`+repProx.slice(0,4).map(x=>{ const atr=x.vencimento<hoje; return `<div class="pr-item">
+        <span class="pr-dia ${atr?'pn-bad':''}">${nomeDia(x.vencimento)}</span>
+        <span class="pr-nome">${esc(x.para||'')} <small>#${String(x._orc.numero||'').padStart(3,'0')}</small></span>
+        <strong class="pr-val pr-sai">− ${brl(+x.valor||0)}</strong>
+        <button type="button" class="pr-btn" onclick="repassePago('${esc(x.id)}',true)">Paguei</button>
+      </div>`; }).join(''):''}
+    ${sem.length?`<button type="button" class="painel-aviso" onclick="${abrirCaixa}">${sem.length} aprovado${sem.length>1?'s':''} sem data de pagamento · ${brl(sem.reduce((a,o)=>a+(+o.total||0),0))} · programar →</button>`:''}`;
 }
 // ── Bloco 6: Pipeline — fechado no mês (aprovado) + a receber por mês ──
 function _gestaoMesLabel(ym){
@@ -8774,7 +9085,32 @@ function _gestaoRenderPipeline(){
       ${futuros.map((f,i)=>barra(_gestaoMesLabel(f.ym)+(i===0?' (este mês)':''),f.total,'#16a34a',maxBar,'')).join('')}
       ${totalPrevisto<=0?'<div class="gp-mini">Nada em aberto. Quando você aprovar um orçamento e lançar a cobrança (parcelas + vencimento), os valores aparecem aqui por mês.</div>':''}
     </div>
-    ${_gestaoPipelineGapHtml()}`;
+    ${_gestaoPipelineGapHtml()}
+    ${_gestaoDescontosHtml()}`;
+}
+// Descontos dados na negociação: enviado × fechado, por mês da aprovação (últimos 6 meses).
+function _gestaoDescontosHtml(){
+  const hoje=_hojeLocal(); const meses=[];
+  for(let i=5;i>=0;i--){ const d=new Date(hoje+'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth()-i); meses.push(d.toISOString().slice(0,7)); }
+  const aprov=(todosOrc||[]).filter(o=>o.status==='aprovado'&&o.data_aprovacao);
+  const linhas=meses.map(ym=>{
+    const l=aprov.filter(o=>String(o.data_aprovacao).slice(0,7)===ym);
+    const neg=l.filter(o=>o.valor_enviado!=null&&(+o.valor_enviado)>(+o.total||0));
+    const enviado=l.reduce((a,o)=>a+(o.valor_enviado!=null?+o.valor_enviado:(+o.total||0)),0);
+    const fechado=l.reduce((a,o)=>a+(+o.total||0),0);
+    return {ym, qtd:l.length, neg:neg.length, enviado, fechado, desc:enviado-fechado};
+  });
+  const tot=linhas.reduce((a,x)=>({enviado:a.enviado+x.enviado, desc:a.desc+x.desc, neg:a.neg+x.neg, qtd:a.qtd+x.qtd}),{enviado:0,desc:0,neg:0,qtd:0});
+  const ult=aprov.filter(o=>o.valor_enviado!=null&&(+o.valor_enviado)!==(+o.total||0)).sort((a,b)=>String(b.negociado_em||b.data_aprovacao)<String(a.negociado_em||a.data_aprovacao)?-1:1).slice(0,6);
+  return `<div class="card">
+    <div class="ct">Descontos na negociação</div>
+    <p class="gp-mini" style="margin:-4px 0 10px">Quanto foi enviado no orçamento e quanto fechou, pelo mês da aprovação. Nos últimos 6 meses: <b>${brl(tot.desc)}</b> de desconto${tot.enviado>0?` (${(tot.desc/tot.enviado*100).toFixed(1).replace('.',',')}% do enviado)`:''} em ${tot.neg} de ${tot.qtd} aprovados.</p>
+    <div class="desc-tab">
+      <div class="desc-l desc-h"><span>Mês</span><span>Enviado</span><span>Fechado</span><span>Desconto</span></div>
+      ${linhas.map(x=>`<div class="desc-l"><span>${_gestaoMesLabel(x.ym)}</span><span>${brl(x.enviado)}</span><span>${brl(x.fechado)}</span><span style="${x.desc>0?'color:var(--warn);font-weight:700':''}">${x.desc>0?brl(x.desc)+' <small>('+Math.round(x.desc/x.enviado*100)+'%)</small>':'—'}</span></div>`).join('')}
+    </div>
+    ${ult.length?`<div class="cx-sub" style="margin:12px 0 4px">Últimos ajustes</div>${ult.map(o=>`<div class="pf-linha"><span class="pf-lbl">#${String(o.numero||'').padStart(3,'0')} ${esc(o.cliente||'')}${o.motivo_ajuste?` <small style="color:var(--tx4)">· ${esc(o.motivo_ajuste)}</small>`:''}</span><span class="pf-val">${brl(o.valor_enviado)} → ${brl(o.total)}</span></div>`).join('')}`:''}
+  </div>`;
 }
 // Orçamentos aprovados que ficaram SEM cobrança lançada ("decidir depois") —
 // é o dinheiro que não entra no provisionamento. Um toque lança as parcelas.
@@ -9259,6 +9595,7 @@ function salvarRascunho(pagina){
       const dados = {
         cli: gV('cli'), loc: gV('loc'), 'tel-cli': gV('tel-cli'), obs: gV('obs'),
         escopo: gV('escopo'), 'nota-interna': gV('nota-interna'),
+        'data-svc': gV('data-svc'), 'prazo-dias': gV('prazo-dias'),
         'origem-cli': gV('origem-cli'), 'origem-cli-outro': gV('origem-cli-outro'), 'orc-parceiro': gV('orc-parceiro'),
       };
       lsSet(DRAFT_KEYS.form, JSON.stringify(dados));
@@ -11879,6 +12216,25 @@ function renderCal(){
     if(!prev||_rank(o.status)>_rank(prev.status)) _dedupOS.set(k,o);
   });
   osLocal=[..._dedupOS.values()];
+  // Orçamentos aprovados com previsão de início (ainda sem OS) e o prazo de
+  // execução: aparecem como "previsto" em cada dia do prazo. Uma OS que veio de
+  // orçamento com prazo também marca os dias seguintes (↳ continuação).
+  const _prevPorDia={};
+  const _addPrev=(d,item)=>{ (_prevPorDia[d]=_prevPorDia[d]||[]).push(item); };
+  try{
+    const orcs=filtrarPorLoja((todosOrc&&todosOrc.length)?todosOrc:lsOrcLer());
+    const osPorOrc={}; osLocal.forEach(o=>{ if(o.orcamento_id) osPorOrc[String(o.orcamento_id)]=o; });
+    orcs.forEach(o=>{
+      if(o.status!=='aprovado') return;
+      const os=osPorOrc[String(o.id)];
+      if(!os){
+        if(!o.data_servico) return;
+        _diasDoPrazo(o.data_servico, o.prazo_dias).forEach((d,i)=>_addPrev(d,{tipo:'prev', o, i}));
+      } else if(os.data_servico && (parseInt(o.prazo_dias)||0)>1 && os.status!=='concluido'){
+        _diasDoPrazo(os.data_servico, o.prazo_dias).slice(1).forEach((d,i)=>_addPrev(d,{tipo:'cont', o, os, i:i+1}));
+      }
+    });
+  }catch(e){ console.warn('[renderCal previstos]', e?.message||e); }
   while(dia<=ultimo){
     h+='<tr>';
     for(let col=0;col<7;col++){
@@ -11903,6 +12259,15 @@ function renderCal(){
         h+=`<div class="cal-ev ${o.status||'agendado'}" title="${title}" onclick="verDetalhesOS('${o.id}')" style="cursor:pointer;${extraStyle}">${evLabel}</div>`;
       });
       if(osNoDia.length>3) h+=`<div style="font-size:9px;color:var(--gray)">+${osNoDia.length-3}</div>`;
+      (_prevPorDia[dStr]||[]).slice(0,3).forEach(it=>{
+        const o=it.o; const pz=parseInt(o.prazo_dias)||0;
+        const nome=esc((o.cliente||'').split(' ')[0]);
+        if(it.tipo==='prev'){
+          h+=`<div class="cal-ev cal-ev-prev" title="${esc(o.cliente||'')} — previsto (orçamento #${String(o.numero||'').padStart(3,'0')}, sem OS ainda)${pz>1?' · dia '+(it.i+1)+' de '+pz:''}" onclick="_calAbrirOrc('${o.id}')">${it.i?'↳ ':'⏳ '}${nome}</div>`;
+        } else {
+          h+=`<div class="cal-ev cal-ev-cont" title="${esc(o.cliente||'')} — continuação da OS #${String(it.os.numero||'').padStart(3,'0')} · dia ${it.i+1} de ${pz}" onclick="verDetalhesOS('${it.os.id}')">↳ ${nome}</div>`;
+        }
+      });
       h+='</td>';
       if(dia>ultimo&&col<6) h+='<td class="outro-mes"></td>';
       dia++;
@@ -11913,6 +12278,18 @@ function renderCal(){
   el.innerHTML=h;
 }
 
+function _calAbrirOrc(id){
+  if(!(todosOrc||[]).some(x=>x.id===id)){ const l=lsOrcLer(); if(l.length) todosOrc=l; }
+  abrirOrc(id);
+}
+// Datas (AAAA-MM-DD) de um serviço com prazo em dias, começando em ini. Sem prazo = 1 dia.
+function _diasDoPrazo(ini, prazo){
+  if(!ini||!/^\d{4}-\d{2}-\d{2}/.test(String(ini))) return [];
+  const n=Math.min(60, Math.max(1, parseInt(prazo)||1)); const out=[];
+  const d=new Date(String(ini).slice(0,10)+'T12:00:00');
+  for(let i=0;i<n;i++){ out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); d.setDate(d.getDate()+1); }
+  return out;
+}
 function verDetalhesOS(id){
   // Achado na 3i.5 (19/08): getNC(id) SEMPRE retorna um objeto (nunca
   // null — é {} quando não achado), então "getNC(id)||fallback" nunca caía
@@ -19086,7 +19463,7 @@ function notifOrcamentoPorSituacao(o){
 // fechados dos últimos 90 dias). Nos outros períodos cada card entra pela SUA
 // data: em negociação/perdido pela criação, aprovado/concluído pela aprovação.
 let _crmPeriodo='atual', _crmTipoCli='todos';
-const _CRM_PERIODOS=[['atual','Atual (em aberto + 90 dias)'],['mes','Este mês'],['mes_ant','Mês passado'],['90d','Últimos 90 dias'],['ano','Este ano'],['tudo','Tudo']];
+const _CRM_PERIODOS=[['atual','Agora'],['mes','Este mês'],['mes_ant','Mês passado'],['90d','Últimos 90 dias'],['ano','Este ano'],['tudo','Tudo']];
 function _crmRange(per){
   const h=new Date(); const y=h.getFullYear(), m=h.getMonth();
   const iso=d=>d.toISOString().slice(0,10);
@@ -19101,6 +19478,7 @@ function _crmRefData(o){
   const d=(et==='aprovado'||et==='concluido')?(o.data_aprovacao||o.data_criacao):o.data_criacao;
   return d?String(d).slice(0,10):'';
 }
+function crmFiltroChip(qual, v){ if(qual==='periodo') _crmPeriodo=v; else _crmTipoCli=v; renderCRM(); }
 function crmSetFiltro(){ _crmPeriodo=gV('crm-periodo')||'atual'; _crmTipoCli=gV('crm-tipo')||'todos'; renderCRM(); }
 function _crmComputarStats(opts){
   const per=(opts&&opts.periodo)||'atual', tipo=(opts&&opts.tipo)||'todos';
@@ -19196,16 +19574,14 @@ function renderPainelCRM(){
   const body=document.getElementById('painel-crm-body'); if(!body) return;
   if(!_crmAtivo()){ document.getElementById('painel-crm-card').style.display='none'; return; }
   if(typeof verificarVencidos==='function') verificarVencidos();
-  const {neg, negSoma, fuDue, conversao, esfriandoQtd}=_crmComputarStats();
+  const {neg, fuDue, conversao, esfriandoQtd}=_crmComputarStats();
   const atrasados=fuDue.filter(o=>_crmFuStatus(o)==='atrasado');
+  const linha=(lbl,v,cor)=>`<div class="pf-linha"><span class="pf-lbl">${lbl}</span><span class="pf-val" style="${cor?'color:'+cor:''}">${v}</span></div>`;
   body.innerHTML=`
-    <div class="painel-crm-stats">
-      <div class="painel-crm-stat"><div class="pcs-v">${brl(negSoma)}</div><div class="pcs-l">${neg.length} em negociação</div></div>
-      <div class="painel-crm-stat"><div class="pcs-v">${conversao===null?'—':conversao+'%'}</div><div class="pcs-l">conversão (90d)</div></div>
-      <div class="painel-crm-stat"><div class="pcs-v" style="color:${fuDue.length?'var(--yellow)':'inherit'}">${fuDue.length}</div><div class="pcs-l">follow-up hoje</div></div>
-      <div class="painel-crm-stat"><div class="pcs-v" style="color:${esfriandoQtd?'var(--red)':'inherit'}">${esfriandoQtd}</div><div class="pcs-l">esfriando</div></div>
-    </div>
-    ${atrasados.length?`<div class="painel-crm-alerta" onclick="go('crm')">⚠️ ${atrasados.length} follow-up${atrasados.length===1?'':'s'} atrasado${atrasados.length===1?'':'s'} — <u>ver no funil</u></div>`:''}`;
+    ${linha('Conversão (90 dias)', conversao===null?'—':conversao+'%')}
+    ${linha('Retornar hoje', fuDue.length, fuDue.length?'var(--warn)':'')}
+    ${linha('Esfriando (7+ dias sem contato)', esfriandoQtd, esfriandoQtd?'var(--bad)':'')}
+    ${atrasados.length?`<button type="button" class="painel-aviso" onclick="go('crm')">${atrasados.length} retorno${atrasados.length===1?'':'s'} atrasado${atrasados.length===1?'':'s'} · ver no funil →</button>`:''}`;
 }
 
 // ══════════════════════════════════════════════════
@@ -19512,6 +19888,12 @@ function _notifDerivadosHTML(){
 
 function _filaHojeItens(){
   const itens=[];
+  // Repasse a terceiros vencendo hoje ou atrasado: dinheiro que é de outra pessoa.
+  if(eGestor()){ try{ const _hj=_hojeLocal(); _repassesTodos().filter(r=>!r.pago_em&&r.vencimento&&r.vencimento<=_hj).forEach(r=>{
+    itens.push({ peso:r.vencimento<_hj?0:1, icone:'↗', titulo:`Pagar ${r.para||'repasse'} · ${brl(+r.valor||0)}`,
+      sub:`repasse do #${String(r._orc.numero||'').padStart(3,'0')} ${r._orc.cliente||''} · ${r.vencimento<_hj?'venceu '+_dataBR(r.vencimento):'vence hoje'}`,
+      onclick:`abrirRepassesOrc('${r._orc.id}')` });
+  }); }catch(e){ console.warn('[fila repasse]', e?.message||e); } }
   // Revisão: cliente antigo no tempo de revisão (só gestor; venda que volta sozinha).
   if(eGestor()){ try{ revisaoCandidatos().slice(0,5).forEach(c=>{
     itens.push({ peso:3, icone:'🔁', titulo:c.cliente, sub:`no tempo de revisão · último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}`,
@@ -19632,8 +20014,9 @@ function renderPainelFilaHoje(){
   const card=document.getElementById('painel-fila-card'); if(!card) return;
   const body=document.getElementById('painel-fila-body'); if(!body) return;
   const itens=_filaHojeItens();
-  if(!itens.length){ card.style.display='none'; return; }
   card.style.display='';
+  const cont=document.getElementById('painel-fila-cont'); if(cont) cont.textContent=itens.length?String(itens.length):'';
+  if(!itens.length){ body.innerHTML='<div class="painel-vazio painel-vazio-ok">Tudo em dia. Nada pendente pra hoje.</div>'; return; }
   const total=itens.length;
   const mostrar=itens.slice(0,8);
   body.innerHTML =
@@ -19651,6 +20034,9 @@ function renderCRM(){
   const {porEtapa, soma, neg, negSoma, fuDue, conversao, esfriandoQtd}=_crmComputarStats({periodo:_crmPeriodo, tipo:_crmTipoCli});
   { const sp=document.getElementById('crm-periodo'); if(sp&&!sp.options.length) sp.innerHTML=_CRM_PERIODOS.map(([v,l])=>`<option value="${v}">${l}</option>`).join(''); if(sp) sp.value=_crmPeriodo;
     const st=document.getElementById('crm-tipo'); if(st) st.value=_crmTipoCli;
+    const pc=document.getElementById('crm-periodo-chips');
+    if(pc) pc.innerHTML=_CRM_PERIODOS.map(([v,l])=>`<button type="button" class="rd-chip${v===_crmPeriodo?' on':''}" onclick="crmFiltroChip('periodo','${v}')">${esc(l)}</button>`).join('');
+    document.querySelectorAll('#crm-tipo-chips button').forEach(b=>{ b.classList.toggle('on', b.dataset.tipo===_crmTipoCli); b.onclick=()=>crmFiltroChip('tipo', b.dataset.tipo); });
     const lc=document.getElementById('crm-d-conv-lbl'); if(lc) lc.textContent='Conversão'+(_crmPeriodo==='atual'?' (90d)':'');
     const ganho=[...porEtapa.aprovado,...porEtapa.concluido];
     const rs=document.getElementById('crm-periodo-resumo');
