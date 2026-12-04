@@ -2049,7 +2049,7 @@
         <div class="row" style="margin-bottom:12px">
           <div class="fl"><label>E-mail do Responsável / Síndico <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--gray)">(para relatórios automáticos)</span></label><input type="email" id="cli-new-email" placeholder="sindico@condominio.com.br"></div>
           <div class="fl"><label>Tipo de Local</label>
-            <select id="cli-new-tipo" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-mid);border-radius:8px;font-size:14px;font-family:'Inter',sans-serif;outline:none">
+            <select id="cli-new-tipo" onchange="cliTipoMudou()" style="width:100%;padding:9px 12px;border:1.5px solid var(--gray-mid);border-radius:8px;font-size:14px;font-family:'Inter',sans-serif;outline:none">
               <option value="">Residência</option>
               <option value="condominio">Condomínio</option>
               <option value="hotel">Hotel / Pousada</option>
@@ -2058,6 +2058,13 @@
             </select>
           </div>
         </div>
+        <div class="ct" id="cli-resp-titulo" style="margin:4px 0 8px;font-size:11px">Responsável (se não for o próprio cliente)</div>
+        <div class="row f3" style="margin-bottom:12px">
+          <div class="fl"><label>Nome do responsável</label><input type="text" id="cli-new-resp-nome" placeholder="Ex.: João (síndico)"></div>
+          <div class="fl"><label>Função</label><input type="text" id="cli-new-resp-cargo" list="cli-resp-cargos" placeholder="Síndico, zelador…"></div>
+          <div class="fl"><label>Telefone do responsável</label><input type="tel" id="cli-new-resp-tel" placeholder="(47) 99999-9999"></div>
+        </div>
+        <datalist id="cli-resp-cargos"><option value="Síndico"><option value="Síndico profissional"><option value="Subsíndico"><option value="Zelador"><option value="Administradora"><option value="Gerente"><option value="Proprietário"><option value="Caseiro"></datalist>
         <div style="display:flex;gap:10px">
           <button class="btn-primary" style="flex:1" data-act="salvarNovoCliente">💾 Salvar Cliente</button>
           <button onclick="document.getElementById('cli-form-wrap').style.display='none'" style="flex:1;padding:12px;border:2px solid var(--gray-mid);border-radius:10px;background:var(--white);font-size:14px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif">Cancelar</button>
