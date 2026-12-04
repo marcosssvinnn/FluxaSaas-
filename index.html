@@ -1308,6 +1308,15 @@
 <!-- ═══════════ CRM / FUNIL DE VENDAS ═══════════ -->
 <div class="page" id="page-crm">
   <div class="wrap">
+    <div class="crm-filtros">
+      <select id="crm-periodo" onchange="crmSetFiltro()" aria-label="Período"></select>
+      <select id="crm-tipo" onchange="crmSetFiltro()" aria-label="Tipo de cliente">
+        <option value="todos">Todos os clientes</option>
+        <option value="final">🏠 Cliente final</option>
+        <option value="condominio">🏢 Condomínio / empresa</option>
+      </select>
+      <div class="crm-periodo-resumo" id="crm-periodo-resumo"></div>
+    </div>
     <div class="dash">
       <div class="rd-card rd-card-dense rd-card-dark">
         <div class="rd-kpi-lbl">Em negociação</div>
@@ -1315,7 +1324,7 @@
         <div class="rd-kpi-apoio" id="crm-d-neg-q">— orçamentos</div>
       </div>
       <div class="rd-card rd-card-dense">
-        <div class="rd-kpi-lbl"><span class="rd-badge rd-badge-ok">Conversão (90d)</span></div>
+        <div class="rd-kpi-lbl"><span class="rd-badge rd-badge-ok" id="crm-d-conv-lbl">Conversão (90d)</span></div>
         <div class="rd-kpi-num rd-kpi-num-sm" style="color:var(--ok)" id="crm-d-conv">—</div>
         <div class="rd-kpi-apoio">aprovados ÷ decididos</div>
       </div>

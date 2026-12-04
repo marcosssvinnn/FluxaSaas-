@@ -1842,3 +1842,8 @@
 .cx-alerta{border-left:4px solid var(--warn,#f59e0b)}
 .receb-atalhos{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
 .receb-atalhos .rd-chip{cursor:pointer;font-size:12px}
+/* Funil por período e tipo de cliente (04/12/2026) */
+.crm-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.crm-filtros select{padding:9px 12px;border:1.5px solid var(--gray-mid,#e5e7eb);border-radius:10px;font-size:15px;font-family:inherit;background:#fff;color:var(--c2);min-height:42px}
+.crm-periodo-resumo{font-size:13px;color:var(--gray,#6b7280);flex-basis:100%}
+.crm-periodo-resumo strong{color:var(--c2)}

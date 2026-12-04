@@ -18866,13 +18866,37 @@ function notifOrcamentoPorSituacao(o){
 
 // Núcleo de cálculo do funil — compartilhado entre o board completo (renderCRM)
 // e o resumo do Painel (renderPainelCRM), pra nunca divergir os dois números.
-function _crmComputarStats(){
-  const lista=filtrarPorLoja(todosOrc||[]);
-  const limite=Date.now()-_CRM_JANELA_DIAS*86400000;
+// Período e tipo de cliente do Funil. "atual" = o de sempre (tudo em aberto +
+// fechados dos últimos 90 dias). Nos outros períodos cada card entra pela SUA
+// data: em negociação/perdido pela criação, aprovado/concluído pela aprovação.
+let _crmPeriodo='atual', _crmTipoCli='todos';
+const _CRM_PERIODOS=[['atual','Atual (em aberto + 90 dias)'],['mes','Este mês'],['mes_ant','Mês passado'],['90d','Últimos 90 dias'],['ano','Este ano'],['tudo','Tudo']];
+function _crmRange(per){
+  const h=new Date(); const y=h.getFullYear(), m=h.getMonth();
+  const iso=d=>d.toISOString().slice(0,10);
+  if(per==='mes') return [iso(new Date(y,m,1,12)), iso(new Date(y,m+1,0,12))];
+  if(per==='mes_ant') return [iso(new Date(y,m-1,1,12)), iso(new Date(y,m,0,12))];
+  if(per==='90d') return [iso(new Date(Date.now()-90*86400000)), iso(h)];
+  if(per==='ano') return [y+'-01-01', y+'-12-31'];
+  return null;
+}
+function _crmRefData(o){
+  const et=_crmEtapaDoOrc(o);
+  const d=(et==='aprovado'||et==='concluido')?(o.data_aprovacao||o.data_criacao):o.data_criacao;
+  return d?String(d).slice(0,10):'';
+}
+function crmSetFiltro(){ _crmPeriodo=gV('crm-periodo')||'atual'; _crmTipoCli=gV('crm-tipo')||'todos'; renderCRM(); }
+function _crmComputarStats(opts){
+  const per=(opts&&opts.periodo)||'atual', tipo=(opts&&opts.tipo)||'todos';
+  let lista=filtrarPorLoja(todosOrc||[]);
+  if(tipo!=='todos') lista=lista.filter(o=>_cxGrupoCliente(o)===tipo);
+  const rng=_crmRange(per);
+  if(rng) lista=lista.filter(o=>{ const d=_crmRefData(o); return d&&d>=rng[0]&&d<=rng[1]; });
+  const limite=per==='atual'?Date.now()-_CRM_JANELA_DIAS*86400000:0;
   const porEtapa={pendente:[],aprovado:[],concluido:[],perdido:[]};
   lista.forEach(o=>{
     const et=_crmEtapaDoOrc(o);
-    if((et==='concluido'||et==='perdido')){
+    if(limite&&(et==='concluido'||et==='perdido')){
       const ref=new Date(o.data_aprovacao||o.data_criacao||0).getTime();
       if(ref&&ref<limite) return; // fechados antigos ficam só no Histórico
     }
@@ -18882,6 +18906,7 @@ function _crmComputarStats(){
   const neg=porEtapa.pendente;
   const decididos=lista.filter(o=>{
     const et=_crmEtapaDoOrc(o); if(et==='pendente') return false;
+    if(!limite) return true;
     const ref=new Date(o.data_aprovacao||o.data_criacao||0).getTime();
     return ref>=limite;
   });
@@ -19402,7 +19427,13 @@ function renderPainelFilaHoje(){
 function renderCRM(){
   const board=document.getElementById('crm-board'); if(!board) return;
   if(typeof verificarVencidos==='function') verificarVencidos();
-  const {porEtapa, soma, neg, negSoma, fuDue, conversao, esfriandoQtd}=_crmComputarStats();
+  const {porEtapa, soma, neg, negSoma, fuDue, conversao, esfriandoQtd}=_crmComputarStats({periodo:_crmPeriodo, tipo:_crmTipoCli});
+  { const sp=document.getElementById('crm-periodo'); if(sp&&!sp.options.length) sp.innerHTML=_CRM_PERIODOS.map(([v,l])=>`<option value="${v}">${l}</option>`).join(''); if(sp) sp.value=_crmPeriodo;
+    const st=document.getElementById('crm-tipo'); if(st) st.value=_crmTipoCli;
+    const lc=document.getElementById('crm-d-conv-lbl'); if(lc) lc.textContent='Conversão'+(_crmPeriodo==='atual'?' (90d)':'');
+    const ganho=[...porEtapa.aprovado,...porEtapa.concluido];
+    const rs=document.getElementById('crm-periodo-resumo');
+    if(rs) rs.innerHTML=_crmPeriodo==='atual'?'':(n=>`No período: <strong>${n}</strong> orçamento${n===1?'':'s'} · `)(porEtapa.pendente.length+ganho.length+porEtapa.perdido.length)+`aprovados <strong>${brl(soma(ganho))}</strong> · perdidos <strong>${brl(soma(porEtapa.perdido))}</strong>`; }
   // Urgência primeiro: follow-up atrasado > hoje > esfriando > mais recentes
   const peso=o=>{ const f=_crmFuStatus(o); if(f==='atrasado') return 0; if(f==='hoje') return 1; if(_crmEsfriando(o)) return 2; return 3; };
   porEtapa.pendente.sort((a,b)=>peso(a)-peso(b)||new Date(b.data_criacao||0)-new Date(a.data_criacao||0));
@@ -19448,7 +19479,7 @@ function renderCRM(){
         <div class="crm-col-titulo"><span class="crm-col-dot" style="background:${et.cor}"></span>${et.nome}</div>
         <span class="crm-col-count">${cards.length}</span>
       </div>
-      <div class="crm-col-total">${brl(soma(cards))}${(et.id==='concluido'||et.id==='perdido')?` · ${_CRM_JANELA_DIAS}d`:''}</div>
+      <div class="crm-col-total">${brl(soma(cards))}${(_crmPeriodo==='atual'&&(et.id==='concluido'||et.id==='perdido'))?` · ${_CRM_JANELA_DIAS}d`:''}</div>
       ${cards.length?cards.map(o=>_crmCardHTML(o,et.id)).join(''):`<div class="crm-vazio">${et.id==='pendente'?'Nenhum orçamento em negociação':'—'}</div>`}
     </div>`;
   }).join('');
