@@ -2394,7 +2394,7 @@ function go(p){
     loadEquipamentos();
     if(typeof loadPiscinas==='function') Promise.resolve(loadPiscinas()).then(()=>{ if(typeof _eqRenderPiscinas==='function') _eqRenderPiscinas(); }).catch(e=>console.warn('[go equipamentos loadPiscinas]', e?.message||e));
   }
-  if(p==='agendamentos'){ loadAgendamentos(); populaTecSelects(); initCal(); renderCal(); }
+  if(p==='agendamentos'){ { const gb=document.getElementById('gcal-sync-btn'); if(gb) gb.style.display=eGestor()?'':'none'; } loadAgendamentos(); populaTecSelects(); initCal(); renderCal(); }
   if(p==='despesas') loadDespesas();
   if(p==='estoque') loadEstoque();
   if(p==='produtividade'){ loadProdutividade(); Promise.resolve(loadRecebimentos()).then(renderContasReceber).catch(e=>console.warn('[go receb]',e?.message||e)); if(typeof loadDespesas==='function') Promise.resolve(loadDespesas()).then(()=>renderDRE()).catch(e=>console.warn('[go dre]',e?.message||e)); setTimeout(()=>{ renderRelatorioFinanceiro(); renderDRE(); },300); }
@@ -9735,6 +9735,36 @@ function portalPagarPix(parcId){
   m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
   document.body.appendChild(m);
   _gestaoRenderQR('portal-pix-qr', payload);
+}
+// ── Google Agenda automático (assinatura por URL, sem login Google) ──
+// A edge function agenda-ics serve as OS em .ics pra um token secreto da empresa
+// (RPC agenda_link, só gestor). O Google atualiza agendas assinadas de tempos em
+// tempos (algumas horas), não na hora — o botão "📅 Pôr no Google Agenda" da OS
+// continua existindo pra quem quer o evento na hora.
+async function abrirAgendaGoogle(renovar){
+  if(!(dbOk&&db&&EMPRESA_ID)){ toast('⚠️ Precisa de internet pra gerar o link'); return; }
+  let tok=null;
+  try{ const {data,error}=await db.rpc('agenda_link',{p_empresa:EMPRESA_ID, p_renovar:!!renovar}); if(error) throw error; tok=data; }
+  catch(e){ console.warn('[agendaLink]', e?.message||e); toast('Não foi possível gerar o link (só o gestor pode)'); return; }
+  const url=SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/agenda-ics?t='+tok;
+  abrirModal({id:'gcal-modal', corpo:`
+    <h3>Suas OS no Google Agenda</h3>
+    <p class="rd-modal-sub">Assine este link uma vez e toda OS agendada aparece sozinha no Google Agenda (no computador e no celular).</p>
+    <div class="rd-field"><div class="rd-field-box"><input id="gcal-url" readonly value="${esc(url)}" style="width:100%;font-size:12px"></div></div>
+    <button type="button" class="btn-primary" style="width:100%;margin:6px 0 12px" onclick="_gcalCopiar()">📋 Copiar link</button>
+    <ol class="gcal-passos">
+      <li>No <strong>computador</strong>, abra <strong>calendar.google.com</strong> (no app do celular não tem essa opção).</li>
+      <li>Na esquerda, ao lado de <strong>Outras agendas</strong>, toque em <strong>+</strong> → <strong>Do URL</strong>.</li>
+      <li>Cole o link e toque em <strong>Adicionar agenda</strong>. Pronto: ela aparece no celular também.</li>
+    </ol>
+    <p class="gp-mini" style="margin-top:8px">O Google atualiza esse tipo de agenda a cada algumas horas. Pra uma OS aparecer na hora, use o botão "📅 Pôr no Google Agenda" dentro da OS.</p>
+    <p class="gp-mini">Esse link é secreto: quem tiver ele vê sua agenda. Se vazar, <a href="#" onclick="event.preventDefault();fecharModalGenerico('gcal-modal');abrirAgendaGoogle(true)">gere um link novo</a> (o antigo para de funcionar).</p>
+    <div class="rd-modal-acts"><button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('gcal-modal')">Fechar</button></div>`});
+  if(renovar) toast('🔁 Link novo gerado. Assine de novo no Google Agenda.');
+}
+function _gcalCopiar(){
+  const el=document.getElementById('gcal-url'); if(!el) return;
+  navigator.clipboard?.writeText(el.value).then(()=>toast('✅ Link copiado')).catch(()=>{ el.select(); try{ document.execCommand('copy'); toast('✅ Copiado'); }catch(e){ toast('Selecione e copie o link'); } });
 }
 function fecharOrcPortal(){ document.getElementById('portal-orc-view')?.remove(); document.body.style.overflow=''; }
 function verRelatorioPortalOS(osId){
