@@ -958,6 +958,13 @@
           <label>Qual a origem?</label>
           <input type="text" id="origem-cli-outro" placeholder="Digite a origem do cliente" oninput="upd()">
         </div>
+        <div class="fl" id="orc-parceiro-wrap" style="display:none">
+          <label>Quem indicou?</label>
+          <div style="display:flex;gap:6px">
+            <select id="orc-parceiro" onchange="upd()" style="flex:1;min-width:0"><option value="">— Escolha quem indicou —</option></select>
+            <button type="button" class="tb" onclick="orcNovoParceiro()" title="Cadastrar parceiro" style="white-space:nowrap">+ Novo</button>
+          </div>
+        </div>
       </div>
       <!-- Cidade do serviço (fiscal) — achado 2026-07-20: pra manutenção/limpeza
            de piscina (LC 116/2003, subitem 7.10), o ISS é devido no município
@@ -2211,6 +2218,7 @@
       <button class="gestao-tab" data-gtab="mei" onclick="gestaoTab('mei')">📊 Medidor do MEI</button>
       <button class="gestao-tab" data-gtab="caixa" onclick="gestaoTab('caixa')">🏦 Caixa</button>
       <button class="gestao-tab" data-gtab="pipeline" onclick="gestaoTab('pipeline')">📈 Pipeline</button>
+      <button class="gestao-tab" data-gtab="parceiros" onclick="gestaoTab('parceiros')">🤝 Parceiros</button>
       <button class="gestao-tab" data-gtab="revisoes" onclick="gestaoTab('revisoes')">🔧 Revisões</button>
       <button class="gestao-tab" data-gtab="relatorios" onclick="gestaoTab('relatorios')">📄 Relatórios <span id="gp-rel-badge" class="gp-badge" style="display:none">0</span></button>
     </div>
@@ -2317,6 +2325,10 @@
     </div>
 
     <!-- ── BLOCO 5 — REVISÕES E GARANTIAS ───────────────────────── -->
+    <div class="gestao-pane" id="gpane-parceiros" style="display:none">
+      <div class="rd-card" style="margin-bottom:12px"><div style="font-size:13px;color:var(--gray)">Quem te indica serviço e quanto você combinou de bonificação. A bonificação conta só quando o orçamento é <b>aprovado</b>; marque "Paguei" quando acertar com o parceiro.</div></div>
+      <div id="gp-parceiros-body"></div>
+    </div>
     <div class="gestao-pane" id="gpane-revisoes" style="display:none">
       <div id="gp-revisoes"></div>
     </div>
@@ -3365,6 +3377,7 @@
       <button class="btn-sec" data-act="fecharAprovOS" style="flex:1">Não por agora</button>
       <button id="aprov-os-btn" class="btn-primary" data-act="criarOSdeAprovacao" style="flex:2">📋 Criar OS agendada</button>
     </div>
+    <button type="button" class="btn-sec" data-act="_aprovOSAguardar" style="width:100%;margin-top:8px">⏸ Ainda não dá pra agendar (equipamento, data do cliente…)</button>
   </div>
 </div>
 
