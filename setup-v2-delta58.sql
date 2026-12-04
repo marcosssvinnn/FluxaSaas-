@@ -1,0 +1,4 @@
+-- delta58 (04/12/2026) — APLICADO. notificar_os_tecnico comparava id (uuid) com
+-- parâmetro texto → erro "operator does not exist" (o app via 404) e o técnico
+-- nunca recebia o aviso de OS nova. Agora compara id::text. Corpo igual ao anterior.
+-- (ver a função no banco: select pg_get_functiondef('public.notificar_os_tecnico(text)'::regprocedure))
