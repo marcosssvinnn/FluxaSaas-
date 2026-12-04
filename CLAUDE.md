@@ -4131,3 +4131,18 @@ ela não está em `login_simples` (`_podeLoginFuncionario`, lê `fluxa:<emp>:emp
   R$ 365 pela conta × R$ 1.490 no site); o piso segura, mas vale revisar a precificação.
 - ⚠️ Testando IA pelo Chrome com `await` longo, a ferramenta de teste recarrega a aba (não é o app):
   disparar sem await e ler o resultado do localStorage em consultas curtas.
+
+### Assistente de orçamento num projeto à parte do Claude (04/12/2026, sw v117→v118)
+Pedido do Marcos: sem pagar API, ele abre um projeto separado no Claude (com o conector do Supabase), manda
+áudio/texto/foto, o Claude mostra um DEMONSTRATIVO, e só depois do "aprovado" cria o orçamento e devolve o PDF.
+- **`setup-v2-delta49.sql` (APLICADO e testado):** `orcamento_assistente_preco(empresa, horas, km_ida, extras, piso)`
+  = mesma conta da edge `orcamento-ia` + piso (conferido: 2h/12km → 180→265; Orleans → 1455/1075) e
+  `orcamento_assistente_criar(empresa, jsonb)` = acha/cadastra cliente (id → nome único → final do telefone),
+  número pelo contador `contadores` (a RPC `proximo_numero` exige `auth.uid()`, o conector não tem), soma total no
+  banco, validade, loja padrão, nota interna "— Montado pelo assistente (Claude) —"; devolve `link_pdf`
+  (`#orc/<id>`) e `link_cliente` (portal). **REVOKE de public/anon/authenticated**: só o conector (postgres) chama.
+  Testado dentro de transação desfeita (contador continuou 12, nenhum cliente de teste sobrou).
+- **App:** link `#orc/<id>` (`_abrirOrcPorLink`): espera a conexão, busca o orçamento se não estiver em memória,
+  vai pro Histórico e abre "Orçamento #N pronto" com **📄 Abrir PDF** (por clique — o iPhone ignora print sem
+  gesto) ou **✏️ Abrir pra revisar**. Sem login, o hash sobrevive ao login+reload. Gestor/vendas só.
+- **Prompt do projeto:** `docs/assistente-orcamento-prompt.md` (o assistente só faz SELECT + as 2 funções).
