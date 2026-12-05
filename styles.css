@@ -1802,9 +1802,10 @@
 .custo-tipo{font-size:12px;color:var(--gray,#6b7280)}
 .custo-val{font-weight:700;white-space:nowrap}
 .custo-rm{min-width:36px;min-height:36px;border:0;background:transparent;color:var(--red,#dc2626);cursor:pointer;font-size:15px}
-.custos-add{display:grid;grid-template-columns:1fr 2fr 100px auto;gap:8px;margin:12px 0}
+.custos-add{display:grid;grid-template-columns:1fr 1.7fr 100px 140px auto;gap:8px;margin:12px 0}
 .custos-add select,.custos-add input{padding:9px 10px;border:1.5px solid var(--gray-mid,#e5e7eb);border-radius:8px;font-size:16px;font-family:inherit;min-width:0}
-@media(max-width:680px){.custos-add{grid-template-columns:1fr 110px}.custos-add input#custo-desc{grid-column:1/-1;grid-row:1}.custos-add button{grid-column:1/-1}}
+.custo-data-edit{border:1px solid var(--gray-mid,#e5e7eb);border-radius:6px;padding:1px 4px;font-size:12px;font-family:inherit;color:var(--gray,#6b7280);background:transparent}
+@media(max-width:680px){.custos-add{grid-template-columns:1fr 110px}.custos-add input#custo-desc{grid-column:1/-1;grid-row:1}.custos-add input#custo-data{grid-column:1/-1}.custos-add button{grid-column:1/-1}}
 .custos-res{background:var(--surface-2,#f6f7f9);border-radius:10px;padding:10px 12px;font-size:14px}
 .custos-res>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
 .custos-res span{color:var(--gray,#6b7280)}

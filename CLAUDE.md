@@ -655,6 +655,25 @@ compartilhado) — zero valor pro dono-operador solo.
   o Claude não clica). 1º boot após ligar pode ainda mostrar nome+PIN se o cache
   `empresa_cfg` for velho; depois do 1º login com a nova versão, sincroniza e fica.
 
+### Caixa — pendências da outra IA fechadas (05/12/2026, sw v125)
+
+Dois itens FALTA do `docs/PROXIMOS-PASSOS-caixa-painel.md` (deixados pela outra IA no
+commit `b8683dd`) feitos e verificados:
+- **Data do gasto no modal de custos** (`abrirCustosOrc`): a linha de adicionar ganhou
+  um `<input type=date>` (`custo-data`, padrão hoje, lido em `custoAdd`) e cada item
+  lançado mostra a data editável inline (`custoSetData`). Boleto comprado pra pagar mês
+  que vem agora cai no mês certo das saídas (`_cxCustos`/`_cxResumo` bucketizam por
+  `custos_servico[].data`). CSS: `.custos-add` grid com coluna de data; `.custo-data-edit`.
+  Verificado no navegador em 375 e 1366 px (harness isolado com o styles.css real).
+- **`resumo_manha` respeita `config.caixa_inicio`** (`setup-v2-delta60.sql`, APLICADO via
+  Management API): "a receber hoje", "atrasado" e "aprovados sem data de pagamento" só
+  contam do início do caixa (padrão 2026-12) pra frente, mesma regra do app
+  (`_cxRecConta`/`_cxOrcConta`; timestamptz comparado em UTC pra bater com o slice(0,7)
+  do cliente). Verificado ao vivo na Fluxa: atrasado 5.744 → 970.
+- **PENDENTE (decisão do Marcos):** #10 Izabel — 2 parcelas de R$ 1.070 (= 2.140) num
+  total de R$ 2.000 (as parcelas nasceram antes do desconto de 140). Ajustar a 2ª pra
+  R$ 930 fecha a conta. NÃO alterado — dinheiro de cliente real, espera o ok.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos
