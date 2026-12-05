@@ -738,6 +738,67 @@ mostrando o grande pendente na coluna de negociação + follow-up (`_crmEsfriand
 - A.3 (registro de andamento em 1 toque + motivo ao recusar) = **já existe no v2**: CRM
   com `proximo_contato`/`crm_notas`/`motivo_perda` (delta19) e board com perda+motivo.
 
+### #9 Portal prontuário + plano de manutenção — ✅ IMPLEMENTADO (05/12, flag `portal_historico`, sw v130)
+
+Decisão do Marcos: **plano = (A) agenda de visitas** (expor o recorrente, não contrato
+pago) + **prontuário = linha do tempo com fotos antes/depois** (datas + o que foi feito +
+fotos; **sem** observação técnica). Entregue atrás da flag `portal_historico` (ligada só
+na Fluxa `1b2b5a31-…`; default off = portal das outras empresas inalterado).
+
+- **RPC `setup-v2-delta62.sql`** (aditivo, allowlist): bloco novo `agendamentos` (planos
+  recorrentes ativos do cliente — id/local/tipo/periodicidade/dia_semana/horario/
+  data_inicio/data_fim/tecnico; casado por nome) + expõe SÓ a flag `portal_historico`
+  (não `config.flags` inteiro) via `config.portal_historico`. Verificado: função executa,
+  flag flui como `true` pra Fluxa, demais flags intactas.
+- **App (`renderPortal`, flag-gated por `econf.portal_historico===true`):** seção nova
+  🗓️ "Seu Plano de Manutenção" (lista os agendamentos recorrentes) + a seção de histórico
+  vira 📖 "Linha do Tempo" com miniaturas antes/depois (`_portalFotoThumb` só aceita
+  url http(s)/data:image, esc no atributo) e até 20 serviços. Com flag off, cai no
+  histórico simples de sempre (5 itens). Helpers novos: `_portalDiaSemana`/
+  `_portalPeriodicidade`/`_portalDataBR`/`_portalFotoThumb`. index.html: `#portal-sec-plano`.
+  styles.css: `.portal-plano-*`/`.portal-tl-*` (CSS de tela, fora do @media print).
+- **Allowlist respeitada:** fotos antes/depois só vêm de OS com `relatorio_enviado_em`
+  (gate condicional que já existia); OS sem relatório revisado aparece na timeline só com
+  data + serviços, sem foto. `obs_tecnica` NÃO é renderizada na timeline.
+- Verificado por teste de lógica (20 casos: dia_semana 0=Domingo, periodicidade, data BR,
+  thumb bloqueando `javascript:` e escapando aspas, fotos normalizadas, e o gate de
+  allowlist: OS sem relatório → sem foto na timeline) + sintaxe. **Falta só o clique-teste
+  visual logado:** o cliente-piloto da Fluxa no portal tem 0 OS/agenda/equipamento hoje,
+  então as seções aparecem vazias até haver dado real; a estrutura/segurança está validada.
+
+---
+
+#### (histórico) Antes de implementar, #9 estava pendente de scoping pelos dois riscos:
+1. **Público + mexe na RPC auditada `portal_dados`** — a função com histórico de
+   vazamento e a regra dura "allowlist, não denylist". Um *prontuário* por equipamento
+   exigiria ligar OS/vistorias→equipamento e **expor esse histórico publicamente** — nova
+   superfície de dados na RPC mais sensível do sistema.
+2. **Precisa de decisão de produto só do Marcos:** o que o cliente deve ver num histórico
+   de equipamento; e se "plano de manutenção" é **contrato recorrente pago** (com
+   termos/preço à mostra) ou só a **agenda de visitas** — que já é modelada internamente
+   por `locais_vistoria`/`agendamentos`.
+
+Estado atual do portal (já existe, via allowlist): lista de equipamentos c/ garantia,
+histórico de OS concluídas (relatório só após revisão manual — allowlist condicional),
+orçamentos pendentes (aprovar/recusar + assinatura), parcelas/Pix, próxima visita.
+
+**Hardening aplicado 05/12 (`setup-v2-delta61.sql`, Marcos autorizou):** o bloco
+`equipamentos` de `portal_dados` era o último **denylist** da RPC
+(`to_jsonb(eq) - 'foto_base64'`) — mandava a linha inteira pro portal, inclusive `obs`
+(possível nota interna), `numero_serie`, `data_instalacao`, `loja_id`, `piscina_id`,
+`cliente_id`, `empresa_id`, que a UI (`renderPortal`) nem lê. Trocado por
+`jsonb_build_object` explícito (allowlist): id, tipo, marca, modelo, potencia,
+data_instalacao, garantia_meses, garantia_vencimento. Mudança RESTRITIVA (só reduz o que
+sai), sem deploy no app. Aplicado e verificado (denylist sumiu, função executa, retorna
+NULL p/ token inválido). **Ainda denylist:** o bloco `vistorias` (`to_jsonb(v)`) — ficou
+fora do escopo (auditado antes como "sem campo interno claro"); alinhar fica a critério
+do Marcos.
+
+Resumo da sessão 05/12: #1 (calculadora unificada), #2 (duplicados), #3 (PWA, já estava),
+#8 (snooze adaptativo), #10 (grande não vence) — todos no ar (sw v126→v129). #9 pendente
+de scoping. Itens que só o Marcos testa seguem abertos: #4 áudio logado, #5 "Serviço
+feito" ponta a ponta, #6 fiscal NFS-e (.pfx + CPF tomador), #7 Opção A clique-teste.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos
@@ -4148,6 +4209,27 @@ o teste usou imagem simulada.
   Os casos 3 e 4 do briefing citam KOBC-L/Nautilus/BR: com o catálogo inteiro (`soComFoto:false`) continuam batendo.
 **Publicado em 29/11/2026:** PR #7 na `dev`, `main` em `b8999df`, Netlify deploy `6b0caf2ebfc86f1ce9ef13db`; conferido no ar (soComFoto true, 13 fotos no catálogo, cards só Komeco G2/Fromtherm FTi). As fotos em si (CDN do ML) não deu pra ver daqui; o Marcos confere no celular.
 
+
+### Links de afiliado + Brusque mais fria (05/12/2026)
+- `catalogo-bombas.json`: campo `link` preenchido nos 7 Fromtherm FTi (25/35/45/55/75/105/125) com os links curtos
+  `meli.la/...` da conta de afiliado MARCOSSVINN. Komeco G2 sem link (não há anúncio G2 identificado no ML).
+- `catalogo.py` agora preserva o `link` que já está no JSON quando a planilha vier sem link (casa marca + modelo).
+- `calculadora-config.json`: Brusque `tar` 10 → 8 (interior). 8x4x1,4 aberta com capa ano inteiro 28 °C:
+  Itapema 58.300 → Brusque 59.800 BTU/h; os dois indicam FTi-105 com "Ver preço no Mercado Livre".
+
+### Catálogo com Komeco G1, Nautilus Titanium/Inverter e Sodramar TIV + regra "só com link" (05/12/2026)
+- `calculadora-config.json`: `soComFoto` saiu, entrou `soComLink: true` (só indica modelo com link de afiliado; foto
+  opcional — card sem foto sai sem imagem, selo "Mais indicada" acima do nome). Continua no máximo 3 cards (1 por marca).
+- Catálogo (45 modelos, 21 com link): saíram os 6 Komeco KOBC …QC G2 (não estão à venda); entraram KOBC 025QC G1,
+  045QC, 060QC G1, 075QC G1, 100QC G1, 120QC G1 (fotos dos G2 equivalentes) e KOBC 17QC 5 em 1; Nautilus Terma
+  Titanium 02/03/4 e Terma Inverter 02; Sodramar TIV 25/45/65 (tensão "não informada" → card mostra "tensão não
+  informada"). cap15 = 75% do nominal (17QC: 11.945 do anúncio). Links = conta de afiliado MARCOSSVINN.
+- `catalogo.py`: além de manter o link, mantém modelos COM link que estão no JSON mas não na planilha (avisa quais).
+  ⚠️ A planilha ainda tem os G2: se rodar o script com ela, os G2 voltam sem link (não aparecem, por causa do
+  soComLink). Ideal: atualizar a planilha.
+- Testes (Itapema, aberta, ano inteiro, 28 °C): 8x4x1,4 com capa = 58.300 → Komeco KOBC 100QC G1 e Fromtherm FTi-105
+  (Nautilus/Sodramar não têm modelo único que chegue); 6x3x1,4 com capa = 32.800 → Sodramar TIV 45, KOBC 045QC, FTi-45
+  (os de 25 mil dão só ~19 mil BTU/h com ar a 15 °C); 12x6x1,5 sem capa = 169.100 → 2× KOBC 120QC G1 e 2× FTi-125.
 ## Sessão 2026-12-03 — bugs de orçamento + Parceiros/bonificação + "aguardando" + Google Agenda (branch `claude/correcoes-e-parceiros`)
 
 Pedido do Marcos: arrumar os bugs antes de mexer na parte de orçamento por IA. sw `v114→v115`.
@@ -4344,14 +4426,13 @@ Roda por ÚLTIMO na cadeia do site (depois de `calculadora-seo.py`). Idempotente
   de texto e mostravam "queimou :". Regra: nunca fechar `</b>` antes de pontuação.
 - Home: FAQ "Quanto custa" agora fala em "valores a partir de cada serviço, com material de instalação incluso".
 
-### Calculadora: capacidade a 15 °C revisada + Nautilus Titanium e Sodramar (05/12/2026) — `catalogo-dez.py`
-Roda depois de `catalogo.py` e `catalogo-fotos.py` (o catálogo vem da planilha; este script ajusta por cima, sem apagar link/foto).
-- `cap15Fonte`: "fabricante" nos Komeco G2 (valor real: 025=20.000, 045=33.000, 60=43.000, 075=54.000, 100=70.000,
-  120=80.000) e "estimado" em Fromtherm/Nautilus/Sodramar (75% do nominal até 80.000 BTU/h, 70% acima, arredondado na
-  centena). KOBC-L (G1) ficou como veio da planilha. KOBC 17QC não existe no catálogo.
-- Novos, com link de afiliado: Nautilus Terma Titanium 1/5/6/7, Sodramar TIV 15/75 (tensão "não informada", o card
-  mostra "tensão não informada").
-- `soComFoto` agora aceita modelo com foto OU com link (`calculadora.js`, `escolher`), senão os novos (sem foto) não apareciam.
-- Frase do método dos fabricantes no lead de "Como a conta é feita"; `?v=` da calculadora = 1796505600.
-- Testes (Itapema, aberta, vento fraco, capa, ano, 28 °C): 6x3 = 32.800 (Komeco 045QC, FTi-45, TIV 75);
-  8x4 = 58.300 (Titanium 5, TIV 75, FTi-105); 10x5 = 91.000 (só Titanium 7: Komeco 120QC e FTi-125 ficaram abaixo de 95%).
+### Calculadora: capacidade a 15 °C revisada + catálogo com 27 modelos com link (05/12/2026) — `catalogo-dez.py`
+⚠️ O deploy `6b149f9a` (desta sessão) saiu de um ramo sem os commits `c8ad0c5`/`8aab092` da dev e apagou do ar os
+links Fromtherm, os Komeco G1, Titanium 02/03/4, Inverter 02, TIV 25/45/65 e o `soComLink`. Restaurado juntando a dev.
+**Regra: antes de publicar o site, `git fetch` + juntar a `dev` e comparar com o que está no ar.**
+- Roda depois de `catalogo.py` e `catalogo-fotos.py`; ajusta cap15 por cima, inclui modelos e nunca apaga link/foto.
+- `cap15Fonte`: "fabricante" nos Komeco G1 à venda (025=20.000, 045=33.000, 060=43.000, 075=54.000, 100=70.000,
+  120=80.000, 17QC=11.945); "estimado" em Fromtherm/Nautilus/Sodramar (75% do nominal até 80.000, 70% acima, na centena).
+- Incluídos com link: Nautilus Terma Titanium 1/5/6/7 e Sodramar TIV 15/75 (tensão "não informada").
+- Exibição: `soComLink` (só modelo com link; foto opcional). 27 com link: 7 Fromtherm FTi, 7 Komeco, 8 Nautilus, 5 Sodramar.
+- Frase do método dos fabricantes no lead de "Como a conta é feita"; `?v=` da calculadora = 1796515200.

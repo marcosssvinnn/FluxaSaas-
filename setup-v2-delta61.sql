@@ -1,0 +1,37 @@
+-- setup-v2-delta61.sql — portal_dados: equipamentos vira ALLOWLIST (2026-12-05)
+-- APLICADO via Management API. Arquivo é só histórico.
+--
+-- Era o último bloco DENYLIST da RPC (`to_jsonb(eq) - 'foto_base64'`): mandava a
+-- linha inteira do equipamento pro navegador de qualquer visitante do portal,
+-- inclusive campos que a UI nem lê (`obs` = possível nota interna, `numero_serie`,
+-- `loja_id`, `piscina_id`, `cliente_id`, `empresa_id`). A regra do projeto é
+-- allowlist, não denylist (ver bloco do delta28 no CLAUDE.md). A UI do portal
+-- (`renderPortal`) usa só tipo/marca/modelo/garantia_vencimento.
+--
+-- Fix: `jsonb_build_object` explícito com os campos que são specs do equipamento
+-- do próprio cliente (seguros): id, tipo, marca, modelo, potencia, data_instalacao,
+-- garantia_meses, garantia_vencimento. Só restringe o que sai — nunca vaza mais.
+-- Mudança RESTRITIVA, sem deploy no app (a UI já lia só esses campos).
+--
+-- Risco na época: baixo (nenhum cliente real no portal ainda — pré-lançamento).
+--
+-- A função inteira foi recriada (CREATE OR REPLACE) idêntica à versão anterior,
+-- trocando APENAS o bloco 'equipamentos'. Definição completa aplicada está no
+-- banco; abaixo só o trecho que mudou, pra referência:
+--
+--   ANTES:
+--     'equipamentos', COALESCE((SELECT jsonb_agg(to_jsonb(eq) - 'foto_base64')
+--                     FROM equipamentos eq
+--                     WHERE eq.empresa_id = v_cli.empresa_id AND eq.cliente_nome = v_cli.nome AND eq.ativo = true), '[]'::jsonb)
+--
+--   DEPOIS:
+--     'equipamentos', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+--                       'id', eq.id, 'tipo', eq.tipo, 'marca', eq.marca, 'modelo', eq.modelo,
+--                       'potencia', eq.potencia, 'data_instalacao', eq.data_instalacao,
+--                       'garantia_meses', eq.garantia_meses, 'garantia_vencimento', eq.garantia_vencimento))
+--                     FROM equipamentos eq
+--                     WHERE eq.empresa_id = v_cli.empresa_id AND eq.cliente_nome = v_cli.nome AND eq.ativo = true), '[]'::jsonb)
+--
+-- NOTA: o bloco 'vistorias' ainda usa to_jsonb(v) (denylist), mas foi auditado
+-- antes como "sem campo interno claro" (delta28) e NÃO estava no escopo deste fix.
+-- Fica para uma decisão futura do Marcos se quiser alinhar também.

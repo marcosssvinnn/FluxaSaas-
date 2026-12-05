@@ -134,7 +134,7 @@
   },
   {
    "nome": "Brusque",
-   "tar": 10
+   "tar": 8
   },
   {
    "nome": "Outra cidade de SC",
@@ -162,6 +162,6 @@
   "fatorCoberta": 0.8,
   "tanquePct": 5
  },
- "soComFoto": true,
- "_soComFoto": "true = a calculadora só indica modelos com foto ou com link de afiliado no catálogo (29/11/2026; link incluído em 05/12/2026). false = usa o catálogo inteiro."
+ "soComLink": true,
+ "_soComLink": "true = a calculadora só indica modelos com link de afiliado no catálogo (pedido do Marcos, 05/12/2026; substitui o antigo soComFoto). A foto é opcional: sem foto, o card sai sem imagem. false = usa o catálogo inteiro."
 }
