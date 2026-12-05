@@ -673,6 +673,22 @@ commit `b8683dd`) feitos e verificados:
 - **PENDENTE (decisão do Marcos):** #10 Izabel — 2 parcelas de R$ 1.070 (= 2.140) num
   total de R$ 2.000 (as parcelas nasceram antes do desconto de 140). Ajustar a 2ª pra
   R$ 930 fecha a conta. NÃO alterado — dinheiro de cliente real, espera o ok.
+  → RESOLVIDO 05/12: Marcos ok, 2ª parcela ajustada pra R$ 930 no banco (parcelas = 2.000).
+
+### Calculadora da Gestão unificada com o motor de preço da IA (05/12/2026, sw v126)
+
+Fechada a pendência "a calculadora da Gestão lê formato antigo + usar o mesmo
+calcularPreco". O motor OFICIAL `calcularPreco(cfg, job)` (idêntico ao da edge function
+`orcamento-ia`) agora vive também em `app.js` e é a **fonte única** de precificação:
+calculadora da Gestão (`_gestaoCalcServico` delega a ele), dica no orçamento
+(`_gestaoHintHtml`) e tabela de preços. Antes a Gestão usava uma conta DIFERENTE
+(cobrava tempo de trajeto como mão de obra + margem no denominador) e dava números bem
+mais altos; agora bate com o agente de IA. `_precCfg()` passou a expor `kmCobrado`.
+Regra: hora=(retirada+Σfixos)/(dias×horas); base=tempoHoras×hora+Σextras;
+preço=(base×(1+margem/100)+km×2×kmCobrado)/(1−taxaCartão/100); mínimo=(base+km×2×custoKm)/…;
+km sem margem; arredonda R$5; material à parte. Verificado em node contra o config real
+da Fluxa: Orleans (tempo 11, km 225, extras 40+50) → **1455 / 1075** ✅ (idêntico à IA),
+e compat com fixos `{nome,valor}` e `{n,v}`.
 
 ---
 

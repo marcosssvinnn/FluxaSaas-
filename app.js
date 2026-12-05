@@ -8382,6 +8382,7 @@ function _precCfg(){
   return {
     retirada:+p.retirada||0, dias:+p.dias||0, horas:+p.horas||0,
     kmPorLitro:kml, precoLitro:pl, desgasteKm:dg, custoKm,
+    kmCobrado:+p.kmCobrado||0,
     velocidade:+p.velocidade||0,
     taxaCartao:+p.taxaCartao||0, imposto:+p.imposto||0, margem:+p.margem||0,
     // Fixos: o banco guarda {n,v} (formato usado também pela IA); telas antigas
@@ -8414,22 +8415,44 @@ function _gestaoCustoHora(c){
   return ((+c.retirada||0)+somaFixos)/denom;
 }
 
-// Custo real + preço mínimo (sem lucro) + preço alvo (com margem) de um serviço.
-//   deslocamento = 2·km·custoKm + (2·km/velocidade)·custoHora   (ida e volta)
-//   custo        = horas·custoHora + deslocamento
-//   mínimo       = custo / (1 − (taxa+imposto)/100)
-//   alvo         = custo / (1 − (taxa+imposto+margem)/100)
+// ── Motor de preço OFICIAL (idêntico ao da edge function orcamento-ia) ──
+// Fonte única de verdade da precificação: a calculadora da Gestão, as dicas no
+// orçamento e o agente de IA usam todos ESTA conta, pra nunca divergirem.
+//   hora   = (retirada + Σfixos) / (dias × horas)
+//   base   = tempoHoras × hora + Σextras
+//   preço  = (base × (1 + margem/100) + kmIda×2 × kmCobrado) / (1 − taxaCartão/100)
+//   mínimo = (base + kmIda×2 × custoKm) / (1 − taxaCartão/100)
+//   arredonda pra cima em R$5; material entra à parte (não precifica).
+// cfg.fixos aceita {n,v} (atual) ou {nome,valor} (tela antiga).
+function calcularPreco(cfg, job){
+  cfg=cfg||{}; job=job||{};
+  const fixos=(cfg.fixos||[]).reduce((a,f)=>a+(+((f&&(f.v!=null?f.v:f.valor))||0)),0);
+  const denom=(+cfg.dias||0)*(+cfg.horas||0);
+  const hora=denom>0?((+cfg.retirada||0)+fixos)/denom:0;
+  const extras=(job.extras||[]).reduce((a,e)=>a+(+((e&&(e.v!=null?e.v:e.valor))||0)),0);
+  const base=(+job.tempoHoras||0)*hora+extras;
+  const kmTotal=(+job.kmIda||0)*2;
+  const divisor=1-(+cfg.taxaCartao||0)/100;
+  const precoRaw=divisor>0?(base*(1+(+cfg.margem||0)/100)+kmTotal*(+cfg.kmCobrado||0))/divisor:0;
+  const minimoRaw=divisor>0?(base+kmTotal*(+cfg.custoKm||0))/divisor:0;
+  return {
+    hora:Math.round(hora*100)/100,
+    base:Math.round(base*100)/100,
+    kmTotal,
+    custo:Math.round((base+kmTotal*(+cfg.custoKm||0))*100)/100, // cru, antes da taxa de cartão
+    minimo:_arredondaCima5(minimoRaw),
+    preco:_arredondaCima5(precoRaw),
+    material:+job.material||0
+  };
+}
+
+// Custo real + mínimo (sem prejuízo) + alvo (com margem) de um serviço.
+// Delega ao motor oficial (calcularPreco) e mantém a forma
+// {custo, minimo, alvo, custoHora} que a Gestão e o orçamento já consomem.
 function _gestaoCalcServico(svc, c){
-  const custoHora=_gestaoCustoHora(c);
-  const km=+svc.km||0, horas=+svc.horas||0;
-  const tempoTrajeto=(+c.velocidade>0)?(2*km/(+c.velocidade)):0;
-  const deslocamento=2*km*(+c.custoKm||0)+tempoTrajeto*custoHora;
-  const custo=horas*custoHora+deslocamento;
-  const fatorMin=1-((+c.taxaCartao||0)+(+c.imposto||0))/100;
-  const fatorAlvo=1-((+c.taxaCartao||0)+(+c.imposto||0)+(+c.margem||0))/100;
-  const minimo=fatorMin>0?custo/fatorMin:custo;
-  const alvo=fatorAlvo>0?custo/fatorAlvo:custo;
-  return { custo, minimo:_arredondaCima5(minimo), alvo:_arredondaCima5(alvo), custoHora };
+  svc=svc||{}; c=c||{};
+  const r=calcularPreco(c, { tempoHoras:+svc.horas||0, kmIda:+svc.km||0, extras:svc.extras||[], material:+svc.material||0 });
+  return { custo:r.custo, minimo:r.minimo, alvo:r.preco, custoHora:r.hora };
 }
 
 // ── Datas (locais, YYYY-MM-DD) ──
