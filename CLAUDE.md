@@ -4331,3 +4331,15 @@ próximo. `CFG.caixa_inicio` (padrão `2026-12`, editável na aba Fluxo de caixa
 `data` de cada item), repasses e despesas. Painel ganhou cartão "Caixa" (este mês/próximo: entra · sai · sobra) e
 "Parceiros". Orçamento ganhou "Responsável no condomínio" (grava no cadastro do cliente). Plano e o que falta:
 `docs/PROXIMOS-PASSOS-caixa-painel.md`.
+
+### Descrições ≤155 + páginas curtas ampliadas (05/12/2026) — `conteudo-dez.py`
+Roda por ÚLTIMO na cadeia do site (depois de `calculadora-seo.py`). Idempotente.
+- Descrição (meta e og) ≤155 caracteres em 17 páginas: serviço + cidade + "Orçamento sem custo" ou preço "a partir de".
+- 6 páginas ampliadas para ~900–1.100 palavras (instalador, não esquenta, motor queimou, código de erro, liga e desliga,
+  troca de areia), com as seções `#encontramos` ("O que a gente costuma encontrar": situação comum → o que fazer, nunca
+  caso real) e `#sozinho-ou-chamar` (nas 3 páginas que tinham `#conferir`, a própria seção virou essa) + 3 FAQs novas
+  cada (FAQPage do JSON-LD refeito a partir do HTML). No instalador também há `#confira-antes` (4 coisas antes de comprar, link pra calculadora).
+- Seção escura (`sec dark`) não tem estilo de `.lead` (texto sai escuro no fundo escuro): o script não põe lead nelas.
+- H1 com `</b>:` (motor, liga e desliga, calculadora): dois-pontos foi pra dentro do `<b>`. Ferramentas de SEO juntam os nós
+  de texto e mostravam "queimou :". Regra: nunca fechar `</b>` antes de pontuação.
+- Home: FAQ "Quanto custa" agora fala em "valores a partir de cada serviço, com material de instalação incluso".
