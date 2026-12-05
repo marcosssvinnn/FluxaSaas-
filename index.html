@@ -439,6 +439,8 @@
     <div class="painel-duas">
       <!-- Próximos recebimentos (renderPainelCaixa) -->
       <div class="painel-bloco" id="painel-caixa-card" style="display:none"></div>
+      <!-- Parceiros que indicaram (renderPainelParceiros) -->
+      <div class="painel-bloco" id="painel-parc-card" style="display:none"></div>
       <!-- Funil resumido (renderPainelCRM) -->
       <div class="painel-bloco" id="painel-crm-card">
         <div class="painel-bloco-hdr"><span class="painel-bloco-tit">Funil de vendas</span><button class="painel-bloco-link" data-act="go" data-a="crm">Abrir funil →</button></div>
@@ -882,6 +884,18 @@
         <div class="fl"><label>Telefone do Cliente</label><input type="tel" id="tel-cli" placeholder="(47) 99999-9999" oninput="upd()"></div>
         <div class="fl"><label>CPF (pessoa física)</label><input type="text" id="cpf-cli" placeholder="000.000.000-00" inputmode="numeric" oninput="upd()"></div>
         <div class="fl"><label>CNPJ (pessoa jurídica)</label><input type="text" id="cnpj-cli" placeholder="00.000.000/0001-00" oninput="upd()"></div>
+        <div class="fl" style="grid-column:1/-1">
+          <details id="orc-resp-box" class="orc-resp-box">
+            <summary>Responsável no condomínio <span id="orc-resp-resumo"></span></summary>
+            <div class="orc-resp-campos">
+              <input type="text" id="orc-resp-nome" oninput="_orcRespResumo()" maxlength="80" placeholder="Nome (ex.: João)">
+              <input type="text" id="orc-resp-cargo" oninput="_orcRespResumo()" maxlength="40" placeholder="Cargo" list="orc-resp-cargos">
+              <datalist id="orc-resp-cargos"><option value="Síndico"><option value="Síndico profissional"><option value="Zelador"><option value="Administradora"><option value="Conselho"></datalist>
+              <input type="tel" id="orc-resp-tel" maxlength="20" placeholder="Telefone (opcional)">
+            </div>
+            <div class="orc-resp-dica">Fica salvo no cadastro do cliente e aparece no envio do relatório.</div>
+          </details>
+        </div>
       </div>
       <div class="row f4">
         <div class="fl">
