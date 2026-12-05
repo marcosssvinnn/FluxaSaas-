@@ -2922,6 +2922,7 @@ function _limparCamposOrc(){
   svcs=[{id:Date.now(),d:'',p:''}];
   ['cli','cli-id','loc','tel-cli','cpf-cli','cnpj-cli','obs','escopo','data-svc','prazo-dias','data-orc','nota-interna','origem-cli','origem-cli-outro','orc-parceiro','pag-parcelas','pag-entrada'].forEach(id=>setV(id,''));
   { const pw=document.getElementById('orc-parceiro-wrap'); if(pw) pw.style.display='none'; }
+  { const _da=document.getElementById('cli-dup-aviso'); if(_da){ _da.style.display='none'; _da.innerHTML=''; } }
   updOrigemCli();
   setV('pag','A combinar'); setV('val','5'); setV('disc-v',''); setV('disc-t','R$');
   setV('orc-loja', lojaAtiva||LOJA_PADRAO_ID);
@@ -7733,6 +7734,7 @@ function _baseClientesUnificada(){
 function mostrarSugestoesCli(val){
   const box=document.getElementById('cli-suggestions'); if(!box) return;
   setV('cli-id',''); // digitou de novo → invalida vínculo de uma sugestão anterior
+  { const _da=document.getElementById('cli-dup-aviso'); if(_da){ _da.style.display='none'; _da.innerHTML=''; } }
   if(!val||val.length<2){ box.style.display='none'; return; }
   const q=val.toLowerCase(); const qd=q.replace(/\D/g,'');
   const lista=_baseClientesUnificada().filter(c=>
@@ -7747,8 +7749,34 @@ function selecionarSugestaoCli(id,nome,end,tel,cnpj){
   // Cliente da base → pré-sugere origem "Já é cliente" (editável)
   if(!gV('origem-cli')) setOrigemCli('Já é cliente');
   document.getElementById('cli-suggestions').style.display='none'; upd();
+  _orcAvisoDuplicados();
 }
 function hideSugCli(){ const b=document.getElementById('cli-suggestions'); if(b) b.style.display='none'; }
+
+// Aviso de orçamentos já existentes do cliente escolhido (evita duplicata).
+// Discreto, não bloqueia: só informa quantos tem, quantos em aberto e o último.
+function _orcAvisoDuplicados(){
+  const box=document.getElementById('cli-dup-aviso'); if(!box) return;
+  const cliId=(gV('cli-id')||'').trim(), nome=(gV('cli')||'').trim();
+  if(!nome){ box.style.display='none'; box.innerHTML=''; return; }
+  const curId=(typeof editId!=='undefined')?editId:null;
+  const nn=_normNome(nome);
+  const list=(todosOrc||[]).filter(o=>{
+    if(curId && o.id===curId) return false;
+    if(cliId && o.cliente_id) return o.cliente_id===cliId;
+    return _normNome(o.cliente||'')===nn;
+  });
+  if(!list.length){ box.style.display='none'; box.innerHTML=''; return; }
+  const abertos=list.filter(o=>o.status==='pendente'||o.status==='vencido');
+  const soma=abertos.reduce((a,o)=>a+(+o.total||0),0);
+  const ult=list.reduce((m,o)=>((+o.numero||0)>(+(m&&m.numero)||0)?o:m), null);
+  const nTxt=list.length===1?'1 orçamento':(list.length+' orçamentos');
+  const abTxt=abertos.length?` · <strong>${abertos.length} em aberto</strong>${soma>0?' ('+brl(soma)+')':''}`:'';
+  const ultTxt=ult?` · último #${esc(String(ult.numero||'').padStart(3,'0'))}`:'';
+  const btn=cliId?`<button type="button" class="cli-dup-btn" onclick="verHistoricoCliente('${esc(cliId)}')">Ver os existentes</button>`:'';
+  box.innerHTML=`<span>⚠️ Este cliente já tem ${nTxt}${abTxt}${ultTxt}.</span>${btn}<button type="button" class="cli-dup-x" onclick="this.parentElement.style.display='none'" aria-label="Fechar">✕</button>`;
+  box.style.display='flex';
+}
 
 function mostrarSugestoesCliOS(val){
   const box=document.getElementById('os-cli-suggestions'); if(!box) return;
@@ -7889,6 +7917,7 @@ function selecionarCliModal(id, nome, end, tel, cnpj, cpf){
     // Cliente da base → pré-sugere origem "Já é cliente" (editável)
     if(!gV('origem-cli')) setOrigemCli('Já é cliente');
     upd();
+    _orcAvisoDuplicados();
   }
   fecharBuscaCli();
 }
