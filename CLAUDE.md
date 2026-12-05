@@ -702,6 +702,27 @@ Não bloqueia nada — só informa, pra evitar criar orçamento repetido. Verifi
 de lógica (5 cenários: com/sem cli-id, acento, cliente novo, editando o próprio, vazio).
 Backlog item B.5 (memória fluxa-backlog-melhorias-2026-10).
 
+### #8 Insights/avisos — auditado + snooze adaptativo (05/12/2026, sw v128)
+
+Auditado o backlog #8 (seção C da memória fluxa-backlog-melhorias, era análise do **v1**):
+a maior parte JÁ está feita no v2 e a memória estava desatualizada. No v2:
+- **Sem toast-spam no boot** (bug C.8 não existe aqui): o boot só chama
+  `_notifAtualizarBadge` (badge silencioso do sino). Não há `fluxa_notif_seen`.
+- **Evento × estado já separado:** alertas DERIVADOS (condição) vivem no sino
+  (`getNotificacoes`/`_notifDerivadosHTML`) e na fila "Precisa de você hoje" do painel;
+  push (evento) é lido de vez. Cada motor em try/catch isolado; badge com throttle de 5s.
+- **Dispensar já é snooze por id** (`LS_NOTIF_DISMISS`), não "marcar lido".
+
+Implementado o resíduo real (C.12 — o ✕ silenciava só 1 dia e nagava todo dia):
+**snooze adaptativo por tipo** (`_NOTIF_SNOOZE_DIAS`): condição estrutural/lenta
+(duplicados, garantia vencendo, retrabalho = 7d; manutenção/cadência = 3d) some por mais
+tempo; fila urgente (follow-up, material em falta, OS atrasada) volta amanhã (1d).
+`_notifDismissAtivo` passou a guardar `{until}` e ainda respeita o formato antigo
+(número = 1 dia). Se a condição some antes, o alerta some sozinho. Verificado por teste de
+lógica (estrutural 7d, urgente 1d, legado 1d). **Ainda em aberto (redesenhos maiores, se
+o Marcos quiser):** C.10 envelhecimento (frio 90d+ sai do pipeline, inadimplência >90d em
+linha única) e C.11 insights por mês com seletor — não auditei se já existem no v2.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos
