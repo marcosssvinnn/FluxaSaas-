@@ -55,7 +55,7 @@
   /* ---------- escolha dos modelos ---------- */
   function escolher(r, e, catalogo, cfg) {
     var col = r.tar < cfg.tarCapacidade15 ? 'cap15' : 'nominal';
-    var comLink = cfg.soComFoto ? catalogo.filter(function (m) { return m.foto; }) : catalogo;   // soComFoto: só indica modelo com foto (config)
+    var comLink = cfg.soComLink ? catalogo.filter(function (m) { return m.link; }) : catalogo;   // soComLink: só indica modelo com link de afiliado (config)
     var marcas = [];
     comLink.forEach(function (m) { if (marcas.indexOf(m.marca) < 0) marcas.push(m.marca); });
     var item = function (m, n) {
@@ -203,10 +203,10 @@
     var m = c.modelo, nome = nomeMaq(c);
     var cap = (c.n > 1 ? c.n + ' × ' + fmt(c.capUnit) : fmt(c.capUnit)) + ' BTU/h' + (c.col === 'cap15' ? ' com ar a 15 °C' : '');
     var horas = c.horas > 0 ? 'Primeiro aquecimento: cerca de ' + fmt(Math.round(c.horas)) + ' h (água partindo de ' + fmt(e0.tAtual) + ' °C)' : 'A água já está na temperatura desejada';
-    return '<article class="maq">' + (i === 0 ? '<span class="maq-selo">Mais indicada</span>' : '') +
-      (m.foto ? '<img src="' + esc(m.foto) + '" alt="' + esc(m.marca + ' ' + m.modelo) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' : '') +
-      '<div class="maq-foto-vazia"' + (m.foto ? ' hidden' : '') + ' aria-hidden="true"><svg class="fx-ic"><use href="/assets/icones-fluxa.svg#i-calor"/></svg></div>' +
-      '<h3>' + esc(nome) + '</h3><p class="maq-cap">' + esc(cap) + ' · ' + esc(m.tensao) + '</p><p class="maq-h">' + esc(horas) + '</p>' +
+    return '<article class="maq">' + (i === 0 ? '<span class="maq-selo"' + (m.foto ? '' : ' style="position:static;align-self:flex-start"') + '>Mais indicada</span>' : '') +   // sem foto: selo acima do nome, não por cima
+      (m.foto ? '<img src="' + esc(m.foto) + '" alt="' + esc(m.marca + ' ' + m.modelo) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' +
+        '<div class="maq-foto-vazia" hidden aria-hidden="true"><svg class="fx-ic"><use href="/assets/icones-fluxa.svg#i-calor"/></svg></div>' : '') +   // sem foto: card sem imagem; o ícone só cobre foto que não carregou
+      '<h3>' + esc(nome) + '</h3><p class="maq-cap">' + esc(cap) + ' · ' + esc(/^n[ãa]o /i.test(m.tensao || '') ? 'tensão ' + m.tensao : m.tensao) + '</p><p class="maq-h">' + esc(horas) + '</p>' +
       (FluxaCalc.avisoEletrico(m, CFG) ? '<p class="maq-aviso">Exige instalação elétrica dedicada; confira com o instalador.</p>' : '') +
       (m.link ? '<a class="btn btn-ghost maq-ml" href="' + esc(m.link) + '" target="_blank" rel="sponsored nofollow noopener" data-modelo="' + esc(nome) + '">Ver preço no Mercado Livre</a>' : '') +
       botaoWa(base + '\nModelo de interesse: ' + nome + '.\nQuero orçamento de instalação.', local + '_modelo', 'Quero que instale pra mim', nome) + '</article>';

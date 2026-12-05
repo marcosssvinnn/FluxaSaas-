@@ -1,71 +1,82 @@
 {
- "atualizado": "2026-11-29",
+ "atualizado": "2026-12-05",
  "modelos": [
   {
    "marca": "Komeco",
-   "modelo": "KOBC 025QC G2",
+   "modelo": "KOBC 025QC G1",
    "nominal": 26000.0,
    "cap15": 19500.0,
    "tensao": "220 V mono",
-   "link": "",
+   "link": "https://meli.la/1SVjjwx",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_658562-MLA80520624949_112024-O.webp",
    "destaque": false,
-   "corrente": 6.8
+   "corrente": null
   },
   {
    "marca": "Komeco",
-   "modelo": "KOBC 045QC G2",
+   "modelo": "KOBC 045QC",
    "nominal": 45000.0,
    "cap15": 33800.0,
    "tensao": "220 V mono",
-   "link": "",
+   "link": "https://meli.la/1dpgVCr",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_775612-MLB111648040603_052026-O.webp",
    "destaque": false,
-   "corrente": 10.7
+   "corrente": null
   },
   {
    "marca": "Komeco",
-   "modelo": "KOBC 60QC G2",
+   "modelo": "KOBC 060QC G1",
    "nominal": 56000.0,
    "cap15": 42000.0,
    "tensao": "220 V mono",
-   "link": "",
+   "link": "https://meli.la/2p9hDUb",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_798045-MLB112921492846_072026-O.webp",
    "destaque": false,
-   "corrente": 14.5
+   "corrente": null
   },
   {
    "marca": "Komeco",
-   "modelo": "KOBC 075QC G2",
+   "modelo": "KOBC 075QC G1",
    "nominal": 72000.0,
    "cap15": 54000.0,
    "tensao": "220 V mono",
-   "link": "",
+   "link": "https://meli.la/2HFb6Qw",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_632614-MLB110886351914_052026-O.webp",
    "destaque": false,
-   "corrente": 18.74
+   "corrente": null
   },
   {
    "marca": "Komeco",
-   "modelo": "KOBC 100QC G2",
+   "modelo": "KOBC 100QC G1",
    "nominal": 96000.0,
    "cap15": 72000.0,
    "tensao": "220 V mono",
-   "link": "",
+   "link": "https://meli.la/2qJPS3z",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_830925-MLB118691823253_102026-O.webp",
    "destaque": false,
-   "corrente": 25.0
+   "corrente": null
   },
   {
    "marca": "Komeco",
-   "modelo": "KOBC 120QC G2",
-   "nominal": 120000.0,
-   "cap15": 90000.0,
+   "modelo": "KOBC 120QC G1",
+   "nominal": 118000.0,
+   "cap15": 88500.0,
    "tensao": "220 V mono",
-   "link": "",
+   "link": "https://meli.la/2riTDwL",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_896333-MLB82251280909_022025-O.webp",
    "destaque": false,
-   "corrente": 33.0
+   "corrente": null
+  },
+  {
+   "marca": "Komeco",
+   "modelo": "KOBC 17QC 5 em 1",
+   "nominal": 17000.0,
+   "cap15": 11945.0,
+   "tensao": "220 V mono",
+   "link": "https://meli.la/2Kd1LzN",
+   "foto": "",
+   "destaque": false,
+   "corrente": 4.13
   },
   {
    "marca": "Komeco",
@@ -407,6 +418,83 @@
    "foto": "",
    "destaque": false,
    "corrente": 15.7
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 02",
+   "nominal": 39324.0,
+   "cap15": 29500.0,
+   "tensao": "220 V mono",
+   "link": "https://meli.la/22bQDNT",
+   "foto": "",
+   "destaque": false,
+   "corrente": null
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 03",
+   "nominal": 48537.0,
+   "cap15": 36400.0,
+   "tensao": "220 V mono",
+   "link": "https://meli.la/2STcw6Z",
+   "foto": "",
+   "destaque": false,
+   "corrente": null
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 4",
+   "nominal": 66024.0,
+   "cap15": 49500.0,
+   "tensao": "220 V mono",
+   "link": "https://meli.la/1cmHnER",
+   "foto": "",
+   "destaque": false,
+   "corrente": 14.5
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Inverter 02",
+   "nominal": 38064.0,
+   "cap15": 28500.0,
+   "tensao": "220 V mono",
+   "link": "https://meli.la/1SQQdqp",
+   "foto": "",
+   "destaque": false,
+   "corrente": 8.4
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "TIV 25",
+   "nominal": 25000.0,
+   "cap15": 18750.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/1GLyBhc",
+   "foto": "",
+   "destaque": false,
+   "corrente": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "TIV 45",
+   "nominal": 45000.0,
+   "cap15": 33750.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/2sg4yjM",
+   "foto": "",
+   "destaque": false,
+   "corrente": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "TIV 65",
+   "nominal": 61000.0,
+   "cap15": 45750.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/2hP9jZA",
+   "foto": "",
+   "destaque": false,
+   "corrente": null
   }
  ]
 }

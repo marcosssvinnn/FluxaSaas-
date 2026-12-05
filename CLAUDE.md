@@ -4216,6 +4216,20 @@ o teste usou imagem simulada.
 - `catalogo.py` agora preserva o `link` que já está no JSON quando a planilha vier sem link (casa marca + modelo).
 - `calculadora-config.json`: Brusque `tar` 10 → 8 (interior). 8x4x1,4 aberta com capa ano inteiro 28 °C:
   Itapema 58.300 → Brusque 59.800 BTU/h; os dois indicam FTi-105 com "Ver preço no Mercado Livre".
+
+### Catálogo com Komeco G1, Nautilus Titanium/Inverter e Sodramar TIV + regra "só com link" (05/12/2026)
+- `calculadora-config.json`: `soComFoto` saiu, entrou `soComLink: true` (só indica modelo com link de afiliado; foto
+  opcional — card sem foto sai sem imagem, selo "Mais indicada" acima do nome). Continua no máximo 3 cards (1 por marca).
+- Catálogo (45 modelos, 21 com link): saíram os 6 Komeco KOBC …QC G2 (não estão à venda); entraram KOBC 025QC G1,
+  045QC, 060QC G1, 075QC G1, 100QC G1, 120QC G1 (fotos dos G2 equivalentes) e KOBC 17QC 5 em 1; Nautilus Terma
+  Titanium 02/03/4 e Terma Inverter 02; Sodramar TIV 25/45/65 (tensão "não informada" → card mostra "tensão não
+  informada"). cap15 = 75% do nominal (17QC: 11.945 do anúncio). Links = conta de afiliado MARCOSSVINN.
+- `catalogo.py`: além de manter o link, mantém modelos COM link que estão no JSON mas não na planilha (avisa quais).
+  ⚠️ A planilha ainda tem os G2: se rodar o script com ela, os G2 voltam sem link (não aparecem, por causa do
+  soComLink). Ideal: atualizar a planilha.
+- Testes (Itapema, aberta, ano inteiro, 28 °C): 8x4x1,4 com capa = 58.300 → Komeco KOBC 100QC G1 e Fromtherm FTi-105
+  (Nautilus/Sodramar não têm modelo único que chegue); 6x3x1,4 com capa = 32.800 → Sodramar TIV 45, KOBC 045QC, FTi-45
+  (os de 25 mil dão só ~19 mil BTU/h com ar a 15 °C); 12x6x1,5 sem capa = 169.100 → 2× KOBC 120QC G1 e 2× FTi-125.
 ## Sessão 2026-12-03 — bugs de orçamento + Parceiros/bonificação + "aguardando" + Google Agenda (branch `claude/correcoes-e-parceiros`)
 
 Pedido do Marcos: arrumar os bugs antes de mexer na parte de orçamento por IA. sw `v114→v115`.

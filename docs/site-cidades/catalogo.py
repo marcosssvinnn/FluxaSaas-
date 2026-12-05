@@ -37,8 +37,9 @@ def bool_(v):
 saida = os.path.join(SITE, 'assets', 'catalogo-bombas.json')
 # link já preenchido no JSON (à mão ou por catalogo-fotos.py) não se perde se a planilha vier sem link (05/12/2026)
 _chave = lambda marca, modelo: (str(marca).strip().lower(), re.sub(r'\s+', ' ', str(modelo).strip().lower()))
-try: _links_antigos = {_chave(m['marca'], m['modelo']): m.get('link', '') for m in json.load(open(saida, encoding='utf-8'))['modelos']}
-except (OSError, ValueError, KeyError): _links_antigos = {}
+try: _antigos = json.load(open(saida, encoding='utf-8'))['modelos']
+except (OSError, ValueError, KeyError): _antigos = []
+_links_antigos = {_chave(m['marca'], m['modelo']): m.get('link', '') for m in _antigos}
 modelos, faltando = [], []
 for r in linhas():
     d = {COLS[k]: r.get(k) for k in COLS}
@@ -52,6 +53,12 @@ for r in linhas():
         if m[k] and not m[k].startswith('https://'): raise SystemExit(f'{k} precisa começar com https:// em {m["marca"]} {m["modelo"]}')
     if not m['link']: faltando.append(m['marca'] + ' ' + m['modelo'])
     modelos.append(m)
-json.dump({'atualizado': '2026-11-29', 'modelos': modelos}, open(saida, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+# modelo que está no JSON com link mas não na planilha (incluído à mão, ex.: Sodramar em 05/12/2026) continua no catálogo
+_na_planilha = {_chave(m['marca'], m['modelo']) for m in modelos}
+mantidos = [m for m in _antigos if m.get('link') and _chave(m['marca'], m['modelo']) not in _na_planilha]
+modelos += mantidos
+import datetime
+json.dump({'atualizado': datetime.date.today().isoformat(), 'modelos': modelos}, open(saida, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(len(modelos), 'modelos ·', len(modelos) - len(faltando), 'com link de afiliado (só esses aparecem na calculadora)')
 if faltando: print('sem link:', ', '.join(faltando))
+if mantidos: print('mantidos do JSON (não estão na planilha, conferir se ainda valem):', ', '.join(m['marca'] + ' ' + m['modelo'] for m in mantidos))

@@ -162,6 +162,6 @@
   "fatorCoberta": 0.8,
   "tanquePct": 5
  },
- "soComFoto": true,
- "_soComFoto": "true = a calculadora só indica modelos com foto no catálogo (pedido do Marcos, 29/11/2026). false = volta a usar os 37."
+ "soComLink": true,
+ "_soComLink": "true = a calculadora só indica modelos com link de afiliado no catálogo (pedido do Marcos, 05/12/2026; substitui o antigo soComFoto). A foto é opcional: sem foto, o card sai sem imagem. false = usa o catálogo inteiro."
 }
