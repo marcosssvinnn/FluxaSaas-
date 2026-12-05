@@ -738,11 +738,37 @@ mostrando o grande pendente na coluna de negociação + follow-up (`_crmEsfriand
 - A.3 (registro de andamento em 1 toque + motivo ao recusar) = **já existe no v2**: CRM
   com `proximo_contato`/`crm_notas`/`motivo_perda` (delta19) e board com perda+motivo.
 
-### #9 Portal prontuário + plano de manutenção — NÃO implementado (espera decisão do Marcos)
+### #9 Portal prontuário + plano de manutenção — ✅ IMPLEMENTADO (05/12, flag `portal_historico`, sw v130)
 
-Único item do backlog "implementar tudo" que ficou de fora, de propósito. Investigado a
-fundo nesta sessão (05/12), mas **não construído sozinho** porque é a interseção de dois
-riscos que não se decidem na ausência do Marcos:
+Decisão do Marcos: **plano = (A) agenda de visitas** (expor o recorrente, não contrato
+pago) + **prontuário = linha do tempo com fotos antes/depois** (datas + o que foi feito +
+fotos; **sem** observação técnica). Entregue atrás da flag `portal_historico` (ligada só
+na Fluxa `1b2b5a31-…`; default off = portal das outras empresas inalterado).
+
+- **RPC `setup-v2-delta62.sql`** (aditivo, allowlist): bloco novo `agendamentos` (planos
+  recorrentes ativos do cliente — id/local/tipo/periodicidade/dia_semana/horario/
+  data_inicio/data_fim/tecnico; casado por nome) + expõe SÓ a flag `portal_historico`
+  (não `config.flags` inteiro) via `config.portal_historico`. Verificado: função executa,
+  flag flui como `true` pra Fluxa, demais flags intactas.
+- **App (`renderPortal`, flag-gated por `econf.portal_historico===true`):** seção nova
+  🗓️ "Seu Plano de Manutenção" (lista os agendamentos recorrentes) + a seção de histórico
+  vira 📖 "Linha do Tempo" com miniaturas antes/depois (`_portalFotoThumb` só aceita
+  url http(s)/data:image, esc no atributo) e até 20 serviços. Com flag off, cai no
+  histórico simples de sempre (5 itens). Helpers novos: `_portalDiaSemana`/
+  `_portalPeriodicidade`/`_portalDataBR`/`_portalFotoThumb`. index.html: `#portal-sec-plano`.
+  styles.css: `.portal-plano-*`/`.portal-tl-*` (CSS de tela, fora do @media print).
+- **Allowlist respeitada:** fotos antes/depois só vêm de OS com `relatorio_enviado_em`
+  (gate condicional que já existia); OS sem relatório revisado aparece na timeline só com
+  data + serviços, sem foto. `obs_tecnica` NÃO é renderizada na timeline.
+- Verificado por teste de lógica (20 casos: dia_semana 0=Domingo, periodicidade, data BR,
+  thumb bloqueando `javascript:` e escapando aspas, fotos normalizadas, e o gate de
+  allowlist: OS sem relatório → sem foto na timeline) + sintaxe. **Falta só o clique-teste
+  visual logado:** o cliente-piloto da Fluxa no portal tem 0 OS/agenda/equipamento hoje,
+  então as seções aparecem vazias até haver dado real; a estrutura/segurança está validada.
+
+---
+
+#### (histórico) Antes de implementar, #9 estava pendente de scoping pelos dois riscos:
 1. **Público + mexe na RPC auditada `portal_dados`** — a função com histórico de
    vazamento e a regra dura "allowlist, não denylist". Um *prontuário* por equipamento
    exigiria ligar OS/vistorias→equipamento e **expor esse histórico publicamente** — nova

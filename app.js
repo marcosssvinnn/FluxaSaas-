@@ -10315,6 +10315,29 @@ function verRelatorioPortalOS(osId){
   imprimirDoc('ros');
 }
 
+// Helpers do portal (prontuário/plano) — puros, sem dependência de CFG.
+function _portalDiaSemana(n){
+  const d=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+  return (n===0||n)&&d[n]!==undefined?d[n]:'';
+}
+function _portalPeriodicidade(p){
+  const m={semanal:'Semanal',quinzenal:'Quinzenal',mensal:'Mensal',bimestral:'Bimestral',trimestral:'Trimestral',semestral:'Semestral',anual:'Anual'};
+  if(!p) return '';
+  return m[String(p).toLowerCase()] || (String(p).charAt(0).toUpperCase()+String(p).slice(1));
+}
+function _portalDataBR(s){
+  if(!s) return '';
+  try{ const d=new Date((''+s).length<=10?(s+'T12:00:00'):s); return isNaN(d)?(''+s):d.toLocaleDateString('pt-BR'); }
+  catch(e){ return ''+s; }
+}
+// Miniatura de foto no portal. Só renderiza URLs seguras (http(s) ou data:image);
+// esc() protege o atributo. Abre a imagem cheia em nova aba.
+function _portalFotoThumb(url){
+  if(!url || !/^(https?:|data:image\/)/i.test(url)) return '';
+  const u=esc(url);
+  return `<a href="${u}" target="_blank" rel="noopener" class="portal-tl-thumb"><img src="${u}" alt="foto" loading="lazy"></a>`;
+}
+
 async function renderPortal(bundle){
   // Aceita o pacote da RPC (portal_dados) ou, por compat, só o cliente.
   const b = (bundle && bundle.cliente) ? bundle : (portalDados || {cliente:bundle});
@@ -10324,6 +10347,9 @@ async function renderPortal(bundle){
 
   // v2: branding vem da empresa do pacote (portal é público, sem CFG carregado).
   const econf = (b.empresa && b.empresa.config) || {};
+  // Flag portal_historico (exposta pela RPC portal_dados como config.portal_historico):
+  // liga o Plano de Manutenção (agenda) + a linha do tempo com fotos antes/depois.
+  const histOn = econf.portal_historico === true;
   document.getElementById('portal-empresa-nome').textContent = econf.appName || econf.nome || (b.empresa&&b.empresa.nome) || '';
   document.getElementById('portal-empresa-sub').textContent = econf.sub || '';
   const logo=document.getElementById('portal-logo');
@@ -10349,24 +10375,72 @@ async function renderPortal(bundle){
       </div>`;
   }
 
+  // Plano de manutenção (agenda de visitas) — só com flag portal_historico.
+  // Mostra os planos recorrentes ativos do cliente (periodicidade/dia/horário).
+  const secPlano=document.getElementById('portal-sec-plano');
+  if(secPlano){
+    const planos = histOn && Array.isArray(b.agendamentos) ? b.agendamentos : [];
+    if(planos.length){
+      secPlano.style.display='block';
+      document.getElementById('portal-plano-lista').innerHTML=planos.map(a=>{
+        const per=_portalPeriodicidade(a.periodicidade);
+        const quando=[_portalDiaSemana(a.dia_semana), a.horario?('às '+a.horario):''].filter(Boolean).join(' ');
+        const desde=a.data_inicio?('desde '+_portalDataBR(a.data_inicio)):'';
+        return `<div class="portal-plano-item">
+          <div class="portal-plano-ic">🔁</div>
+          <div class="portal-plano-info">
+            <div class="portal-plano-tipo">${esc(a.tipo_servico||'Manutenção')}${per?' · '+per:''}</div>
+            ${quando?`<div class="portal-plano-quando">${esc(quando)}</div>`:''}
+            ${a.local_servico?`<div class="portal-plano-local">📍 ${esc(a.local_servico)}</div>`:''}
+            ${desde?`<div class="portal-plano-desde">${esc(desde)}${a.tecnico?' · 👤 '+esc(a.tecnico):''}</div>`:(a.tecnico?`<div class="portal-plano-desde">👤 ${esc(a.tecnico)}</div>`:'')}
+          </div>
+        </div>`;
+      }).join('');
+    } else { secPlano.style.display='none'; }
+  }
+
   // Histórico de OS
-  const concluidas=osCliente.filter(o=>o.status==='concluido').sort((a,b)=>new Date(b.data_criacao)-new Date(a.data_criacao)).slice(0,5);
+  const concluidas=osCliente.filter(o=>o.status==='concluido').sort((a,b)=>new Date(b.data_criacao)-new Date(a.data_criacao)).slice(0, histOn?20:5);
   const secOS=document.getElementById('portal-sec-os');
   if(concluidas.length){
     secOS.style.display='block';
+    const secTitle=secOS.querySelector('.portal-section-title');
     // Botão "Ver relatório" (Tarefa 3i.8, 19/08) — só quando
     // relatorio_enviado_em existe: portal_dados() só revela o CONTEÚDO do
     // relatório (checklist/materiais/obs/fotos) depois da revisão manual;
     // antes disso o portal não tem com o que montar o documento mesmo que
     // quisesse (allowlist condicional na própria RPC, não só aqui na UI).
-    document.getElementById('portal-os-lista').innerHTML=concluidas.map(o=>`
-      <div class="portal-os-item">
-        <div class="portal-os-data">${o.data_servico?new Date(o.data_servico+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</div>
-        <div class="portal-os-desc">${esc((o.servicos||[]).join(', ')||'Serviço')}</div>
-        ${o.relatorio_enviado_em
-          ?`<button class="tb" style="font-size:11px" onclick="verRelatorioPortalOS('${o.id}')">📄 Relatório</button>`
-          :`<span class="os-badge os-concluido">✅</span>`}
-      </div>`).join('');
+    if(histOn){
+      // Linha do tempo (prontuário) com fotos antes/depois — sem obs técnica.
+      if(secTitle) secTitle.textContent='📖 Linha do Tempo';
+      document.getElementById('portal-os-lista').innerHTML=
+        '<div class="portal-tl">'+concluidas.map(o=>{
+          const fot=_osFotosNormalizar(o.fotos);
+          const temFotos=fot.antes.length||fot.depois.length;
+          return `<div class="portal-tl-item">
+            <div class="portal-tl-dot"></div>
+            <div class="portal-tl-body">
+              <div class="portal-tl-data">${o.data_servico?new Date(o.data_servico+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</div>
+              <div class="portal-tl-desc">${esc((o.servicos||[]).join(', ')||'Serviço')}</div>
+              ${temFotos?`<div class="portal-tl-fotos">
+                ${fot.antes.length?`<div class="portal-tl-fg"><div class="portal-tl-fglbl">Antes</div><div class="portal-tl-thumbs">${fot.antes.map(_portalFotoThumb).join('')}</div></div>`:''}
+                ${fot.depois.length?`<div class="portal-tl-fg"><div class="portal-tl-fglbl">Depois</div><div class="portal-tl-thumbs">${fot.depois.map(_portalFotoThumb).join('')}</div></div>`:''}
+              </div>`:''}
+              ${o.relatorio_enviado_em?`<button class="tb" style="font-size:11px;margin-top:6px" onclick="verRelatorioPortalOS('${o.id}')">📄 Ver relatório completo</button>`:''}
+            </div>
+          </div>`;
+        }).join('')+'</div>';
+    } else {
+      if(secTitle) secTitle.textContent='🔧 Histórico de Serviços';
+      document.getElementById('portal-os-lista').innerHTML=concluidas.map(o=>`
+        <div class="portal-os-item">
+          <div class="portal-os-data">${o.data_servico?new Date(o.data_servico+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</div>
+          <div class="portal-os-desc">${esc((o.servicos||[]).join(', ')||'Serviço')}</div>
+          ${o.relatorio_enviado_em
+            ?`<button class="tb" style="font-size:11px" onclick="verRelatorioPortalOS('${o.id}')">📄 Relatório</button>`
+            :`<span class="os-badge os-concluido">✅</span>`}
+        </div>`).join('');
+    }
   }
 
   // Orçamentos pendentes — do pacote (sem query direta)
