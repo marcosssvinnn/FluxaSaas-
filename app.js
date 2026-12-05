@@ -19918,13 +19918,25 @@ function renderPainelCadencia(){
 // um evento que aconteceu, é uma CONDIÇÃO — some quando o dado muda e volta
 // se a condição voltar. Push é o contrário (evento), e continua lido de vez.
 const LS_NOTIF_DISMISS='fluxa_notif_dismiss';
+// Quanto tempo o ✕ silencia cada alerta. Condição estrutural/lenta (duplicados,
+// garantia vencendo, retrabalho) nagava TODO dia — agora some por mais tempo;
+// a fila urgente (follow-up, material em falta, OS atrasada) volta amanhã.
+// Se a condição some antes, o alerta some sozinho (é CONDIÇÃO, não evento).
+const _NOTIF_SNOOZE_DIAS={ 'clientes-duplicados':7, 'garantias-vencendo':7, 'retrabalho':7, 'manut-preventiva':3, 'crm-cadencia':3 };
+function _notifSnoozeDias(id){ return _NOTIF_SNOOZE_DIAS[id]||1; }
 function _notifDismissLer(){ try{ return JSON.parse(ls(LS_NOTIF_DISMISS)||'{}'); }catch(e){ return {}; } }
-function _notifDismissAtivo(id){ const t=_notifDismissLer()[id]; return !!t && (Date.now()-t)<86400000; }
+function _notifDismissAtivo(id){
+  const t=_notifDismissLer()[id]; if(!t) return false;
+  // Legado: valor era só um timestamp (snooze fixo de 1 dia). Novo: {until}.
+  if(typeof t==='number') return (Date.now()-t)<86400000;
+  return !!t.until && Date.now()<t.until;
+}
 function notifDispensar(id, ev){
   if(ev) ev.stopPropagation();
-  const m=_notifDismissLer(); m[id]=Date.now();
+  const dias=_notifSnoozeDias(id);
+  const m=_notifDismissLer(); m[id]={until:Date.now()+dias*86400000};
   try{ lsSet(LS_NOTIF_DISMISS, JSON.stringify(m)); }catch(e){ console.warn('[notifDismiss]', e?.message||e); }
-  toast('Ok, não aviso de novo por hoje');
+  toast(dias>1?`Ok, não aviso de novo por ${dias} dias`:'Ok, não aviso de novo por hoje');
   if(typeof renderNotificacoes==='function') renderNotificacoes();
 }
 // Cada bloco com try/catch próprio: erro num motor não pode apagar os avisos
@@ -20047,7 +20059,7 @@ function _notifDerivadosHTML(){
       </div>
       <div class="notif-derivado-acts">
         <button class="tb g" onclick="closeNotificacoes();${n.fn}">${esc(n.acao)}</button>
-        <button class="tb d" onclick="notifDispensar('${n.id}',event)" title="Dispensar por hoje">✕</button>
+        <button class="tb d" onclick="notifDispensar('${n.id}',event)" title="${_notifSnoozeDias(n.id)>1?('Dispensar por '+_notifSnoozeDias(n.id)+' dias'):'Dispensar por hoje'}">✕</button>
       </div>
     </div>`).join('');
   return {html, qtd:itens.length};
