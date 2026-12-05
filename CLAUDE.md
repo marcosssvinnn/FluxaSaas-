@@ -738,6 +738,39 @@ mostrando o grande pendente na coluna de negociação + follow-up (`_crmEsfriand
 - A.3 (registro de andamento em 1 toque + motivo ao recusar) = **já existe no v2**: CRM
   com `proximo_contato`/`crm_notas`/`motivo_perda` (delta19) e board com perda+motivo.
 
+### #9 Portal prontuário + plano de manutenção — NÃO implementado (espera decisão do Marcos)
+
+Único item do backlog "implementar tudo" que ficou de fora, de propósito. Investigado a
+fundo nesta sessão (05/12), mas **não construído sozinho** porque é a interseção de dois
+riscos que não se decidem na ausência do Marcos:
+1. **Público + mexe na RPC auditada `portal_dados`** — a função com histórico de
+   vazamento e a regra dura "allowlist, não denylist". Um *prontuário* por equipamento
+   exigiria ligar OS/vistorias→equipamento e **expor esse histórico publicamente** — nova
+   superfície de dados na RPC mais sensível do sistema.
+2. **Precisa de decisão de produto só do Marcos:** o que o cliente deve ver num histórico
+   de equipamento; e se "plano de manutenção" é **contrato recorrente pago** (com
+   termos/preço à mostra) ou só a **agenda de visitas** — que já é modelada internamente
+   por `locais_vistoria`/`agendamentos`.
+
+Estado atual do portal (já existe, via allowlist): lista de equipamentos c/ garantia,
+histórico de OS concluídas (relatório só após revisão manual — allowlist condicional),
+orçamentos pendentes (aprovar/recusar + assinatura), parcelas/Pix, próxima visita.
+
+**Achado para o Marcos confirmar (não alterei — era decisão auditada):** o bloco
+`equipamentos` de `portal_dados` ainda é **denylist** (`to_jsonb(eq) - 'foto_base64'`),
+diferente do resto da RPC que é allowlist explícita. A UI do portal lê só
+`tipo/marca/modelo/garantia_vencimento`, mas a RPC manda a linha toda — inclusive `obs`
+(possível nota interna), `numero_serie`, `data_instalacao`, `loja_id`, `piscina_id`,
+`cliente_id`, `empresa_id`. Risco real hoje = baixo (sem cliente real no portal). Fix
+seria trocar por `jsonb_build_object` com os campos usados — restringe, nunca vaza — mas
+uma auditoria anterior deixou equipamento como denylist de propósito ("sem campo interno
+claro"), então deixo a decisão com ele.
+
+Resumo da sessão 05/12: #1 (calculadora unificada), #2 (duplicados), #3 (PWA, já estava),
+#8 (snooze adaptativo), #10 (grande não vence) — todos no ar (sw v126→v129). #9 pendente
+de scoping. Itens que só o Marcos testa seguem abertos: #4 áudio logado, #5 "Serviço
+feito" ponta a ponta, #6 fiscal NFS-e (.pfx + CPF tomador), #7 Opção A clique-teste.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos
