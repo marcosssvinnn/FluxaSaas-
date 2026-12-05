@@ -1,0 +1,46 @@
+-- setup-v2-delta62.sql — portal_dados: agenda de visitas + flag portal_historico (2026-12-05)
+-- APLICADO via Management API. Arquivo é só histórico.
+--
+-- Feature #9 (portal prontuário + plano de manutenção). Decisão do Marcos:
+--   plano = (A) agenda de visitas; prontuário = linha do tempo com fotos antes/depois.
+--
+-- Duas adições ADITIVAS à RPC (recriada com CREATE OR REPLACE, allowlist mantida):
+--
+-- 1) config.portal_historico — expõe SÓ essa flag (não config.flags inteiro) pra UI
+--    do portal poder ligar/desligar a feature por empresa, sem vazar as outras flags
+--    internas (gestao/auth_perfil/login_simples/etc). No empresa->config:
+--      'portal_historico', e.config->'flags'->'portal_historico'
+--    jsonb_strip_nulls dropa quando a flag não existe (fica ausente no pacote).
+--
+-- 2) bloco 'agendamentos' NOVO (allowlist explícita) — os planos recorrentes ATIVOS
+--    do cliente, casados por nome (agendamentos não tem cliente_id):
+--      id, local_servico, tipo_servico, periodicidade, dia_semana, horario,
+--      data_inicio, data_fim, tecnico
+--    Fora de propósito (internos): empresa_id, loja_id, local_id, obs, cliente,
+--    data_criacao, ativo.
+--    WHERE empresa_id = cliente.empresa_id AND ativo = true AND cliente = cliente.nome
+--
+-- Fotos antes/depois da linha do tempo NÃO precisaram de mudança na RPC: já vêm do
+-- bloco 'ordens_servico' (campo fotos) que só é revelado quando relatorio_enviado_em
+-- IS NOT NULL (allowlist condicional que já existia). OS sem relatório revisado
+-- aparece na timeline só com data + serviços, sem foto. obs_tecnica NÃO é renderizada
+-- na timeline (decisão do Marcos: sem observação técnica), embora continue no pacote
+-- pro botão "Ver relatório completo" (documento que o cliente já recebia).
+--
+-- Flag ligada só na Fluxa (1b2b5a31-6af9-4a9e-b888-e41091f958f7):
+--   update empresas set config = jsonb_set(config,'{flags,portal_historico}','true',true)
+--   where id = '1b2b5a31-...';
+--
+-- Definição completa aplicada está no banco. Trechos que mudaram (ref.):
+--
+--   empresa->config, última linha do jsonb_build_object:
+--     'portal_historico', e.config->'flags'->'portal_historico'
+--
+--   bloco novo entre 'ordens_servico' e 'vistorias':
+--     'agendamentos', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+--                     'id', a.id, 'local_servico', a.local_servico, 'tipo_servico', a.tipo_servico,
+--                     'periodicidade', a.periodicidade, 'dia_semana', a.dia_semana,
+--                     'horario', a.horario, 'data_inicio', a.data_inicio, 'data_fim', a.data_fim,
+--                     'tecnico', a.tecnico))
+--                   FROM agendamentos a
+--                   WHERE a.empresa_id = v_cli.empresa_id AND a.ativo = true AND a.cliente = v_cli.nome), '[]'::jsonb),
