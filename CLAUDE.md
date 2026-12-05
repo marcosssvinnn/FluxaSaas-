@@ -4436,3 +4436,4 @@ links Fromtherm, os Komeco G1, Titanium 02/03/4, Inverter 02, TIV 25/45/65 e o `
 - Incluídos com link: Nautilus Terma Titanium 1/5/6/7 e Sodramar TIV 15/75 (tensão "não informada").
 - Exibição: `soComLink` (só modelo com link; foto opcional). 27 com link: 7 Fromtherm FTi, 7 Komeco, 8 Nautilus, 5 Sodramar.
 - Frase do método dos fabricantes no lead de "Como a conta é feita"; `?v=` da calculadora = 1796515200.
+- **Publicado em 05/12/2026 (deploy `6b14a1378aab1d8b590898fd`)** já com a dev junta: 27 modelos com link conferidos no ar, catálogo/config/calculadora.js idênticos ao repo.
