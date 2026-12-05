@@ -4241,3 +4241,10 @@ O toast "Serviço finalizado — relatório pendente" aparecia mesmo assim (vem 
 pra "agendada" ao recarregar. Agora tudo que o envio usa é copiado antes (`_ckIn/_ckOut`), e `checkin_time` só vai
 quando houve check-in. OS #1278 marcada concluída direto no banco (Marcos tentou 4x). Testado com e sem check-in.
 **Regra:** em função que zera estado global no fim, nunca ler esse estado depois de um `await`.
+
+### Caixa a partir de dez/2026 + entradas × saídas + Painel com caixa e parceiros + responsável no orçamento (04/12 23h, sw v124)
+Pedido do Marcos: o caixa só importa de dezembro em diante; quer saber o que entra e o que sai neste mês e no
+próximo. `CFG.caixa_inicio` (padrão `2026-12`, editável na aba Fluxo de caixa). Saídas = `custos_servico` (pela
+`data` de cada item), repasses e despesas. Painel ganhou cartão "Caixa" (este mês/próximo: entra · sai · sobra) e
+"Parceiros". Orçamento ganhou "Responsável no condomínio" (grava no cadastro do cliente). Plano e o que falta:
+`docs/PROXIMOS-PASSOS-caixa-painel.md`.

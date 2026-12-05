@@ -53,5 +53,13 @@ fora do caixa.
 - [ ] Testar com Playwright (`/tmp/pwt/tour.py`, sem banco) em 390 e 1366 px, `node --check app.js`,
       atualizar CLAUDE.md, subir sw, PR.
 
-## Situação desta lista
-O Claude marca aqui o que já foi feito (commits na `dev`).
+## Situação desta lista (04/12 23h, commit desta data, sw v124)
+FEITO: caixa a partir de `CFG.caixa_inicio` (padrão 2026-12, campo "Contando a partir de" na aba Fluxo de caixa,
+`_cxInicio/_cxOrcConta/_cxRecConta/cxSetInicio`); `_cxResumo` com saídas (custos pela data de cada item,
+repasses, despesas) → `tSaiu/tVaiSair/sobra`; aba Fluxo de caixa com Entradas × Saídas, sobra prevista,
+mês seguinte e lista "Saídas do mês"; Painel com cartão "Caixa" (este mês e próximo: entra/sai/sobra) +
+próximos recebimentos, e cartão "Parceiros" (`renderPainelParceiros`); formulário de orçamento com
+"Responsável no condomínio" (`_orcRespSync/_orcRespSalvarNoCliente`, grava no cadastro do cliente).
+FALTA: (1) no modal de custos, escolher a DATA do gasto (hoje grava sempre hoje — boleto pra mês que vem
+cai errado); (2) `resumo_manha` (SQL) ainda soma atrasados antigos (antes de dezembro); (3) #10 Izabel:
+parcelas somam R$ 2.140 e o total é R$ 2.000 — perguntar ao Marcos se ajusta a 2ª parcela pra R$ 930.
