@@ -12689,15 +12689,19 @@ function _fazerCheckoutConfirmado(){
     // Fotos sobem pro Storage ANTES (a linha guarda só o link). Antes iam em
     // base64 cru no update (MBs) — o update falhava calado e a OS ficava sem
     // as fotos no banco, perdendo o histórico/garantia.
+    // Tudo que o envio precisa é copiado AGORA: logo abaixo checkinAt/osCheckinId
+    // são zerados, e o envio roda depois do upload das fotos (await). Antes ele
+    // lia checkinAt já nulo → quebrava antes de gravar e a OS nunca ficava
+    // "concluída" no banco (e sem check-in nenhum quebrava sempre).
     const _idCk=osCheckinId, _dados={...dadosPreenchidos};
+    const _ckIn=checkinAt?checkinAt.toISOString():null, _ckOut=checkout.toISOString();
     (async()=>{
       try{ _dados.fotos=await _osFotosParaStorage(dadosPreenchidos.fotos, _idCk); }
       catch(ef){ console.warn('[checkout OS fotos]', ef?.message||ef); }
       // checkin_time/checkout_time são os nomes reais das colunas no banco
-      const r=await dbUpdate('ordens_servico', {
-        checkin_time:checkinAt.toISOString(), checkout_time:checkout.toISOString(),
-        duracao_min:duracaoMin, status:'concluido', ..._dados
-      }, 'id', _idCk).catch(e=>({error:e}));
+      const payload={ checkout_time:_ckOut, duracao_min:duracaoMin, status:'concluido', ..._dados };
+      if(_ckIn) payload.checkin_time=_ckIn;
+      const r=await dbUpdate('ordens_servico', payload, 'id', _idCk).catch(e=>({error:e}));
       if(r?.error){
         console.warn('[checkout OS] sync falhou:', r.error?.message||r.error);
         // Marca pra reenviar (mesmo caminho das OS editadas offline) e avisa.
@@ -12724,7 +12728,7 @@ function _fazerCheckoutConfirmado(){
   // Se era OS de agendamento recorrente, gera a próxima ocorrência automaticamente
   if(_osConcl?.agendamento_id) _gerarProximaOSdoAg(_osConcl.agendamento_id, _osConcl.data_servico).catch(e=>console.warn('[nextOS]',e?.message||e));
   checkinAt=null; osCheckinId=null; _checkoutEmAndamento=false;
-  toast(`✅ Check-out! OS concluída · ${duracaoMin} min`);
+  toast(duracaoMin!=null?`✅ OS concluída · ${duracaoMin} min`:'✅ OS concluída');
 }
 
 // ══════════════════════════════════════════════════

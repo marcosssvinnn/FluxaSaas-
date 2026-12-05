@@ -4232,3 +4232,12 @@ Pedido do Marcos: sem pagar API, ele abre um projeto separado no Claude (com o c
   próximos recebimentos, funil resumido; "Vendas do mês" embaixo. Histórico: 1 botão de próximo passo
   (`_orcAcaoPrincipal`) + menu ⋯ (`orcMenu`, bottom sheet no celular); no celular vira cartões. Funil: filtros em
   chips (período e tipo de cliente), resumo compacto.
+
+### 🔴 "Concluir serviço" não gravava no banco (04/12/2026 à noite, sw v122→v123)
+Desde a correção das fotos no check-out (v119), `_fazerCheckoutConfirmado` lia `checkinAt` DEPOIS do `await` do
+upload das fotos — mas `checkinAt` é zerado logo em seguida, de forma síncrona → `checkinAt.toISOString()` quebrava
+dentro da função assíncrona, sem aviso, e o `status:'concluido'` nunca era gravado (sem check-in quebrava sempre).
+O toast "Serviço finalizado — relatório pendente" aparecia mesmo assim (vem de `confirmarFinalizarOS`). A OS voltava
+pra "agendada" ao recarregar. Agora tudo que o envio usa é copiado antes (`_ckIn/_ckOut`), e `checkin_time` só vai
+quando houve check-in. OS #1278 marcada concluída direto no banco (Marcos tentou 4x). Testado com e sem check-in.
+**Regra:** em função que zera estado global no fim, nunca ler esse estado depois de um `await`.
