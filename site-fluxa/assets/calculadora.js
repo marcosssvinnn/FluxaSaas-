@@ -64,19 +64,18 @@
     };
     var cards = [];
     marcas.forEach(function (mc) {
-      var serve = comLink.filter(function (m) { return m.marca === mc && m[col] >= cfg.tolerancia * r.btu; })
-        .sort(function (a, b) { return a[col] - b[col]; });
-      for (var i = 0; i < serve.length; i++) { var it = item(serve[i], 1); if (it) { cards.push(it); break; } }
+      // por marca: 1 unidade do menor modelo que atende; se nenhum atende sozinho, 2 iguais do menor que somadas atendem;
+      // só usa 3 se 2 não bastarem (máximo = cfg.maxUnidades)
+      var daMarca = comLink.filter(function (m) { return m.marca === mc; }).sort(function (a, b) { return a[col] - b[col]; });
+      for (var n = 1; n <= cfg.maxUnidades; n++) {
+        var achou = null;
+        for (var i = 0; i < daMarca.length && !achou; i++) {
+          if (daMarca[i][col] * n >= cfg.tolerancia * r.btu) achou = item(daMarca[i], n);
+        }
+        if (achou) { cards.push(achou); break; }
+      }
     });
-    var sobMedida = false;
-    if (!cards.length) {                       // nenhum modelo sozinho serve: N unidades do maior de cada marca
-      marcas.forEach(function (mc) {
-        var maior = comLink.filter(function (m) { return m.marca === mc; }).sort(function (a, b) { return b[col] - a[col]; })[0];
-        var n = Math.ceil(r.btu / maior[col]);
-        if (n <= cfg.maxUnidades) { var it = item(maior, n); if (it) cards.push(it); }
-      });
-      sobMedida = !cards.length && comLink.length > 0;
-    }
+    var sobMedida = !cards.length && comLink.length > 0;
     cards.sort(function (a, b) {
       if (a.modelo.destaque !== b.modelo.destaque) return a.modelo.destaque ? -1 : 1;
       return Math.abs(a.cap - r.btu) - Math.abs(b.cap - r.btu);
