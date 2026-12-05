@@ -4209,6 +4209,13 @@ o teste usou imagem simulada.
   Os casos 3 e 4 do briefing citam KOBC-L/Nautilus/BR: com o catálogo inteiro (`soComFoto:false`) continuam batendo.
 **Publicado em 29/11/2026:** PR #7 na `dev`, `main` em `b8999df`, Netlify deploy `6b0caf2ebfc86f1ce9ef13db`; conferido no ar (soComFoto true, 13 fotos no catálogo, cards só Komeco G2/Fromtherm FTi). As fotos em si (CDN do ML) não deu pra ver daqui; o Marcos confere no celular.
 
+
+### Links de afiliado + Brusque mais fria (05/12/2026)
+- `catalogo-bombas.json`: campo `link` preenchido nos 7 Fromtherm FTi (25/35/45/55/75/105/125) com os links curtos
+  `meli.la/...` da conta de afiliado MARCOSSVINN. Komeco G2 sem link (não há anúncio G2 identificado no ML).
+- `catalogo.py` agora preserva o `link` que já está no JSON quando a planilha vier sem link (casa marca + modelo).
+- `calculadora-config.json`: Brusque `tar` 10 → 8 (interior). 8x4x1,4 aberta com capa ano inteiro 28 °C:
+  Itapema 58.300 → Brusque 59.800 BTU/h; os dois indicam FTi-105 com "Ver preço no Mercado Livre".
 ## Sessão 2026-12-03 — bugs de orçamento + Parceiros/bonificação + "aguardando" + Google Agenda (branch `claude/correcoes-e-parceiros`)
 
 Pedido do Marcos: arrumar os bugs antes de mexer na parte de orçamento por IA. sw `v114→v115`.
