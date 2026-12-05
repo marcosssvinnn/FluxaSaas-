@@ -300,6 +300,12 @@ if T0 in s:
     wr('quanto-custa/index.html', rep(s, T0, '<title>Quanto custa instalar equipamento de piscina? | Fluxa</title>', 1, 'quanto-custa'))
     alteradas.add('quanto-custa')
 
+OG0 = '<meta property="og:title" content="Quanto custa: instalação de motobomba a partir de R$ 265 · Fluxa">'
+s = rd('quanto-custa/index.html')
+if OG0 in s:
+    wr('quanto-custa/index.html', rep(s, OG0, '<meta property="og:title" content="Quanto custa instalar equipamento de piscina? · Fluxa">', 1, 'quanto-custa og'))
+    alteradas.add('quanto-custa')
+
 # ======================= sitemap =======================
 s = rd('sitemap.xml')
 for pg in sorted(alteradas):
