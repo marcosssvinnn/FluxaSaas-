@@ -60,6 +60,21 @@ repasses, despesas) → `tSaiu/tVaiSair/sobra`; aba Fluxo de caixa com Entradas 
 mês seguinte e lista "Saídas do mês"; Painel com cartão "Caixa" (este mês e próximo: entra/sai/sobra) +
 próximos recebimentos, e cartão "Parceiros" (`renderPainelParceiros`); formulário de orçamento com
 "Responsável no condomínio" (`_orcRespSync/_orcRespSalvarNoCliente`, grava no cadastro do cliente).
-FALTA: (1) no modal de custos, escolher a DATA do gasto (hoje grava sempre hoje — boleto pra mês que vem
-cai errado); (2) `resumo_manha` (SQL) ainda soma atrasados antigos (antes de dezembro); (3) #10 Izabel:
-parcelas somam R$ 2.140 e o total é R$ 2.000 — perguntar ao Marcos se ajusta a 2ª parcela pra R$ 930.
+FALTA: (3) #10 Izabel: parcelas somam R$ 2.140 e o total é R$ 2.000 — perguntar ao Marcos se ajusta a 2ª parcela pra R$ 930.
+
+## Situação (05/12, sw v125) — itens (1) e (2) FEITOS
+FEITO (1) — modal de custos deixa escolher a DATA do gasto: campo de data na linha de
+adicionar (padrão = hoje, lido em `custoAdd`) + data editável inline por item lançado
+(`custoSetData`). Assim boleto comprado pra pagar mês que vem cai no mês certo das saídas
+do caixa (`_cxCustos`/`_cxResumo` já bucketizam por `custos_servico[].data`). CSS: grid da
+`.custos-add` ganhou a coluna de data (desktop) e empilha no mobile; `.custo-data-edit`
+pros itens. Verificado no navegador em 375 e 1366 px.
+FEITO (2) — `resumo_manha` (SQL) respeita `config.caixa_inicio` (padrão 2026-12):
+`setup-v2-delta60.sql` (APLICADO no banco via Management API). "A receber hoje",
+"atrasado" e "aprovados sem data de pagamento" agora só contam a partir do início do
+caixa, com a mesma regra do app (`_cxRecConta`/`_cxOrcConta`). Verificado ao vivo na
+Fluxa: atrasado caiu de R$ 5.744 (somava dívida pré-dez) → R$ 970 (só dez+).
+PENDENTE ainda: (3) decisão do Marcos sobre a 2ª parcela da Izabel (abaixo).
+Dados conferidos 05/12: #10 Izabel total R$ 2.000; 2 parcelas de R$ 1.070 (venc 07/12 e
+06/01), ambas em aberto. Ajustar a 2ª pra R$ 930 fecha os R$ 2.000. **Não alterado — é
+dinheiro de cliente real, espera o ok do Marcos.**

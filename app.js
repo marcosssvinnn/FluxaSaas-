@@ -2662,6 +2662,7 @@ function abrirCustosOrc(id){
       <select id="custo-tipo">${_CUSTO_TIPOS.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select>
       <input id="custo-desc" type="text" maxlength="120" placeholder="O quê? (ex.: motobomba 1cv, 3 m de cano)">
       <input id="custo-valor" type="text" inputmode="decimal" placeholder="R$">
+      <input id="custo-data" type="date" value="${_hojeLocal()}" title="Data do gasto (quando sai do caixa)" aria-label="Data do gasto">
       <button type="button" class="rd-btn rd-btn-secondary" onclick="custoAdd()">＋ Adicionar</button>
     </div>
     <div id="custos-resumo"></div>
@@ -2678,7 +2679,7 @@ function _custosRender(){
   const nomeTipo=t=>(_CUSTO_TIPOS.find(x=>x[0]===t)||[t,t])[1];
   const el=document.getElementById('custos-lista');
   if(el) el.innerHTML=ed.lista.length?ed.lista.map((x,i)=>`<div class="custo-item">
-      <div><div class="custo-desc">${esc(x.desc||nomeTipo(x.tipo))}</div><div class="custo-tipo">${esc(nomeTipo(x.tipo))}</div></div>
+      <div><div class="custo-desc">${esc(x.desc||nomeTipo(x.tipo))}</div><div class="custo-tipo">${esc(nomeTipo(x.tipo))} · <input type="date" class="custo-data-edit" value="${esc(x.data||_hojeLocal())}" onchange="custoSetData(${i}, this.value)" aria-label="Data do gasto"></div></div>
       <div class="custo-val">${brl(x.valor||0)}</div>
       <button type="button" class="custo-rm" aria-label="Remover" onclick="custoRm(${i})">✕</button></div>`).join('')
     :'<div style="font-size:13px;color:var(--gray);padding:6px 0">Nada lançado ainda.</div>';
@@ -2697,7 +2698,7 @@ function _custosRender(){
 function custoAdd(){
   const valor=numBR(gV('custo-valor')); const desc=(gV('custo-desc')||'').trim();
   if(!(valor>0)){ toast('⚠️ Informe o valor'); document.getElementById('custo-valor')?.focus(); return; }
-  _custosEdit.lista.push({id:'c'+Date.now(), tipo:gV('custo-tipo')||'peca', desc, valor, data:_hojeLocal()});
+  _custosEdit.lista.push({id:'c'+Date.now(), tipo:gV('custo-tipo')||'peca', desc, valor, data:(gV('custo-data')||_hojeLocal())});
   setV('custo-desc',''); setV('custo-valor','');
   _custosRender(); document.getElementById('custo-desc')?.focus();
 }
@@ -2706,6 +2707,7 @@ function custoSugerir(btn){
   document.getElementById('custo-valor')?.focus();
 }
 function custoRm(i){ _custosEdit.lista.splice(i,1); _custosRender(); }
+function custoSetData(i, val){ if(_custosEdit&&_custosEdit.lista[i]){ _custosEdit.lista[i].data=val||_hojeLocal(); } }
 function custosSalvar(){
   const ed=_custosEdit; if(!ed) return;
   // Se ficou algo digitado sem clicar em Adicionar, entra junto (evita perder).
