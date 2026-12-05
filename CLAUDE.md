@@ -690,6 +690,18 @@ km sem margem; arredonda R$5; material à parte. Verificado em node contra o con
 da Fluxa: Orleans (tempo 11, km 225, extras 40+50) → **1455 / 1075** ✅ (idêntico à IA),
 e compat com fixos `{nome,valor}` e `{n,v}`.
 
+### Aviso de orçamentos duplicados por cliente (05/12/2026, sw v127)
+
+No form de orçamento, ao escolher um cliente (sugestão ou modal de busca) aparece um
+aviso discreto `#cli-dup-aviso` abaixo do nome: "⚠️ Este cliente já tem N orçamentos ·
+M em aberto (R$X) · último #nnn" + botão "Ver os existentes" (`verHistoricoCliente`) +
+✕ pra fechar. `_orcAvisoDuplicados()` casa por `cliente_id` (se houver) ou por nome
+normalizado (`_normNome`); "em aberto" = status pendente/vencido; exclui o próprio
+`editId`; limpa ao digitar de novo (`mostrarSugestoesCli`) e no reset (`_limparCamposOrc`).
+Não bloqueia nada — só informa, pra evitar criar orçamento repetido. Verificado por teste
+de lógica (5 cenários: com/sem cli-id, acento, cliente novo, editando o próprio, vazio).
+Backlog item B.5 (memória fluxa-backlog-melhorias-2026-10).
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos
