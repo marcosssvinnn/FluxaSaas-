@@ -756,15 +756,17 @@ Estado atual do portal (já existe, via allowlist): lista de equipamentos c/ gar
 histórico de OS concluídas (relatório só após revisão manual — allowlist condicional),
 orçamentos pendentes (aprovar/recusar + assinatura), parcelas/Pix, próxima visita.
 
-**Achado para o Marcos confirmar (não alterei — era decisão auditada):** o bloco
-`equipamentos` de `portal_dados` ainda é **denylist** (`to_jsonb(eq) - 'foto_base64'`),
-diferente do resto da RPC que é allowlist explícita. A UI do portal lê só
-`tipo/marca/modelo/garantia_vencimento`, mas a RPC manda a linha toda — inclusive `obs`
+**Hardening aplicado 05/12 (`setup-v2-delta61.sql`, Marcos autorizou):** o bloco
+`equipamentos` de `portal_dados` era o último **denylist** da RPC
+(`to_jsonb(eq) - 'foto_base64'`) — mandava a linha inteira pro portal, inclusive `obs`
 (possível nota interna), `numero_serie`, `data_instalacao`, `loja_id`, `piscina_id`,
-`cliente_id`, `empresa_id`. Risco real hoje = baixo (sem cliente real no portal). Fix
-seria trocar por `jsonb_build_object` com os campos usados — restringe, nunca vaza — mas
-uma auditoria anterior deixou equipamento como denylist de propósito ("sem campo interno
-claro"), então deixo a decisão com ele.
+`cliente_id`, `empresa_id`, que a UI (`renderPortal`) nem lê. Trocado por
+`jsonb_build_object` explícito (allowlist): id, tipo, marca, modelo, potencia,
+data_instalacao, garantia_meses, garantia_vencimento. Mudança RESTRITIVA (só reduz o que
+sai), sem deploy no app. Aplicado e verificado (denylist sumiu, função executa, retorna
+NULL p/ token inválido). **Ainda denylist:** o bloco `vistorias` (`to_jsonb(v)`) — ficou
+fora do escopo (auditado antes como "sem campo interno claro"); alinhar fica a critério
+do Marcos.
 
 Resumo da sessão 05/12: #1 (calculadora unificada), #2 (duplicados), #3 (PWA, já estava),
 #8 (snooze adaptativo), #10 (grande não vence) — todos no ar (sw v126→v129). #9 pendente
