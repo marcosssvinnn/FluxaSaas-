@@ -1,38 +1,41 @@
 {
- "atualizado": "2026-11-29",
+ "atualizado": "2026-12-05",
  "modelos": [
   {
    "marca": "Komeco",
    "modelo": "KOBC 025QC G2",
    "nominal": 26000.0,
-   "cap15": 19500.0,
+   "cap15": 20000.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_658562-MLA80520624949_112024-O.webp",
    "destaque": false,
-   "corrente": 6.8
+   "corrente": 6.8,
+   "cap15Fonte": "fabricante"
   },
   {
    "marca": "Komeco",
    "modelo": "KOBC 045QC G2",
    "nominal": 45000.0,
-   "cap15": 33800.0,
+   "cap15": 33000.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_775612-MLB111648040603_052026-O.webp",
    "destaque": false,
-   "corrente": 10.7
+   "corrente": 10.7,
+   "cap15Fonte": "fabricante"
   },
   {
    "marca": "Komeco",
    "modelo": "KOBC 60QC G2",
    "nominal": 56000.0,
-   "cap15": 42000.0,
+   "cap15": 43000.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_798045-MLB112921492846_072026-O.webp",
    "destaque": false,
-   "corrente": 14.5
+   "corrente": 14.5,
+   "cap15Fonte": "fabricante"
   },
   {
    "marca": "Komeco",
@@ -43,29 +46,32 @@
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_632614-MLB110886351914_052026-O.webp",
    "destaque": false,
-   "corrente": 18.74
+   "corrente": 18.74,
+   "cap15Fonte": "fabricante"
   },
   {
    "marca": "Komeco",
    "modelo": "KOBC 100QC G2",
    "nominal": 96000.0,
-   "cap15": 72000.0,
+   "cap15": 70000.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_830925-MLB118691823253_102026-O.webp",
    "destaque": false,
-   "corrente": 25.0
+   "corrente": 25.0,
+   "cap15Fonte": "fabricante"
   },
   {
    "marca": "Komeco",
    "modelo": "KOBC 120QC G2",
    "nominal": 120000.0,
-   "cap15": 90000.0,
+   "cap15": 80000.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_896333-MLB82251280909_022025-O.webp",
    "destaque": false,
-   "corrente": 33.0
+   "corrente": 33.0,
+   "cap15Fonte": "fabricante"
   },
   {
    "marca": "Komeco",
@@ -120,7 +126,8 @@
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_747767-MLA111995458535_052026-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -131,7 +138,8 @@
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_903605-MLB121062416533_112026-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -142,7 +150,8 @@
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_633820-MLA99372285246_112025-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -153,7 +162,8 @@
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_661424-MLB115597002146_092026-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -164,29 +174,32 @@
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_815463-MLA117263107438_102026-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
    "modelo": "FTi-105",
    "nominal": 96018.0,
-   "cap15": 72000.0,
+   "cap15": 67200.0,
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_777041-MLB113150357320_072026-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
    "modelo": "FTi-125",
    "nominal": 117992.0,
-   "cap15": 88500.0,
+   "cap15": 82600.0,
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "https://http2.mlstatic.com/D_NQ_NP_667498-MLA82158943381_012025-O.webp",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -197,7 +210,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -208,7 +222,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -219,51 +234,56 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
    "modelo": "FTi-115 BR",
    "nominal": 115008.0,
-   "cap15": 86300.0,
+   "cap15": 80500.0,
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
    "modelo": "FTi-145 BR",
    "nominal": 144992.0,
-   "cap15": 108700.0,
+   "cap15": 101500.0,
    "tensao": "220 V mono ou 380 V tri",
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
    "modelo": "FTi-165 BR",
    "nominal": 164855.0,
-   "cap15": 123600.0,
+   "cap15": 115400.0,
    "tensao": "Trifásico",
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
    "modelo": "FTi-185 BR",
    "nominal": 184139.0,
-   "cap15": 138100.0,
+   "cap15": 128900.0,
    "tensao": "Trifásico",
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -274,7 +294,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Fromtherm",
@@ -285,7 +306,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": null
+   "corrente": null,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -296,7 +318,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 7.3
+   "corrente": 7.3,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -307,7 +330,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 8.3
+   "corrente": 8.3,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -318,7 +342,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 9.23
+   "corrente": 9.23,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -329,7 +354,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 12.0
+   "corrente": 12.0,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -340,29 +366,32 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 14.7
+   "corrente": 14.7,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
    "modelo": "Terma Aurum 6",
    "nominal": 95536.0,
-   "cap15": 71700.0,
+   "cap15": 66900.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 20.4
+   "corrente": 20.4,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
    "modelo": "Terma Aurum 7",
    "nominal": 119420.0,
-   "cap15": 89600.0,
+   "cap15": 83600.0,
    "tensao": "220 V mono",
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 30.0
+   "corrente": 30.0,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -373,7 +402,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 8.0
+   "corrente": 8.0,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -384,7 +414,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 10.5
+   "corrente": 10.5,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -395,7 +426,8 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 15.0
+   "corrente": 15.0,
+   "cap15Fonte": "estimado"
   },
   {
    "marca": "Nautilus",
@@ -406,7 +438,80 @@
    "link": "",
    "foto": "",
    "destaque": false,
-   "corrente": 15.7
+   "corrente": 15.7,
+   "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 1",
+   "nominal": 30496.0,
+   "cap15": 22900.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/1z4ijnf",
+   "foto": "",
+   "destaque": false,
+   "corrente": null,
+   "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 5",
+   "nominal": 77412.0,
+   "cap15": 58100.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/2SbqzFd",
+   "foto": "",
+   "destaque": false,
+   "corrente": null,
+   "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 6",
+   "nominal": 107141.0,
+   "cap15": 75000.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/2yt25Jw",
+   "foto": "",
+   "destaque": false,
+   "corrente": null,
+   "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "Terma Titanium 7",
+   "nominal": 138831.0,
+   "cap15": 97200.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/125qE49",
+   "foto": "",
+   "destaque": false,
+   "corrente": null,
+   "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "TIV 15",
+   "nominal": 17000.0,
+   "cap15": 12800.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/14X1Ha7",
+   "foto": "",
+   "destaque": false,
+   "corrente": null,
+   "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "TIV 75",
+   "nominal": 75000.0,
+   "cap15": 56200.0,
+   "tensao": "não informada",
+   "link": "https://meli.la/11xNX9n",
+   "foto": "",
+   "destaque": false,
+   "corrente": null,
+   "cap15Fonte": "estimado"
   }
  ]
 }

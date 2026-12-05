@@ -4343,3 +4343,15 @@ Roda por ÚLTIMO na cadeia do site (depois de `calculadora-seo.py`). Idempotente
 - H1 com `</b>:` (motor, liga e desliga, calculadora): dois-pontos foi pra dentro do `<b>`. Ferramentas de SEO juntam os nós
   de texto e mostravam "queimou :". Regra: nunca fechar `</b>` antes de pontuação.
 - Home: FAQ "Quanto custa" agora fala em "valores a partir de cada serviço, com material de instalação incluso".
+
+### Calculadora: capacidade a 15 °C revisada + Nautilus Titanium e Sodramar (05/12/2026) — `catalogo-dez.py`
+Roda depois de `catalogo.py` e `catalogo-fotos.py` (o catálogo vem da planilha; este script ajusta por cima, sem apagar link/foto).
+- `cap15Fonte`: "fabricante" nos Komeco G2 (valor real: 025=20.000, 045=33.000, 60=43.000, 075=54.000, 100=70.000,
+  120=80.000) e "estimado" em Fromtherm/Nautilus/Sodramar (75% do nominal até 80.000 BTU/h, 70% acima, arredondado na
+  centena). KOBC-L (G1) ficou como veio da planilha. KOBC 17QC não existe no catálogo.
+- Novos, com link de afiliado: Nautilus Terma Titanium 1/5/6/7, Sodramar TIV 15/75 (tensão "não informada", o card
+  mostra "tensão não informada").
+- `soComFoto` agora aceita modelo com foto OU com link (`calculadora.js`, `escolher`), senão os novos (sem foto) não apareciam.
+- Frase do método dos fabricantes no lead de "Como a conta é feita"; `?v=` da calculadora = 1796505600.
+- Testes (Itapema, aberta, vento fraco, capa, ano, 28 °C): 6x3 = 32.800 (Komeco 045QC, FTi-45, TIV 75);
+  8x4 = 58.300 (Titanium 5, TIV 75, FTi-105); 10x5 = 91.000 (só Titanium 7: Komeco 120QC e FTi-125 ficaram abaixo de 95%).

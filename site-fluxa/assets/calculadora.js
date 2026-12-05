@@ -55,7 +55,7 @@
   /* ---------- escolha dos modelos ---------- */
   function escolher(r, e, catalogo, cfg) {
     var col = r.tar < cfg.tarCapacidade15 ? 'cap15' : 'nominal';
-    var comLink = cfg.soComFoto ? catalogo.filter(function (m) { return m.foto; }) : catalogo;   // soComFoto: só indica modelo com foto (config)
+    var comLink = cfg.soComFoto ? catalogo.filter(function (m) { return m.foto || m.link; }) : catalogo;   // soComFoto: só indica modelo com foto ou link de afiliado (config)
     var marcas = [];
     comLink.forEach(function (m) { if (marcas.indexOf(m.marca) < 0) marcas.push(m.marca); });
     var item = function (m, n) {
@@ -206,7 +206,7 @@
     return '<article class="maq">' + (i === 0 ? '<span class="maq-selo">Mais indicada</span>' : '') +
       (m.foto ? '<img src="' + esc(m.foto) + '" alt="' + esc(m.marca + ' ' + m.modelo) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' : '') +
       '<div class="maq-foto-vazia"' + (m.foto ? ' hidden' : '') + ' aria-hidden="true"><svg class="fx-ic"><use href="/assets/icones-fluxa.svg#i-calor"/></svg></div>' +
-      '<h3>' + esc(nome) + '</h3><p class="maq-cap">' + esc(cap) + ' · ' + esc(m.tensao) + '</p><p class="maq-h">' + esc(horas) + '</p>' +
+      '<h3>' + esc(nome) + '</h3><p class="maq-cap">' + esc(cap) + ' · ' + esc(/^n[ãa]o informad/i.test(m.tensao || '') ? 'tensão não informada' : m.tensao) + '</p><p class="maq-h">' + esc(horas) + '</p>' +
       (FluxaCalc.avisoEletrico(m, CFG) ? '<p class="maq-aviso">Exige instalação elétrica dedicada; confira com o instalador.</p>' : '') +
       (m.link ? '<a class="btn btn-ghost maq-ml" href="' + esc(m.link) + '" target="_blank" rel="sponsored nofollow noopener" data-modelo="' + esc(nome) + '">Ver preço no Mercado Livre</a>' : '') +
       botaoWa(base + '\nModelo de interesse: ' + nome + '.\nQuero orçamento de instalação.', local + '_modelo', 'Quero que instale pra mim', nome) + '</article>';

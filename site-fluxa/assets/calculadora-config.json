@@ -163,5 +163,5 @@
   "tanquePct": 5
  },
  "soComFoto": true,
- "_soComFoto": "true = a calculadora só indica modelos com foto no catálogo (pedido do Marcos, 29/11/2026). false = volta a usar os 37."
+ "_soComFoto": "true = a calculadora só indica modelos com foto ou com link de afiliado no catálogo (29/11/2026; link incluído em 05/12/2026). false = usa o catálogo inteiro."
 }
