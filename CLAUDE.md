@@ -723,6 +723,21 @@ lógica (estrutural 7d, urgente 1d, legado 1d). **Ainda em aberto (redesenhos ma
 o Marcos quiser):** C.10 envelhecimento (frio 90d+ sai do pipeline, inadimplência >90d em
 linha única) e C.11 insights por mês com seletor — não auditei se já existem no v2.
 
+### #10 Ciclo de venda dos grandes — orçamento grande não vence sozinho (05/12/2026, sw v129)
+
+Decisão do Marcos: corte R$ 15.000 (`_orcGrandeMin`, configurável por empresa via
+`CFG.orc_grande_min`, default 15000). Em `verificarVencidos`, orçamento `pendente` com
+total ≥ corte NÃO é mais marcado `vencido` automático pela validade — fica "em
+negociação" (pendente) até o gestor recusar/perder de propósito. Motivo: fechamentos
+reais de condomínio acontecem 48/65/120 dias depois da validade; antes R$1,5 mi de
+grandes eram marcados vencidos sozinhos. Pequenos continuam vencendo normal. Verificado
+por teste (pequeno vence, ≥15k fica, limite exato, override por CFG). O CRM já segue
+mostrando o grande pendente na coluna de negociação + follow-up (`_crmEsfriando`).
+- A.2 do backlog (KPI "dias até fechar" enganoso) = **moot no v2**: `_crmComputarStats`
+  não calcula esse KPI (só conversão/ganhos/fuDue).
+- A.3 (registro de andamento em 1 toque + motivo ao recusar) = **já existe no v2**: CRM
+  com `proximo_contato`/`crm_notas`/`motivo_perda` (delta19) e board com perda+motivo.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos

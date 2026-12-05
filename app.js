@@ -4359,11 +4359,21 @@ async function _migrarDataAprovacao(){
   console.log(`[migração] data_aprovacao preenchida em ${semData.length} orçamento(s) aprovado(s)`);
 }
 
+// Corte do "orçamento grande": acima disso, o orçamento NÃO vence sozinho pela
+// validade — fica em negociação até o gestor recusar/perder de propósito.
+// Fechamentos reais de condomínio acontecem bem depois da validade (48, 65,
+// 120 dias). Decisão do Marcos (04/12/2026): R$ 15.000. Configurável por
+// empresa via CFG.orc_grande_min, sem deploy.
+function _orcGrandeMin(){ const v=+(CFG&&CFG.orc_grande_min); return v>0?v:15000; }
+function _orcEhGrande(o){ return (+((o&&o.total))||0) >= _orcGrandeMin(); }
+
 function verificarVencidos(){
   const hoje=new Date(); hoje.setHours(0,0,0,0);
   let mudou=false;
   todosOrc.forEach(o=>{
     if(o.status==='pendente'&&o.validade_data){
+      // Grande não vence sozinho — segue "em negociação" (pendente).
+      if(_orcEhGrande(o)) return;
       const partes=o.validade_data.split('/');
       let dv;
       if(partes.length===3) dv=new Date(partes[2]+'-'+partes[1]+'-'+partes[0]+'T00:00:00');
