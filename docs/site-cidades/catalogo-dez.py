@@ -22,6 +22,25 @@ NOVOS = [('Nautilus', 'Terma Titanium 1', 30496, 'https://meli.la/1z4ijnf'),
          ('Sodramar', 'TIV 15', 17000, 'https://meli.la/14X1Ha7'),
          ('Sodramar', 'TIV 75', 75000, 'https://meli.la/11xNX9n')]
 
+# Brustec Full Inverter (06/12/2026): nominal e cap15 (ar a 15 °C) do folder da fábrica → "fabricante".
+# BR-110 só tinha anúncio usado: fica sem link (não aparece). Fora de propósito: Viniltec VP, PRO BR-175/225, Mini BR-03/05.
+BRUSTEC_FOTO = 'https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg'
+BRUSTEC = [('BR-30', 24567, 18425, '220 V mono', 'https://meli.la/2EyStmZ'),
+           ('BR-40', 32415, 22861, '220 V mono', 'https://meli.la/2Wrb3nF'),
+           ('BR-50', 44357, 29686, '220 V mono', 'https://meli.la/2JQr8Wc'),
+           ('BR-60', 50158, 36851, '220 V mono', 'https://meli.la/2JrEn5u'),
+           ('BR-80', 67600, 50158, '220 V mono', 'https://meli.la/1uLbgaG'),
+           ('BR-110', 81243, 60122, '220–380 V', ''),
+           ('BR-140', 104172, 81891, '220–380 V', 'https://meli.la/2KWE9Y5')]
+for modelo, nominal, cap15, tensao, link in BRUSTEC:
+    m = next((m for m in L if (m['marca'], m['modelo']) == ('Brustec', modelo)), None)
+    if m is None:
+        m = {'marca': 'Brustec', 'modelo': modelo, 'destaque': False, 'corrente': None, 'link': '', 'foto': ''}
+        L.append(m)
+    m.update(nominal=float(nominal), cap15=float(cap15), tensao=tensao, cap15Fonte='fabricante')
+    if link and not m.get('link'): m['link'] = link
+    if not m.get('foto'): m['foto'] = BRUSTEC_FOTO
+
 def estimado(nominal):
     return float(round(nominal * (0.75 if nominal <= 80000 else 0.70) / 100) * 100)
 
@@ -41,7 +60,7 @@ for m in L:
     elif m['marca'] in ('Fromtherm', 'Nautilus', 'Sodramar'):
         m['cap15'] = estimado(m['nominal']); m['cap15Fonte'] = 'estimado'
 assert not faltou, faltou
-cat['atualizado'] = '2026-12-05'
+cat['atualizado'] = '2026-12-06'
 json.dump(cat, open(ARQ, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print(len(L), 'modelos ·', sum(1 for m in L if m.get('link')), 'com link ·', sum(1 for m in L if m.get('foto')), 'com foto')
 
@@ -55,7 +74,7 @@ if FRASE not in h:
     assert h.count(A) == 1
     h = h.replace(A, A[:-4] + ' ' + FRASE + '</p>'); open(p, 'w', encoding='utf-8').write(h)
 import re
-VER = '1797033600'   # 05/12/2026, depois de juntar com a dev (8aab092)
+VER = '1797120000'   # 06/12/2026: máquina única + Brustec
 for pg in ('calculadora-bomba-de-calor', 'indicacao', 'trocador-de-calor'):
     p = os.path.join(SITE, pg, 'index.html'); h = open(p, encoding='utf-8').read()
     h2 = re.sub(r'calculadora\.js\?v=\d+', 'calculadora.js?v=' + VER, h)

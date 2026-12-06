@@ -1,5 +1,5 @@
 {
- "atualizado": "2026-12-05",
+ "atualizado": "2026-12-06",
  "modelos": [
   {
    "marca": "Komeco",
@@ -608,6 +608,90 @@
    "destaque": false,
    "corrente": null,
    "cap15Fonte": "estimado"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-30",
+   "destaque": false,
+   "corrente": null,
+   "link": "https://meli.la/2EyStmZ",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 24567.0,
+   "cap15": 18425.0,
+   "tensao": "220 V mono",
+   "cap15Fonte": "fabricante"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-40",
+   "destaque": false,
+   "corrente": null,
+   "link": "https://meli.la/2Wrb3nF",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 32415.0,
+   "cap15": 22861.0,
+   "tensao": "220 V mono",
+   "cap15Fonte": "fabricante"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-50",
+   "destaque": false,
+   "corrente": null,
+   "link": "https://meli.la/2JQr8Wc",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 44357.0,
+   "cap15": 29686.0,
+   "tensao": "220 V mono",
+   "cap15Fonte": "fabricante"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-60",
+   "destaque": false,
+   "corrente": null,
+   "link": "https://meli.la/2JrEn5u",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 50158.0,
+   "cap15": 36851.0,
+   "tensao": "220 V mono",
+   "cap15Fonte": "fabricante"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-80",
+   "destaque": false,
+   "corrente": null,
+   "link": "https://meli.la/1uLbgaG",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 67600.0,
+   "cap15": 50158.0,
+   "tensao": "220 V mono",
+   "cap15Fonte": "fabricante"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-110",
+   "destaque": false,
+   "corrente": null,
+   "link": "",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 81243.0,
+   "cap15": 60122.0,
+   "tensao": "220–380 V",
+   "cap15Fonte": "fabricante"
+  },
+  {
+   "marca": "Brustec",
+   "modelo": "BR-140",
+   "destaque": false,
+   "corrente": null,
+   "link": "https://meli.la/2KWE9Y5",
+   "foto": "https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg",
+   "nominal": 104172.0,
+   "cap15": 81891.0,
+   "tensao": "220–380 V",
+   "cap15Fonte": "fabricante"
   }
  ]
 }
