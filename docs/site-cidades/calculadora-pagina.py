@@ -193,6 +193,7 @@ BLOCO = MARCA + '''
 .maq-prev:hover .maq-prev-selo,.maq-prev:focus-visible .maq-prev-selo{background:var(--lar)}
 @media(max-width:520px){.maq-prev-grid{grid-template-columns:1fr}.maq-prev-c{flex-direction:row;align-items:center}.maq-prev-img{width:96px;flex:none}.maq-prev-c .maq-prev-txt{flex:1}}
 .calc-esp .fine{font-size:13.5px;color:#5B6066}
+@media(max-width:520px){.calc-lead.calc-esp .btn{white-space:normal;text-align:center;line-height:1.25;padding-top:12px;padding-bottom:12px}}
 .calc-nota{margin:12px 0 0;opacity:1!important;color:#5A6470}
 .calc-equipe{margin:0 0 10px;font-size:13px;font-weight:700;color:#8A4B00}
 @media(max-width:520px){.calc-lead .btn{width:100%;justify-content:center;font-size:14px;white-space:nowrap;padding-left:10px;padding-right:10px}}
