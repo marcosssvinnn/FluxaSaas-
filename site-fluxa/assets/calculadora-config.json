@@ -1,5 +1,5 @@
 {
- "_leia": "Configuração da calculadora de bomba de calor (/trocador-de-calor/#simulador). Pode ajustar os números aqui sem mexer no código. tar = temperatura do ar de projeto no ano inteiro, em °C. Sudeste – capital e interior (13 °C) vem do banco de dados da Komeco; as outras linhas são estimativas iniciais. cidades: a calculadora atende só SC; tar de cada cidade = temperatura do ar de projeto no inverno (°C), hoje o valor do litoral sul (10) pra todas — ajuste uma a uma se precisar. regioes: só pros códigos antigos e os testes do briefing. tAguaInicial: de quanto a água parte no primeiro aquecimento.",
+ "_leia": "Configuração da calculadora de bomba de calor (/trocador-de-calor/#simulador). Pode ajustar os números aqui sem mexer no código. tar = temperatura do ar de projeto no ano inteiro, em °C. Sudeste – capital e interior (13 °C) vem do banco de dados da Komeco; as outras linhas são estimativas iniciais. cidades: a calculadora atende só SC; tar de cada cidade = temperatura do ar de projeto no inverno (°C), hoje o valor do litoral sul (10) pra todas — ajuste uma a uma se precisar. regioes: só pros códigos antigos e os testes do briefing. tAguaInicial: de quanto a água parte no primeiro aquecimento. epoca.capacidade: qual capacidade da máquina se compara com a potência necessária, como no simulador da Komeco: 'cap15' (com ar a 15 °C) no uso o ano inteiro; 'nominal' (com ar a 26 °C) fora do inverno e só no verão. O cálculo da potência necessária não muda; o card mostra a capacidade usada e a condição.",
  "regioes": [
   {
    "id": "norte",
@@ -48,17 +48,20 @@
   "ano": {
    "nome": "Ano inteiro",
    "msg": "uso o ano inteiro",
-   "ajuste": 0
+   "ajuste": 0,
+   "capacidade": "cap15"
   },
   "fora-inverno": {
    "nome": "Fora do inverno",
    "msg": "uso fora do inverno",
-   "ajuste": 5
+   "ajuste": 5,
+   "capacidade": "nominal"
   },
   "verao": {
    "nome": "Só no verão",
    "msg": "uso só no verão",
-   "ajuste": 9
+   "ajuste": 9,
+   "capacidade": "nominal"
   }
  },
  "cobertaAjuste": 6,
@@ -76,7 +79,6 @@
  },
  "horasPorGrau": 4,
  "tolerancia": 0.95,
- "tarCapacidade15": 20,
  "maxUnidades": 3,
  "comprimentoMax": 25,
  "deltaTMin": 2,
