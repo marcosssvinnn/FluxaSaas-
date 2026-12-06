@@ -1,0 +1,151 @@
+{
+ "nota": "Volume máximo informado pelo fabricante.",
+ "modelos": [
+  {
+   "grupo": "Blue Star",
+   "marca": "Panozon",
+   "modelo": "Blue Star 1000",
+   "vmax": 25000,
+   "link": "https://meli.la/1ipvkpf",
+   "precoVisto": 1671,
+   "foto": "/assets/fotos/prod-ozonio-bluestar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Blue Star",
+   "marca": "Panozon",
+   "modelo": "Blue Star 2000",
+   "vmax": 50000,
+   "link": "https://meli.la/2iLHQj1",
+   "precoVisto": 1983,
+   "foto": "/assets/fotos/prod-ozonio-bluestar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Blue Star",
+   "marca": "Panozon",
+   "modelo": "Blue Star 3000",
+   "vmax": 100000,
+   "link": "https://meli.la/18FNAZr",
+   "precoVisto": 2280,
+   "foto": "/assets/fotos/prod-ozonio-bluestar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Blue Star",
+   "marca": "Panozon",
+   "modelo": "Blue Star 4000",
+   "vmax": 150000,
+   "link": "https://meli.la/2Vafr1N",
+   "precoVisto": 3627,
+   "foto": "/assets/fotos/prod-ozonio-bluestar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Blue Star",
+   "marca": "Panozon",
+   "modelo": "Blue Star 5000",
+   "vmax": 200000,
+   "link": "https://meli.la/14rL64F",
+   "precoVisto": 3732,
+   "foto": "/assets/fotos/prod-ozonio-bluestar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Dual",
+   "marca": "Panozon",
+   "modelo": "Dual 10",
+   "cloroGh": 10,
+   "vmax": 30000,
+   "vmaxAquecida": 21000,
+   "link": "https://meli.la/1mJZij2",
+   "precoVisto": 2721,
+   "foto": "/assets/fotos/prod-ozonio-dual.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Dual",
+   "marca": "Panozon",
+   "modelo": "Dual 15",
+   "cloroGh": 15,
+   "vmax": 50000,
+   "vmaxAquecida": 40000,
+   "link": "https://meli.la/2wsexeL",
+   "precoVisto": 3347,
+   "foto": "/assets/fotos/prod-ozonio-dual.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Dual",
+   "marca": "Panozon",
+   "modelo": "Dual 20",
+   "cloroGh": 20,
+   "vmax": 70000,
+   "vmaxAquecida": 56000,
+   "link": "https://meli.la/2vLQMcX",
+   "precoVisto": 4249,
+   "foto": "/assets/fotos/prod-ozonio-dual.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Q1 Home",
+   "marca": "Q1 Ambiental",
+   "modelo": "Home 15",
+   "vmax": 15000,
+   "link": "https://meli.la/2NT3Nid",
+   "precoVisto": 1361,
+   "foto": "/assets/fotos/prod-ozonio-q1.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Q1 Home",
+   "marca": "Q1 Ambiental",
+   "modelo": "Home 35",
+   "vmax": 35000,
+   "link": "https://meli.la/2SVVoXp",
+   "precoVisto": 1476,
+   "foto": "/assets/fotos/prod-ozonio-q1.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Q1 Home",
+   "marca": "Q1 Ambiental",
+   "modelo": "Home 55",
+   "vmax": 55000,
+   "link": "https://meli.la/26YraqB",
+   "precoVisto": 1612,
+   "foto": "/assets/fotos/prod-ozonio-q1.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Q1 Home",
+   "marca": "Q1 Ambiental",
+   "modelo": "Home 85",
+   "vmax": 85000,
+   "link": "https://meli.la/2NVMLH5",
+   "precoVisto": 2231,
+   "foto": "/assets/fotos/prod-ozonio-q1.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Q1 Home",
+   "marca": "Q1 Ambiental",
+   "modelo": "Home 125",
+   "vmax": 125000,
+   "link": null,
+   "precoVisto": null,
+   "foto": "/assets/fotos/prod-ozonio-q1.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Q1 Home",
+   "marca": "Q1 Ambiental",
+   "modelo": "Home 200",
+   "vmax": 200000,
+   "link": null,
+   "precoVisto": null,
+   "foto": "/assets/fotos/prod-ozonio-q1.webp",
+   "precoData": "dez/2026"
+  }
+ ]
+}

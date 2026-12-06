@@ -1426,3 +1426,30 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 .svc-dest{margin:10px 0 0;font-size:14.5px;line-height:1.5;color:#2E3135}
 .svc-dest a{font-weight:800;color:var(--mar);text-decoration:underline;text-decoration-color:var(--lar);text-underline-offset:3px}
 .svc-list+.svc-dest{margin-top:14px}
+/* Páginas de produto: seletores (06/12/2026) */
+.sel-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:14px;align-items:end}
+.sel-vapor{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}
+.sel-areia{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto}
+.sel-med{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sel-med .cw-u input{padding-right:34px;font-size:18px}
+.sel-form .cw-tiles{gap:8px}
+.sel-form .cw-tile{padding:13px 12px;min-height:0}
+.sel-form select{font:inherit;font-size:16px;font-weight:600;padding:14px;border:1.5px solid #E3DCCD;border-radius:14px;background:#fff;color:#111;width:100%}
+.sel-form select:disabled{opacity:.6}
+.sel-form select:focus{outline:2px solid var(--lar);outline-offset:1px;border-color:transparent}
+.sel-go{min-height:54px;justify-content:center;white-space:nowrap}
+.sel-res:empty{display:none}
+.sel-res{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+.sel-res .cw-err,.sel-res .calc-afil{margin:0}
+.sel-out{margin:0;font-size:16px;line-height:1.55;color:#2E3135}
+.sel-inst{margin:0;font-size:14px;color:#5A6470}
+.sel-areia-out{background:#fff;border:1px solid #E3DCCD;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:10px}
+.sel-kg{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;color:var(--mar)}
+.sel-kg b{font-size:clamp(36px,5vw,48px);line-height:1;font-weight:800}
+.sel-kg span{font-size:16px;font-weight:800;color:var(--lar)}
+.sel .maq img{object-fit:contain}
+@media(max-width:900px){.sel-form,.sel-vapor,.sel-areia{grid-template-columns:1fr 1fr}.sel-vapor .sel-med{grid-column:1/-1}.sel-go{grid-column:1/-1}}
+@media(max-width:560px){.sel-form,.sel-vapor,.sel-areia{grid-template-columns:1fr}.sel-go{width:100%}}
+.sec h2+.aq-txt{margin-top:18px}
+@media(min-width:701px){.signs:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:700px){footer .foot-cities.foot-eq{display:block!important;font-size:13px}}
