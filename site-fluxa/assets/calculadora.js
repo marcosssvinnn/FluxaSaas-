@@ -62,11 +62,9 @@
       var cap = m[col] * n, h = primeiroAquecimento(r, cap, e);
       return h === null ? null : { modelo: m, n: n, cap: cap, capUnit: m[col], col: col, horas: h };
     };
-    // prioridade pra máquina única (regra de 06/12/2026):
-    // 1. por marca, a de menor capacidade que atende sozinha;
-    // 2. 2+ marcas com máquina única → só máquinas únicas (até 3), sem combinação;
-    // 3. só 1 máquina única → ela primeiro + no máximo 1 combinação de 2 unidades iguais de outra marca;
-    // 4. nenhuma máquina única → caso grande (bloco + formulário, sem cards).
+    // só máquina única (regra de 06/12/2026): por marca, a de menor capacidade que atende sozinha (>= tolerância);
+    // até 3 cards, uma por marca, melhor encaixe primeiro. Sem combinação de 2 ou 3 máquinas.
+    // Nenhuma marca com máquina única → caso grande (bloco + formulário, sem cards).
     var porMarca = {};
     marcas.forEach(function (mc) {
       porMarca[mc] = comLink.filter(function (m) { return m.marca === mc; }).sort(function (a, b) { return a[col] - b[col]; });
@@ -84,15 +82,6 @@
     marcas.forEach(function (mc) { var u = menorQueAtende(mc, 1); if (u) unicas.push(u); });
     unicas.sort(perto);
     var cards = unicas.slice(0, 3);
-    if (unicas.length === 1) {
-      var combos = [];
-      marcas.forEach(function (mc) {
-        if (mc === unicas[0].modelo.marca) return;
-        var c = menorQueAtende(mc, 2); if (c) combos.push(c);
-      });
-      combos.sort(perto);
-      if (combos.length) cards.push(combos[0]);
-    }
     var sobMedida = !cards.length && comLink.length > 0;
     var temUnica = unicas.length > 0;
     return { cards: cards, sobMedida: sobMedida, semCatalogo: !comLink.length, temUnica: temUnica, ate2: temUnica };
@@ -246,7 +235,7 @@
 
   /* bloco do caso especial (acima das máquinas, ou no lugar delas no caso grande) */
   var ESP_TXT = {
-    grande: function (r) { return 'Pelo tamanho, a sua piscina pede ' + fmt(r.btu) + ' BTU/h. Nesse porte, costuma valer mais combinar máquinas e pensar a elétrica junto, e a gente prefere olhar isso com você antes de indicar.'; },
+    grande: function (r) { return 'Pelo tamanho, a sua piscina pede ' + fmt(r.btu) + ' BTU/h. Nesse porte, normalmente se usa mais de uma máquina, e a combinação certa depende da elétrica e da casa de máquinas. A gente dimensiona isso com você.'; },
     borda: function () { return 'Borda infinita e cascata perdem calor de um jeito que a conta padrão só estima. Vale um olhar de quem instala.'; },
     hidro: function () { return 'Acima de 33 °C, como em spa e hidro aquecida, a máquina trabalha em outra faixa. A gente confere o modelo certo com você.'; },
     coberta: function () { return 'Piscina coberta muda a conta e o ambiente em volta: umidade, ventilação e onde a máquina vai ficar.'; },

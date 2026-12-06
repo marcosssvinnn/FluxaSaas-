@@ -14,7 +14,8 @@ L = cat['modelos']
 
 # Komeco G1 à venda (com link): cap15 real do fabricante. Os G2 saíram do catálogo em 05/12 (commit 8aab092).
 KOMECO = {'KOBC 025QC G1': 20000, 'KOBC 045QC': 33000, 'KOBC 060QC G1': 43000, 'KOBC 075QC G1': 54000,
-          'KOBC 100QC G1': 70000, 'KOBC 120QC G1': 80000, 'KOBC 17QC 5 em 1': 11945}
+          'KOBC 100QC G1': 70000, 'KOBC 120QC G1': 80000, 'KOBC 17QC 5 em 1': 11945,
+          'KOBC-L 040QC G1': 28640}
 NOVOS = [('Nautilus', 'Terma Titanium 1', 30496, 'https://meli.la/1z4ijnf'),
          ('Nautilus', 'Terma Titanium 5', 77412, 'https://meli.la/2SbqzFd'),
          ('Nautilus', 'Terma Titanium 6', 107141, 'https://meli.la/2yt25Jw'),
@@ -24,7 +25,7 @@ NOVOS = [('Nautilus', 'Terma Titanium 1', 30496, 'https://meli.la/1z4ijnf'),
 
 # Brustec Full Inverter (06/12/2026): nominal e cap15 (ar a 15 °C) do folder da fábrica → "fabricante".
 # BR-110 só tinha anúncio usado: fica sem link (não aparece). Fora de propósito: Viniltec VP, PRO BR-175/225, Mini BR-03/05.
-BRUSTEC_FOTO = 'https://brustec.com.br/wp-content/uploads/2024/05/44.0014-44.0003-44.0015-44.0004-44.0006-44.0011-44.0012.jpg'
+BRUSTEC_FOTO = '/assets/fotos/bomba-brustec-br.webp'   # baixada do site da Brustec, webp 600 px
 BRUSTEC = [('BR-30', 24567, 18425, '220 V mono', 'https://meli.la/2EyStmZ'),
            ('BR-40', 32415, 22861, '220 V mono', 'https://meli.la/2Wrb3nF'),
            ('BR-50', 44357, 29686, '220 V mono', 'https://meli.la/2JQr8Wc'),
@@ -39,7 +40,37 @@ for modelo, nominal, cap15, tensao, link in BRUSTEC:
         L.append(m)
     m.update(nominal=float(nominal), cap15=float(cap15), tensao=tensao, cap15Fonte='fabricante')
     if link and not m.get('link'): m['link'] = link
-    if not m.get('foto'): m['foto'] = BRUSTEC_FOTO
+    m['foto'] = BRUSTEC_FOTO
+
+# Catálogo completo (06/12/2026): modelos novos ou completados com link, tensão e foto local (assets/fotos/, webp ~600 px;
+# Nautilus no tamanho original, 300 px). cap15: Komeco pelo KOMECO acima (fabricante); Fromtherm e Sodramar estimado.
+# Fora de propósito: Sodramar New SD 105 e SD 130 (on/off), FTi-15 Mini e Brustec BR-110 (sem link de produto novo).
+F = '/assets/fotos/'
+COMPLETAR = [('Komeco', 'KOBC-L 040QC G1', 38900, '220 V', 'https://meli.la/2u1QCaB', F + 'bomba-komeco-kobc-l.webp'),
+             ('Fromtherm', 'FTi-115 BR', 115008, '220 V mono / 380 V tri', 'https://meli.la/1QHsoto', F + 'bomba-fromtherm-fti-br.webp'),
+             ('Fromtherm', 'FTi-145 BR', 144992, '220 V mono / 380 V tri', 'https://meli.la/1wuLKkg', F + 'bomba-fromtherm-fti-br.webp'),
+             ('Fromtherm', 'FTi-165 BR', 164855, '220 / 380 V tri', 'https://meli.la/1dA1N8g', F + 'bomba-fromtherm-fti-br.webp'),
+             ('Fromtherm', 'FTi-185 BR', 184139, '220 / 380 V tri', 'https://meli.la/1EwN6M2', F + 'bomba-fromtherm-fti-br.webp'),
+             ('Fromtherm', 'FTi-20 Mini', 19756, '220 V mono', 'https://meli.la/2PEFYjm', F + 'bomba-fromtherm-fti-mini.webp'),
+             ('Sodramar', 'New SDI 120', 120000, '220 V', 'https://meli.la/2Mo7a5o', F + 'bomba-sodramar-sdi.webp'),
+             ('Sodramar', 'TFI PRO-70', 70000, '220 V bifásica', 'https://meli.la/2w8n3sU', F + 'bomba-sodramar-tfi-pro.webp'),
+             ('Sodramar', 'TFI PRO-90', 90000, '220 V bifásica', 'https://meli.la/1YcN3Pj', F + 'bomba-sodramar-tfi-pro.webp'),
+             ('Sodramar', 'TFI PRO-110', 110100, '220 V bifásica', 'https://meli.la/1NYr8RU', F + 'bomba-sodramar-tfi-pro.webp')]
+for marca, modelo, nominal, tensao, link, foto in COMPLETAR:
+    m = next((m for m in L if (m['marca'], m['modelo']) == (marca, modelo)), None)
+    if m is None:
+        m = {'marca': marca, 'modelo': modelo, 'cap15': 0.0, 'destaque': False, 'corrente': None, 'link': '', 'foto': ''}
+        L.append(m)
+    m.update(nominal=float(nominal), tensao=tensao, foto=foto)
+    if not m.get('link'): m['link'] = link
+NAUT_FOTO = {'Terma Titanium 1': 'bomba-nautilus-titanium-1.webp', 'Terma Titanium 02': 'bomba-nautilus-titanium-2.webp'}
+for m in L:
+    if m['marca'] == 'Nautilus' and m['modelo'] in ('Terma Titanium 1', 'Terma Titanium 02', 'Terma Titanium 03',
+                                                    'Terma Titanium 4', 'Terma Titanium 5', 'Terma Titanium 6', 'Terma Titanium 7'):
+        m['foto'] = F + NAUT_FOTO.get(m['modelo'], 'bomba-nautilus-titanium-3.webp')
+for marca, modelo in (('Fromtherm', 'FTi-15 Mini'), ('Brustec', 'BR-110'), ('Sodramar', 'New SD 105'), ('Sodramar', 'SD 130')):
+    for m in L:
+        if (m['marca'], m['modelo']) == (marca, modelo): m['link'] = ''
 
 def estimado(nominal):
     return float(round(nominal * (0.75 if nominal <= 80000 else 0.70) / 100) * 100)
@@ -74,7 +105,7 @@ if FRASE not in h:
     assert h.count(A) == 1
     h = h.replace(A, A[:-4] + ' ' + FRASE + '</p>'); open(p, 'w', encoding='utf-8').write(h)
 import re
-VER = '1797120000'   # 06/12/2026: máquina única + Brustec
+VER = '1797206400'   # 06/12/2026: só máquina única + catálogo completo (5 marcas)
 for pg in ('calculadora-bomba-de-calor', 'indicacao', 'trocador-de-calor'):
     p = os.path.join(SITE, pg, 'index.html'); h = open(p, encoding='utf-8').read()
     h2 = re.sub(r'calculadora\.js\?v=\d+', 'calculadora.js?v=' + VER, h)
