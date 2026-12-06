@@ -91,7 +91,7 @@
     var m = [];
     if (grande) m.push('grande');
     if (tem('borda') || tem('cascata')) m.push('borda');
-    if (tem('hidro') || e.tDesejada > 33) m.push('hidro');
+    if (e.tDesejada > 33) m.push('hidro');   // hidro marcada sozinha não conta: já soma na conta
     if (e.ambiente === 'coberta') m.push('coberta');
     if (e.especial) m.push('comercial');
     return { grande: grande, motivos: m };
@@ -234,7 +234,7 @@
   var ESP_TXT = {
     grande: function (r) { return 'Pelo tamanho, a sua piscina pede ' + fmt(r.btu) + ' BTU/h. Nesse porte, costuma valer mais combinar máquinas e pensar a elétrica junto, e a gente prefere olhar isso com você antes de indicar.'; },
     borda: function () { return 'Borda infinita e cascata perdem calor de um jeito que a conta padrão só estima. Vale um olhar de quem instala.'; },
-    hidro: function () { return 'Acima de 33 °C, como em hidro e spa, a máquina trabalha em outra faixa. A gente confere o modelo certo com você.'; },
+    hidro: function () { return 'Acima de 33 °C, como em spa e hidro aquecida, a máquina trabalha em outra faixa. A gente confere o modelo certo com você.'; },
     coberta: function () { return 'Piscina coberta muda a conta e o ambiente em volta: umidade, ventilação e onde a máquina vai ficar.'; },
     comercial: function () { return 'Em uso comercial, o ritmo de uso e de troca de água é outro, e isso muda a máquina.'; }
   };
@@ -262,6 +262,16 @@
       '<button class="btn btn-lar" type="submit" id="lf-env">Quero que a Fluxa me chame</button></form></div>';
   }
 
+  /* prévia desfocada: só a foto (borrada) e placeholders. Nome, marca, modelo e link NÃO entram aqui. */
+  function previaHtml(cs) {
+    var ic = '<svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-calor"/></svg>';
+    return '<button type="button" class="maq-prev" data-ver-maq aria-label="Ver as máquinas sugeridas"><span class="maq-prev-selo">Toque para ver as máquinas</span><span class="maq-prev-grid">' +
+      cs.map(function (c) {
+        return '<span class="maq-prev-c"><span class="maq-prev-img">' + (c.modelo.foto ? '<img src="' + esc(c.modelo.foto) + '" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' : ic) + '</span>' +
+          '<span class="maq-prev-txt"><span class="maq-prev-sk"></span><span class="maq-prev-sk curto"></span><span class="maq-prev-cap">•••• BTU/h</span></span></span>';
+      }).join('') + '</span></button>';
+  }
+
   /* convite + formulário que libera as máquinas */
   function conviteHtml(cs, e, r) {
     var n = cs.length, multi = n && cs[0].n > 1;
@@ -271,6 +281,7 @@
     if (!st.abriuForm) {
       return '<div class="calc-lead cw-cta"><p class="calc-lead-t">' + titulo + '</p>' +
         '<p>Veja os modelos que podemos sugerir pra você, com a capacidade de cada um e quanto tempo leva o primeiro aquecimento.</p>' +
+        previaHtml(cs) +
         '<button type="button" class="btn btn-lar" id="cw-ver">Veja as máquinas que sugerimos pra você →</button></div>';
     }
     return '<div class="calc-lead"><p class="calc-lead-t">Quase lá: pra onde a gente manda?</p>' +
@@ -360,9 +371,9 @@
     if (!ultimo) return;
     var e = ultimo.e, r = ultimo.r, cs = ultimo.cards, h = '', maq = $('calc-maq'), ce = ultimo.ce;
     var liberado = EQUIPE || st.liberado || !!store(LEAD_KEY);
-    if (ce && ce.motivos.length) h += especialHtml(ce, e, r, 'calculadora_caso_especial');
+    var esp = ce && ce.motivos.length ? especialHtml(ce, e, r, 'calculadora_caso_especial') : '';
     if (ce && ce.grande) {
-      h += formGrandeHtml();
+      h += esp + formGrandeHtml(); esp = '';
     } else if (cs.length && liberado) {
       h += (EQUIPE ? '<p class="calc-equipe">Modo equipe: modelos que a calculadora indica pra esse caso. Código: ' + esc(codificar(e)) + '</p>' : '') + maquinasHtml(cs, e, r, 'calculadora');
     } else if (cs.length) {
@@ -372,6 +383,7 @@
         '<p>' + (ultimo.sobMedida ? 'Nenhuma combinação de até ' + CFG.maxUnidades + ' máquinas iguais atende. ' : '') + 'A gente dimensiona com você e passa o orçamento da instalação, sem custo.</p>' +
         botaoWa(msgBase(e, r) + '\nQuero ajuda pra escolher a bomba de calor.', 'calculadora_sob_medida', 'Falar com a gente no WhatsApp', null) + '</div>';
     }
+    h += esp;   // caso com detalhe: o bloco vem depois das máquinas
     if ((e.extras || []).some(function (k) { return k !== 'hidro'; })) h += '<p class="fine calc-nota">Dica: deixe a borda e a cascata desligadas durante o primeiro aquecimento (o tempo mostrado já conta assim). Depois, ligue quando for usar.</p>';
     if (e.tDesejada >= 35) h += '<p class="fine calc-nota">Perto de 38 °C a bomba de calor rende menos; a gente confere isso na visita.</p>';
     h += '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p>';
@@ -396,6 +408,7 @@
 
   D.addEventListener('error', function (ev) {
     var im = ev.target;
+    if (im.tagName === 'IMG' && im.parentNode && im.parentNode.classList.contains('maq-prev-img')) { im.parentNode.innerHTML = '<svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-calor"/></svg>'; return; }
     if (im.tagName === 'IMG' && im.parentNode && im.parentNode.classList.contains('maq')) { var v = im.nextElementSibling; im.remove(); if (v) v.hidden = false; }
   }, true);
   function cliques(ev) {
@@ -441,7 +454,7 @@
     }
     var g = ev.target.closest('[data-go]');
     if (g) { var n = +g.dataset.go; if (n === 2 && !validar1()) return; irPara(n); return; }
-    if (ev.target.closest('#cw-ver')) { st.abriuForm = true; mostrarMaquinas(); track('calculadora_ver_maquinas', { btu: ultimo ? ultimo.btu : 0 }); var n0 = $('lf-nome'); if (n0) n0.focus(); return; }
+    if (ev.target.closest('#cw-ver, [data-ver-maq]')) { st.abriuForm = true; mostrarMaquinas(); track('calculadora_ver_maquinas', { btu: ultimo ? ultimo.btu : 0 }); var n0 = $('lf-nome'); if (n0) n0.focus(); return; }
   });
   $('calc-maq').addEventListener('click', cliques);
 })(this);
