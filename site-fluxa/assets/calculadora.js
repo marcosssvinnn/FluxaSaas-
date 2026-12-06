@@ -76,11 +76,25 @@
       }
     });
     var sobMedida = !cards.length && comLink.length > 0;
+    var ate2 = cards.some(function (c) { return c.n <= 2; });   // alguma marca atende com até 2 unidades
     cards.sort(function (a, b) {
       if (a.modelo.destaque !== b.modelo.destaque) return a.modelo.destaque ? -1 : 1;
       return Math.abs(a.cap - r.btu) - Math.abs(b.cap - r.btu);
     });
-    return { cards: cards.slice(0, 3), sobMedida: sobMedida, semCatalogo: !comLink.length };
+    return { cards: cards.slice(0, 3), sobMedida: sobMedida, semCatalogo: !comLink.length, ate2: ate2 };
+  }
+
+  /* caso especial: 'grande' esconde as máquinas; os outros motivos só põem o aviso acima delas */
+  function casoEspecial(r, e, esc, cfg) {
+    var tem = function (k) { return (e.extras || []).indexOf(k) >= 0; };
+    var grande = r.btu > (cfg.casoGrandeBtu || 150000) || !esc.ate2 || (!e.sabeVolume && Math.max(e.comprimento || 0, e.largura || 0) > cfg.comprimentoMax);
+    var m = [];
+    if (grande) m.push('grande');
+    if (tem('borda') || tem('cascata')) m.push('borda');
+    if (tem('hidro') || e.tDesejada > 33) m.push('hidro');
+    if (e.ambiente === 'coberta') m.push('coberta');
+    if (e.especial) m.push('comercial');
+    return { grande: grande, motivos: m };
   }
 
   function avisoEletrico(m, cfg) {
@@ -122,7 +136,7 @@
     return e;
   }
 
-  var api = { medidasExtras: medidasExtras, calcular: calcular, escolher: escolher, primeiroAquecimento: primeiroAquecimento, avisoEletrico: avisoEletrico, codificar: codificar, decodificar: decodificar };
+  var api = { medidasExtras: medidasExtras, calcular: calcular, escolher: escolher, primeiroAquecimento: primeiroAquecimento, avisoEletrico: avisoEletrico, casoEspecial: casoEspecial, codificar: codificar, decodificar: decodificar };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.FluxaCalc = api;
 
@@ -216,6 +230,38 @@
       (modelo ? ' data-modelo="' + esc(modelo) + '"' : '') + '><svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-chat"/></svg>' + esc(texto) + '</a>';
   }
 
+  /* bloco do caso especial (acima das máquinas, ou no lugar delas no caso grande) */
+  var ESP_TXT = {
+    grande: function (r) { return 'Pelo tamanho, a sua piscina pede ' + fmt(r.btu) + ' BTU/h. Nesse porte, costuma valer mais combinar máquinas e pensar a elétrica junto, e a gente prefere olhar isso com você antes de indicar.'; },
+    borda: function () { return 'Borda infinita e cascata perdem calor de um jeito que a conta padrão só estima. Vale um olhar de quem instala.'; },
+    hidro: function () { return 'Acima de 33 °C, como em hidro e spa, a máquina trabalha em outra faixa. A gente confere o modelo certo com você.'; },
+    coberta: function () { return 'Piscina coberta muda a conta e o ambiente em volta: umidade, ventilação e onde a máquina vai ficar.'; },
+    comercial: function () { return 'Em uso comercial, o ritmo de uso e de troca de água é outro, e isso muda a máquina.'; }
+  };
+  var ESP_NOME = { grande: 'piscina grande', borda: 'borda infinita/cascata', hidro: 'hidro/temperatura alta', coberta: 'piscina coberta', comercial: 'uso comercial' };
+  function espMotivo(ce) { return ce.motivos.slice(0, 2).map(function (k) { return ESP_NOME[k]; }).join(', '); }
+  function especialHtml(ce, e, r, local) {
+    var mot = espMotivo(ce);
+    var msg = 'Olá! Fiz a calculadora no site: ' + medidas(e) + ', ' + r.regiao.nome + ', deu ' + fmt(r.btu) + ' BTU/h e apareceu como caso específico (' + mot + '). Pode me ajudar a escolher? Código: ' + codificar(e);
+    return '<div class="calc-lead calc-esp"><p class="calc-lead-t">Sua piscina tem um detalhe que pesa na escolha.</p>' +
+      ce.motivos.slice(0, 2).map(function (k) { return '<p>' + esc(ESP_TXT[k](r)) + '</p>'; }).join('') +
+      botaoWa(msg, local, 'Ver meu caso com a Fluxa no WhatsApp', null).replace('<a ', '<a data-esp="' + esc(mot) + '" ') +
+      '<p class="fine">Sem custo. A gente responde com as opções e o que muda na instalação.</p></div>';
+  }
+  function formGrandeHtml() {
+    if (store(LEAD_KEY) && !st.leadEsp) return '';
+    if (st.leadEsp) return '<div class="calc-lead"><p class="calc-lead-t">Recebemos seu contato.</p><p>A gente te chama no WhatsApp com as opções pra sua piscina.</p></div>';
+    return '<div class="calc-lead"><p class="calc-lead-t">Prefere que a gente te chame?</p>' +
+      '<p>Deixa seu nome e WhatsApp que a gente olha o seu caso e te chama com as opções e o orçamento da instalação.</p>' +
+      '<form class="lead-form" id="lead-form" novalidate>' +
+      '<div class="lf"><label for="lf-nome">Seu nome</label><input id="lf-nome" autocomplete="name" maxlength="80" required></div>' +
+      '<div class="lf"><label for="lf-tel">WhatsApp com DDD</label><input id="lf-tel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(47) 99999-9999" maxlength="20" required></div>' +
+      '<input type="text" id="lf-site" name="site" tabindex="-1" autocomplete="off" class="lf-hp" aria-hidden="true">' +
+      '<label class="calc-chk lf-ok"><input type="checkbox" id="lf-ok" required><span>Aceito que a Fluxa fale comigo pelo WhatsApp sobre a bomba de calor da minha piscina. <a href="/privacidade" target="_blank" rel="noopener">Privacidade</a></span></label>' +
+      '<p class="lf-erro" id="lf-erro" role="alert" hidden></p>' +
+      '<button class="btn btn-lar" type="submit" id="lf-env">Quero que a Fluxa me chame</button></form></div>';
+  }
+
   /* convite + formulário que libera as máquinas */
   function conviteHtml(cs, e, r) {
     var n = cs.length, multi = n && cs[0].n > 1;
@@ -247,14 +293,14 @@
       : !$('lf-ok').checked ? 'Marca o aceite pra gente poder falar com você.' : '';
     if (msg) { erro.textContent = msg; erro.hidden = false; return; }
     erro.hidden = true;
-    if ($('lf-site').value) { liberar(); return; }   // robô: libera a tela e não grava
-    var e = ultimo.e, r = ultimo.r, cs = ultimo.cards;
+    if ($('lf-site').value) { if (ultimo.ce && ultimo.ce.grande) { st.leadEsp = true; mostrarMaquinas(); } else liberar(); return; }   // robô: libera a tela e não grava
+    var e = ultimo.e, r = ultimo.r, cs = ultimo.cards, grande = ultimo.ce && ultimo.ce.grande, txtBt = bt.textContent;
     var src = {}; try { src = JSON.parse(sessionStorage.getItem('fluxa_src') || '{}'); } catch (x) {}
     if (D.referrer && D.referrer.indexOf(location.host) < 0) src.referrer = D.referrer.slice(0, 200);
     src.pagina = location.pathname;
-    var corpo = { p_empresa: CFG.leads.empresa, p_nome: nome, p_whatsapp: tel, p_cidade: r.regiao.nome, p_consentimento: true, p_origem: 'calculadora', p_utm: src,
+    var corpo = { p_empresa: CFG.leads.empresa, p_nome: nome, p_whatsapp: tel, p_cidade: r.regiao.nome, p_consentimento: true, p_origem: grande ? 'calculadora_caso_especial' : 'calculadora', p_utm: src,
       p_dados: { codigo: codificar(e), btu: r.btu, medidas: medidas(e), litros: Math.round(r.volume), area: Math.round(r.area * 10) / 10, cidade: r.regiao.nome,
-        ambiente: e.ambiente, vento: e.vento, capa: e.capa, epoca: e.epoca, t_atual: e.tAtual, t_desejada: e.tDesejada, extras: e.extras, extras_m: FluxaCalc.medidasExtras(e, CFG) },
+        ambiente: e.ambiente, vento: e.vento, capa: e.capa, caso_especial: ultimo.ce ? ultimo.ce.motivos : [], comercial: !!e.especial, epoca: e.epoca, t_atual: e.tAtual, t_desejada: e.tDesejada, extras: e.extras, extras_m: FluxaCalc.medidasExtras(e, CFG) },
       p_maquinas: cs.map(function (c) { return { marca: c.modelo.marca, modelo: c.modelo.modelo, n: c.n, cap: c.capUnit }; }) };
     bt.disabled = true; bt.textContent = 'Enviando…';
     var tentar = function (k) {
@@ -265,15 +311,16 @@
     };
     tentar(1).then(function (res) {
       if (res && res.ok === false) {
-        bt.disabled = false; bt.textContent = 'Ver as máquinas sugeridas';
+        bt.disabled = false; bt.textContent = txtBt;
         erro.textContent = res.erro === 'whatsapp' ? 'Confere o WhatsApp com DDD.' : res.erro === 'nome' ? 'Escreve o seu nome.' : 'Não deu pra enviar agora. Tenta de novo ou chama a gente no WhatsApp.';
         erro.hidden = false; return;
       }
       store(LEAD_KEY, { nome: nome, ts: Date.now() });
-      track('calculadora_lead', { btu: r.btu, maquinas: cs.length, cidade: r.regiao.nome });
+      track('calculadora_lead', { btu: r.btu, maquinas: cs.length, cidade: r.regiao.nome, origem: corpo.p_origem });
+      if (grande) { st.leadEsp = true; mostrarMaquinas(); return; }
       liberar();
     }).catch(function () {
-      bt.disabled = false; bt.textContent = 'Ver as máquinas sugeridas';
+      bt.disabled = false; bt.textContent = txtBt;
       erro.innerHTML = 'Não deu pra enviar agora. Tenta de novo ou <a href="' + esc(waUrl(msgBase(e, r) + '\nQuero receber as máquinas indicadas.', 'calculadora_falha')) + '" target="_blank" rel="noopener">chama a gente no WhatsApp</a>.';
       erro.hidden = false; track('calculadora_lead_falhou');
     });
@@ -301,23 +348,22 @@
   function calcularTudo() {
     if (!CFG) return;
     var e = entrada(), res = $('calc-res'), maq = $('calc-maq');
-    if (e.especial || (!e.sabeVolume && Math.max(e.comprimento, e.largura) > CFG.comprimentoMax)) {
-      res.innerHTML = '<p class="calc-msg"><b>Para esse caso, fale com a gente.</b> ' + (e.especial ? 'Piscina de uso comercial' : 'Piscina com mais de ' + CFG.comprimentoMax + ' m') + ' pede um cálculo feito no local.</p>';
-      var mEsp = 'Olá! Usei a calculadora do site. Minha piscina ' + (e.especial ? 'é de uso comercial' : 'tem mais de ' + CFG.comprimentoMax + ' m') + '. Quero ajuda pra escolher a bomba de calor.';
-      maq.innerHTML = '<div class="calc-lead">' + botaoWa(mEsp, 'calculadora_especial', 'Falar com a gente no WhatsApp', null) + '</div>';
-      ultimo = null; return;
-    }
-    var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG);
-    ultimo = { btu: r.btu, e: e, r: r, cards: esc_.cards, sobMedida: esc_.sobMedida };
+    var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG), ce = FluxaCalc.casoEspecial(r, e, esc_, CFG);
+    ultimo = { btu: r.btu, e: e, r: r, cards: ce.grande ? [] : esc_.cards, sobMedida: esc_.sobMedida, ce: ce };
+    st.leadEsp = false;
     res.innerHTML = resumoHtml(e, r);
     mostrarMaquinas();
     track('calculadora_calculou', { btu: r.btu, cidade: r.regiao.nome });
+    if (ce.motivos.length) track('calculadora_caso_especial', { motivo: espMotivo(ce), grande: ce.grande, btu: r.btu });
   }
   function mostrarMaquinas() {
     if (!ultimo) return;
-    var e = ultimo.e, r = ultimo.r, cs = ultimo.cards, h = '', maq = $('calc-maq');
+    var e = ultimo.e, r = ultimo.r, cs = ultimo.cards, h = '', maq = $('calc-maq'), ce = ultimo.ce;
     var liberado = EQUIPE || st.liberado || !!store(LEAD_KEY);
-    if (cs.length && liberado) {
+    if (ce && ce.motivos.length) h += especialHtml(ce, e, r, 'calculadora_caso_especial');
+    if (ce && ce.grande) {
+      h += formGrandeHtml();
+    } else if (cs.length && liberado) {
       h += (EQUIPE ? '<p class="calc-equipe">Modo equipe: modelos que a calculadora indica pra esse caso. Código: ' + esc(codificar(e)) + '</p>' : '') + maquinasHtml(cs, e, r, 'calculadora');
     } else if (cs.length) {
       h += conviteHtml(cs, e, r);
@@ -337,12 +383,14 @@
   function indicacao() {
     var cod = new URLSearchParams(location.search).get('c'), e = FluxaCalc.decodificar(cod);
     if (!e) { pagInd.innerHTML = '<p class="calc-msg">Esse link não está completo. Chama a gente no WhatsApp que a gente te manda de novo.</p>'; return; }
-    var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG);
+    var r = FluxaCalc.calcular(e, CFG), esc_ = FluxaCalc.escolher(r, e, CAT, CFG), ce = FluxaCalc.casoEspecial(r, e, esc_, CFG);
+    ultimo = { btu: r.btu, e: e, r: r, cards: esc_.cards, ce: ce };
     var cab = '<div class="out ind-res">' + resumoHtml(e, r) + '</div>';
-    pagInd.innerHTML = cab + '<div class="calc-maq">' + (esc_.cards.length ? maquinasHtml(esc_.cards, e, r, 'indicacao')
+    pagInd.innerHTML = cab + '<div class="calc-maq">' + (ce.motivos.length ? especialHtml(ce, e, r, 'indicacao_caso_especial') : '') + (ce.grande ? '' : esc_.cards.length ? maquinasHtml(esc_.cards, e, r, 'indicacao')
       : '<div class="calc-lead"><p class="calc-lead-t">Pra essa piscina, o projeto é sob medida</p><p>A gente dimensiona com você.</p>' + botaoWa(msgBase(e, r) + '\nQuero ajuda pra escolher a bomba de calor.', 'indicacao_sob_medida', 'Falar com a gente no WhatsApp', null) + '</div>') +
       '<p class="fine calc-nota">Estimativa orientativa. O dimensionamento final é confirmado na visita técnica.</p></div>';
     track('indicacao_vista', { codigo: cod, btu: r.btu });
+    if (ce.motivos.length) track('calculadora_caso_especial', { motivo: espMotivo(ce), grande: ce.grande, btu: r.btu, pagina: 'indicacao' });
     pagInd.addEventListener('click', cliques);
   }
 
@@ -354,7 +402,11 @@
     var a = ev.target.closest('a'); if (!a) return;
     var p = { modelo: a.dataset.modelo || '', btu: ultimo ? ultimo.btu : 0, maquinas: +(a.dataset.n || 0) };
     if (a.classList.contains('maq-ml')) track('calculadora_mercadolivre', p);
-    else if (a.dataset.calcWa) { p.local = a.dataset.calcWa; track('calculadora_whatsapp', p); }
+    else if (a.dataset.calcWa) {
+      p.local = a.dataset.calcWa;
+      if (a.dataset.esp) track('calculadora_caso_especial_whatsapp', { motivo: a.dataset.esp, btu: p.btu, local: p.local });
+      track('calculadora_whatsapp', p);   // continua contando como Lead no Meta
+    }
   }
   if (!form) return;
 

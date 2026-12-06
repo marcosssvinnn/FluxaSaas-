@@ -178,6 +178,8 @@ BLOCO = MARCA + '''
 .calc-lead p{margin:0;font-size:15.5px;color:#2E3135}
 .calc-lead .calc-lead-t{font-size:20px;font-weight:800;color:var(--mar);line-height:1.25}
 .calc-lead .btn{margin-top:6px}
+.calc-lead.calc-esp{margin-bottom:18px;border-color:#E9B98A;background:#FFF8F0}
+.calc-esp .fine{font-size:13.5px;color:#5B6066}
 .calc-nota{margin:12px 0 0;opacity:1!important;color:#5A6470}
 .calc-equipe{margin:0 0 10px;font-size:13px;font-weight:700;color:#8A4B00}
 @media(max-width:520px){.calc-lead .btn{width:100%;justify-content:center;font-size:14px;white-space:nowrap;padding-left:10px;padding-right:10px}}
