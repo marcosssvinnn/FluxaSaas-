@@ -11,7 +11,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_658562-MLA80520624949_112024-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 8009,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -23,7 +25,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_775612-MLB111648040603_052026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 10252,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -35,7 +39,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_798045-MLB112921492846_072026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 12001,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -47,7 +53,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_632614-MLB110886351914_052026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 13620,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -59,7 +67,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_830925-MLB118691823253_102026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 18494,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -71,7 +81,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_896333-MLB82251280909_022025-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 20301,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -83,7 +95,9 @@
    "foto": "",
    "destaque": false,
    "corrente": 4.13,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 8718,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -117,7 +131,9 @@
    "foto": "/assets/fotos/bomba-komeco-kobc-l.webp",
    "destaque": false,
    "corrente": 10.0,
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 10599,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Komeco",
@@ -140,7 +156,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_747767-MLA111995458535_052026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 8950,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -152,7 +170,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_903605-MLB121062416533_112026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 10936,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -164,7 +184,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_633820-MLA99372285246_112025-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 12784,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -176,7 +198,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_661424-MLB115597002146_092026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 13920,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -188,7 +212,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_815463-MLA117263107438_102026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 15671,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -200,7 +226,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_777041-MLB113150357320_072026-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 20457,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -212,7 +240,9 @@
    "foto": "https://http2.mlstatic.com/D_NQ_NP_667498-MLA82158943381_012025-O.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 25942,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -260,7 +290,9 @@
    "foto": "/assets/fotos/bomba-fromtherm-fti-br.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 31307,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -272,7 +304,9 @@
    "foto": "/assets/fotos/bomba-fromtherm-fti-br.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 34540,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -284,7 +318,9 @@
    "foto": "/assets/fotos/bomba-fromtherm-fti-br.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 46410,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -296,7 +332,9 @@
    "foto": "/assets/fotos/bomba-fromtherm-fti-br.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 46022,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Fromtherm",
@@ -320,7 +358,9 @@
    "foto": "/assets/fotos/bomba-fromtherm-fti-mini.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 6990,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -464,7 +504,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-2.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 9976,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -476,7 +518,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-3.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 10592,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -488,7 +532,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-3.webp",
    "destaque": false,
    "corrente": 14.5,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 13000,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -500,7 +546,9 @@
    "foto": "",
    "destaque": false,
    "corrente": 8.4,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 12999,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -512,7 +560,9 @@
    "foto": "",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 9139,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -524,7 +574,9 @@
    "foto": "",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 10787,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -536,7 +588,9 @@
    "foto": "",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 17360,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -548,7 +602,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-1.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 7838,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -560,7 +616,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-3.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 14927,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -572,7 +630,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-3.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 20685,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Nautilus",
@@ -584,7 +644,9 @@
    "foto": "/assets/fotos/bomba-nautilus-titanium-3.webp",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 29840,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -596,7 +658,9 @@
    "foto": "",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 6769,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -608,7 +672,9 @@
    "foto": "",
    "destaque": false,
    "corrente": null,
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 13600,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Brustec",
@@ -620,7 +686,9 @@
    "nominal": 24567.0,
    "cap15": 18425.0,
    "tensao": "220 V mono",
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 7900,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Brustec",
@@ -632,7 +700,9 @@
    "nominal": 32415.0,
    "cap15": 22861.0,
    "tensao": "220 V mono",
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 7992,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Brustec",
@@ -644,7 +714,9 @@
    "nominal": 44357.0,
    "cap15": 29686.0,
    "tensao": "220 V mono",
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 9758,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Brustec",
@@ -656,7 +728,9 @@
    "nominal": 50158.0,
    "cap15": 36851.0,
    "tensao": "220 V mono",
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 13349,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Brustec",
@@ -668,7 +742,9 @@
    "nominal": 67600.0,
    "cap15": 50158.0,
    "tensao": "220 V mono",
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 16101,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Brustec",
@@ -692,7 +768,9 @@
    "nominal": 104172.0,
    "cap15": 81891.0,
    "tensao": "220–380 V",
-   "cap15Fonte": "fabricante"
+   "cap15Fonte": "fabricante",
+   "precoVisto": 29991,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -704,7 +782,9 @@
    "foto": "/assets/fotos/bomba-sodramar-sdi.webp",
    "nominal": 120000.0,
    "tensao": "220 V",
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 28341,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -716,7 +796,9 @@
    "foto": "/assets/fotos/bomba-sodramar-tfi-pro.webp",
    "nominal": 70000.0,
    "tensao": "220 V bifásica",
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 18900,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -728,7 +810,9 @@
    "foto": "/assets/fotos/bomba-sodramar-tfi-pro.webp",
    "nominal": 90000.0,
    "tensao": "220 V bifásica",
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 21000,
+   "precoData": "dez/2026"
   },
   {
    "marca": "Sodramar",
@@ -740,7 +824,9 @@
    "foto": "/assets/fotos/bomba-sodramar-tfi-pro.webp",
    "nominal": 110100.0,
    "tensao": "220 V bifásica",
-   "cap15Fonte": "estimado"
+   "cap15Fonte": "estimado",
+   "precoVisto": 33200,
+   "precoData": "dez/2026"
   }
  ]
 }

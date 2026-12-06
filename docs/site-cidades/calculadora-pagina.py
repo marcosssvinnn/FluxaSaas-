@@ -39,7 +39,7 @@ WIZ = f"""<div class="cw" id="calc-wiz">
           </div>
           <div class="cw-med cw-med2" id="c-volume" hidden>
             <div class="cw-in"><label for="c-litros">Volume</label><div class="cw-u"><input id="c-litros" type="text" inputmode="numeric" autocomplete="off" placeholder="44800"><span>litros</span></div></div>
-            <div class="cw-in"><label for="c-area">Área da superfície</label><div class="cw-u"><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"><span>m²</span></div></div>
+            <div class="cw-in"><label for="c-area">Área da superfície <span class="cw-opc">(opcional)</span></label><div class="cw-u"><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"><span>m²</span></div></div>
           </div>
           <label class="calc-chk"><input type="checkbox" id="c-sabe"> Já sei o volume em litros</label>
           <p class="cw-lbl">A piscina tem <span class="cw-opc">(opcional, pode marcar mais de um)</span></p>

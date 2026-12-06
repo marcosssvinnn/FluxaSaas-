@@ -72,6 +72,59 @@ for marca, modelo in (('Fromtherm', 'FTi-15 Mini'), ('Brustec', 'BR-110'), ('Sod
     for m in L:
         if (m['marca'], m['modelo']) == (marca, modelo): m['link'] = ''
 
+# Preço visto no Mercado Livre (06/12/2026, pelo link de afiliado de cada modelo: 1º anúncio da página, preço à vista).
+# Só pra faixa de preço por potência na página /melhor-trocador-de-calor-para-piscina/ e nas de volume; o card não mostra preço.
+PRECO_DATA = 'dez/2026'
+PRECOS = {
+    ('Komeco', 'KOBC 025QC G1'): 8009,
+    ('Komeco', 'KOBC 045QC'): 10252,
+    ('Komeco', 'KOBC 060QC G1'): 12001,
+    ('Komeco', 'KOBC 075QC G1'): 13620,
+    ('Komeco', 'KOBC 100QC G1'): 18494,
+    ('Komeco', 'KOBC 120QC G1'): 20301,
+    ('Komeco', 'KOBC 17QC 5 em 1'): 8718,
+    ('Komeco', 'KOBC-L 040QC G1'): 10599,
+    ('Fromtherm', 'FTi-25'): 8950,
+    ('Fromtherm', 'FTi-35'): 10936,
+    ('Fromtherm', 'FTi-45'): 12784,
+    ('Fromtherm', 'FTi-55'): 13920,
+    ('Fromtherm', 'FTi-75'): 15671,
+    ('Fromtherm', 'FTi-105'): 20457,
+    ('Fromtherm', 'FTi-125'): 25942,
+    ('Fromtherm', 'FTi-115 BR'): 31307,
+    ('Fromtherm', 'FTi-145 BR'): 34540,
+    ('Fromtherm', 'FTi-165 BR'): 46410,
+    ('Fromtherm', 'FTi-185 BR'): 46022,
+    ('Fromtherm', 'FTi-20 Mini'): 6990,
+    ('Nautilus', 'Terma Titanium 02'): 9976,
+    ('Nautilus', 'Terma Titanium 03'): 10592,
+    ('Nautilus', 'Terma Titanium 4'): 13000,
+    ('Nautilus', 'Terma Inverter 02'): 12999,
+    ('Sodramar', 'TIV 25'): 9139,
+    ('Sodramar', 'TIV 45'): 10787,
+    ('Sodramar', 'TIV 65'): 17360,
+    ('Nautilus', 'Terma Titanium 1'): 7838,
+    ('Nautilus', 'Terma Titanium 5'): 14927,
+    ('Nautilus', 'Terma Titanium 6'): 20685,
+    ('Nautilus', 'Terma Titanium 7'): 29840,
+    ('Sodramar', 'TIV 15'): 6769,
+    ('Sodramar', 'TIV 75'): 13600,
+    ('Brustec', 'BR-30'): 7900,
+    ('Brustec', 'BR-40'): 7992,
+    ('Brustec', 'BR-50'): 9758,
+    ('Brustec', 'BR-60'): 13349,
+    ('Brustec', 'BR-80'): 16101,
+    ('Brustec', 'BR-140'): 29991,
+    ('Sodramar', 'New SDI 120'): 28341,
+    ('Sodramar', 'TFI PRO-70'): 18900,
+    ('Sodramar', 'TFI PRO-90'): 21000,
+    ('Sodramar', 'TFI PRO-110'): 33200,
+}
+for m in L:
+    p = PRECOS.get((m['marca'], m['modelo']))
+    if p and m.get('link'): m['precoVisto'] = p; m['precoData'] = PRECO_DATA
+    else: m.pop('precoVisto', None); m.pop('precoData', None)
+
 def estimado(nominal):
     return float(round(nominal * (0.75 if nominal <= 80000 else 0.70) / 100) * 100)
 
@@ -105,9 +158,10 @@ if FRASE not in h:
     assert h.count(A) == 1
     h = h.replace(A, A[:-4] + ' ' + FRASE + '</p>'); open(p, 'w', encoding='utf-8').write(h)
 import re
-VER = '1797206400'   # 06/12/2026: só máquina única + catálogo completo (5 marcas)
-for pg in ('calculadora-bomba-de-calor', 'indicacao', 'trocador-de-calor'):
-    p = os.path.join(SITE, pg, 'index.html'); h = open(p, encoding='utf-8').read()
+VER = '1797292800'   # 06/12/2026: calculadora pro Brasil + modo compacto + preços
+import glob
+for p in glob.glob(os.path.join(SITE, '*', 'index.html')):   # toda página que carrega a calculadora
+    h = open(p, encoding='utf-8').read()
     h2 = re.sub(r'calculadora\.js\?v=\d+', 'calculadora.js?v=' + VER, h)
     if h2 != h: open(p, 'w', encoding='utf-8').write(h2)
 p = os.path.join(SITE, 'sitemap.xml'); h = open(p, encoding='utf-8').read()
