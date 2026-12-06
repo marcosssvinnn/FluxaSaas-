@@ -117,8 +117,8 @@ s = s.replace('O simulador do site dá uma estimativa para a sua piscina.', 'A c
 P = 'index.html'; s = rd(P)
 s = rep(s, 'data-ev="cta_simulador_card">Simular potência</a>', 'data-ev="cta_simulador_card">Calcular a potência</a>', P); wr(P, s)
 P = 'llms.txt'; s = rd(P)
-s = s.replace('calculadora de potência em BTU/h com indicação de modelos', 'calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp)')
-s = rep(s, 'aquecimento de piscina, simulador de potência, inverter x on/off', 'aquecimento de piscina, calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp), inverter x on/off', P); wr(P, s)
+s = s.replace('calculadora de potência em BTU/h com indicação de modelos', 'calculadora de potência em BTU/h (mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço)')
+s = rep(s, 'aquecimento de piscina, simulador de potência, inverter x on/off', 'aquecimento de piscina, calculadora de potência em BTU/h (mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço), inverter x on/off', P); wr(P, s)
 
 # 2. JS antigo do simulador sai do fluxa.js; evento novo conta como Lead no Meta
 P = 'assets/fluxa.js'; s = rd(P)

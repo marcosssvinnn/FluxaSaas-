@@ -68,6 +68,12 @@ for m in L:
     if m['marca'] == 'Nautilus' and m['modelo'] in ('Terma Titanium 1', 'Terma Titanium 02', 'Terma Titanium 03',
                                                     'Terma Titanium 4', 'Terma Titanium 5', 'Terma Titanium 6', 'Terma Titanium 7'):
         m['foto'] = F + NAUT_FOTO.get(m['modelo'], 'bomba-nautilus-titanium-3.webp')
+# Sodramar TIV (06/12/2026): foto oficial da linha em sodramar.com.br (página lista TIV 25, 45, 65 e 75).
+# TIV 15 não aparece no site da Sodramar, Nautilus Terma Inverter 02 não está em nautilusbr.com e a Komeco KOBC 17QC
+# não tem página em komeco.com.br: ficam sem foto (a prévia usa a foto genérica).
+for m in L:
+    if m['marca'] == 'Sodramar' and m['modelo'] in ('TIV 25', 'TIV 45', 'TIV 65', 'TIV 75'):
+        m['foto'] = F + 'bomba-sodramar-tiv.webp'
 for marca, modelo in (('Fromtherm', 'FTi-15 Mini'), ('Brustec', 'BR-110'), ('Sodramar', 'New SD 105'), ('Sodramar', 'SD 130')):
     for m in L:
         if (m['marca'], m['modelo']) == (marca, modelo): m['link'] = ''
@@ -158,7 +164,7 @@ if FRASE not in h:
     assert h.count(A) == 1
     h = h.replace(A, A[:-4] + ' ' + FRASE + '</p>'); open(p, 'w', encoding='utf-8').write(h)
 import re
-VER = '1797292800'   # 06/12/2026: calculadora pro Brasil + modo compacto + preços
+VER = '1797379200'   # 06/12/2026: calculadora pro Brasil + modo compacto + preços
 import glob
 for p in glob.glob(os.path.join(SITE, '*', 'index.html')):   # toda página que carrega a calculadora
     h = open(p, encoding='utf-8').read()

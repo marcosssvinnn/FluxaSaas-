@@ -1419,3 +1419,10 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 .hero .aq-sub{color:#fff}
 @media(max-width:700px){.aq-cols{grid-template-columns:1fr}.aq-box li{flex-direction:column;gap:2px}}
 @media(max-width:700px){footer .foot-cities.foot-aq{display:block!important;font-size:13px}}
+.aq-txt{max-width:780px}
+.aq-txt p{font-size:17px;line-height:1.65;color:#2E3135;margin:0 0 14px}
+.aq-txt p:last-child{margin-bottom:0}
+/* Home: troca de motobomba queimada (06/12/2026) */
+.svc-dest{margin:10px 0 0;font-size:14.5px;line-height:1.5;color:#2E3135}
+.svc-dest a{font-weight:800;color:var(--mar);text-decoration:underline;text-decoration-color:var(--lar);text-underline-offset:3px}
+.svc-list+.svc-dest{margin-top:14px}

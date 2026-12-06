@@ -11,7 +11,7 @@ BASE = 'https://www.fluxapiscinas.com.br'
 CENTRAL = 'melhor-trocador-de-calor-para-piscina'
 VOLS = [20, 30, 40, 50, 60]
 def vslug(n): return f'aquecedor-para-piscina-{n}-mil-litros'
-CSS_V = '1797292800'   # fluxa.css (06/12/2026)
+CSS_V = '1797379200'   # fluxa.css (06/12/2026)
 HOJE = '2026-12-06'
 def rd(p): return open(os.path.join(SITE, p), encoding='utf-8').read()
 def wr(p, s): open(os.path.join(SITE, p), 'w', encoding='utf-8').write(s)
@@ -34,6 +34,19 @@ const out={vol:{},marcas:{}};
 for(const n of %s){const l=n*1000;out.vol[n]={capa:caso(l,true,'ano'),sem:caso(l,false,'ano'),verao:caso(l,true,'verao')}}
 for(const mc of marcas){const ms=cat.filter(m=>m.marca===mc&&m.link);out.marcas[mc]={min:Math.min(...ms.map(m=>m.nominal)),max:Math.max(...ms.map(m=>m.nominal)),fab:ms.some(m=>m.cap15Fonte==='fabricante'),todosFab:ms.every(m=>m.cap15Fonte==='fabricante')}}
 out.precos=cat.filter(m=>m.link&&m.precoVisto).map(m=>[m.nominal,m.precoVisto,m.precoData]);
+function E(o){return Object.assign({formato:'retangular',ambiente:'aberta',vento:'fraco',capa:true,epoca:'ano',tAtual:cfg.tAguaInicial,tDesejada:28,extras:[],regiao:'sul-litoral'},o)}
+function cs(x){const r=C.calcular(x,cfg),es=C.escolher(r,x,cat,cfg);
+ return {btu:r.btu,area:r.area,vol:Math.round(r.volume),perdas:Math.round(r.pPerdas),
+  maquinas:es.cards.map(c=>({marca:c.modelo.marca,modelo:c.modelo.modelo,cap:c.capUnit,col:c.col,horas:Math.round(c.horas),tensao:c.modelo.tensao,preco:c.modelo.precoVisto||null}))}}
+const vl=(l,o)=>E(Object.assign({sabeVolume:true,litros:l,area:C.areaPorVolume(l)},o)), md=(c,w,p,o)=>E(Object.assign({sabeVolume:false,comprimento:c,largura:w,profundidade:p},o));
+out.casos={
+ v20forte:cs(vl(20000,{vento:'forte'})), v20prainha:cs(E({sabeVolume:true,litros:20000,area:Math.round(20000/1000/0.9*10)/10})),
+ m63capa:cs(md(6,3,1.6,{})), m63sem:cs(md(6,3,1.6,{capa:false})),
+ v40fora:cs(vl(40000,{epoca:'fora-inverno'})),
+ m845capa:cs(md(8,4.5,1.4,{})), m845sem:cs(md(8,4.5,1.4,{capa:false})),
+ v60mod:cs(vl(60000,{capa:false,vento:'moderado'})), v60forte:cs(vl(60000,{capa:false,vento:'forte'})),
+ v20:cs(vl(20000,{})), v30:cs(vl(30000,{})), v20verao:cs(vl(20000,{epoca:'verao'})), v40:cs(vl(40000,{})), v40verao:cs(vl(40000,{epoca:'verao'})), v60:cs(vl(60000,{})), v60sem:cs(vl(60000,{capa:false}))};
+out.monoMax=Math.max(...cat.filter(m=>m.link&&/^220 V mono/.test(m.tensao||'')).map(m=>m.cap15));
 console.log(JSON.stringify(out));''' % json.dumps(VOLS)
 N = json.loads(subprocess.run(['node', '-e', JS, os.path.abspath(SITE)], capture_output=True, text=True, check=True).stdout)
 V = {int(k): v for k, v in N['vol'].items()}
@@ -133,6 +146,9 @@ CSS = MARCA + '''
 .hero .aq-sub{color:#fff}
 @media(max-width:700px){.aq-cols{grid-template-columns:1fr}.aq-box li{flex-direction:column;gap:2px}}
 @media(max-width:700px){footer .foot-cities.foot-aq{display:block!important;font-size:13px}}
+.aq-txt{max-width:780px}
+.aq-txt p{font-size:17px;line-height:1.65;color:#2E3135;margin:0 0 14px}
+.aq-txt p:last-child{margin-bottom:0}
 '''
 P = 'assets/fluxa.css'; css = rd(P)
 if MARCA in css: css = css[:css.index(MARCA)].rstrip('\n') + '\n'
@@ -321,6 +337,93 @@ pagina(CENTRAL, TITLE_C, DESC_C, 'Qual o melhor trocador de calor para a sua pis
        MAIN_C, WA_MSG)
 
 # ---------- 6. páginas por volume ----------
+K = N['casos']
+CAP15 = {m['marca'] + ' ' + m['modelo']: m['cap15'] for m in json.load(open(os.path.join(SITE, 'assets', 'catalogo-bombas.json')))['modelos']}
+def nm(m): return m['marca'] + ' ' + m['modelo']
+def lst(ms): ns = [nm(m) for m in ms]; return ns[0] if len(ns) == 1 else ', '.join(ns[:-1]) + ' e ' + ns[-1]
+def pmin(c): return min(m['preco'] for m in c['maquinas'] if m['preco'])
+def tens(m): return m['tensao'] if m['tensao'] != 'não informada' else 'tensão não informada no catálogo'
+def kw(w): return br(w / 1000, 1) + ' kW'
+# Bloco próprio de cada página (06/12/2026): texto diferente por volume, números sempre da mesma conta da calculadora.
+def bloco_vol(n):
+    if n == 20:
+        a, ve, fo, pr = K['v20'], K['v20verao'], K['v20forte'], K['v20prainha']
+        return ('pequena', 'Piscina pequena', 'Piscina pequena, prainha e cobertura: quando a máquina pequena basta', [
+            f'Vinte mil litros é o tamanho de muita piscina pequena de casa, de piscina de cobertura de prédio e de prainha mais rasa. Com capa e uso o ano inteiro, a conta pede cerca de {br(a["btu"])} BTU/h, e aí a máquina pequena dá conta: {lst(a["maquinas"])} entregam isso com ar a 15 °C. Pra usar só no verão, cai pra cerca de {br(ve["btu"])} BTU/h, e entra até um modelo como o {nm(ve["maquinas"][0])}.',
+            f'Na cobertura o vento costuma ser mais forte. Com vento forte, a mesma piscina passa a pedir cerca de {br(fo["btu"])} BTU/h com capa, e a menor máquina deixa de bastar. Por isso a gente pergunta onde a piscina fica antes de indicar o modelo.',
+            f'Prainha rasa tem muita superfície pra pouca água. Com 0,9 m de profundidade média, os mesmos 20 mil litros ocupam {br(pr["area"], 1)} m² e a conta sobe pra cerca de {br(pr["btu"])} BTU/h. Nesse caso, vale calcular pelas medidas, não só pelos litros.',
+            f'Primeiro aquecimento: de 20 °C pra 28 °C, com capa, uma máquina como a {nm(a["maquinas"][0])} leva cerca de {a["maquinas"][0]["horas"]} horas ligada. Depois disso, ela só repõe o que a piscina perde.'],
+            ('Uma máquina pequena dá conta de uma piscina de 20 mil litros?',
+             f'Dá, se a piscina tiver capa e não ficar num lugar de muito vento: com capa e uso o ano inteiro, a conta pede cerca de {br(a["btu"])} BTU/h com ar a 15 °C. Em cobertura com vento forte, sobe pra cerca de {br(fo["btu"])} BTU/h, e aí a menor máquina deixa de bastar.'))
+    if n == 30:
+        c, sm = K['m63capa'], K['m63sem']
+        return ('capa', 'Capa térmica', 'A piscina 6 x 3: a diferença real que a capa faz', [
+            f'A piscina de casa mais comum por aqui tem 6 x 3 m. Com 1,6 m de profundidade média, dá cerca de {br(c["vol"])} litros, perto dos 30 mil desta página. É um bom tamanho pra ver o que a capa térmica muda.',
+            f'Pelas medidas, essa 6 x 3 precisa de cerca de {br(c["btu"])} BTU/h com capa e {br(sm["btu"])} BTU/h sem capa pra usar o ano inteiro. A diferença vem da superfície: na conta da calculadora, a capa corta pela metade o calor que a água perde pro ar. Nessa piscina, a perda cai de cerca de {kw(sm["perdas"])} pra {kw(c["perdas"])}, a toda hora em que a máquina trabalha.',
+            f'Na prática, a capa muda a máquina. Com capa, atende um modelo como o {nm(c["maquinas"][0])}, que estava a partir de {rs(pmin(c))} no Mercado Livre em {PDATA}. Sem capa, já precisa de algo como o {nm(sm["maquinas"][0])}, a partir de {rs(pmin(sm))}.',
+            'A capa também segura a temperatura de noite e nos dias de vento, quando a piscina mais perde calor. Quem prefere não tirar e pôr a capa todo dia pode ficar sem ela, mas aí compra a máquina maior e gasta mais energia pra manter a água quente.'],
+            ('Vale a pena usar capa térmica numa piscina de 30 mil litros?',
+             f'Na maioria dos casos, sim. Numa 6 x 3 com 1,6 m de profundidade média, a conta cai de cerca de {br(sm["btu"])} BTU/h sem capa pra {br(c["btu"])} BTU/h com capa, no uso o ano inteiro. Com isso, dá pra usar uma máquina menor e a conta de luz no inverno fica mais baixa.'))
+    if n == 40:
+        a, ve, fo = K['v40'], K['v40verao'], K['v40fora']
+        return ('fim-de-semana', 'Casa de praia', 'Casa de praia no fim de semana: uso só no verão ou o ano inteiro', [
+            'Quarenta mil litros é tamanho comum de piscina de casa de praia, aquela usada mais no fim de semana e nas férias. A primeira pergunta é a época de uso, porque ela muda a máquina.',
+            f'Pra usar só no verão, a conta pede cerca de {br(ve["btu"])} BTU/h com capa, e a máquina é comparada com a capacidade nominal, com ar a 26 °C. Aí atendem modelos de 45 mil BTU/h, como {lst(ve["maquinas"])}. Fora do inverno, sobe pra cerca de {br(fo["btu"])} BTU/h.',
+            f'Pra usar o ano inteiro, a conta vai pra {br(a["btu"])} BTU/h, e a máquina precisa entregar isso com o ar a 15 °C. Uma máquina de 45 mil nominais, como a {nm(ve["maquinas"][0])}, entrega cerca de {br(CAP15[nm(ve["maquinas"][0])])} BTU/h com ar a 15 °C. Por isso o ano inteiro pede um modelo maior, como {lst(a["maquinas"])}.',
+            f'O fim de semana muda outra coisa: se a máquina fica desligada a semana toda, a água esfria e cada visita começa do zero. De 20 °C pra 28 °C são cerca de {a["maquinas"][0]["horas"]} horas com a máquina indicada pro ano inteiro, então vale ligar na quinta. Também dá pra deixar ligada a semana toda, com capa e a água numa temperatura um pouco mais baixa.'],
+            ('Posso deixar a máquina desligada durante a semana e usar a piscina de 40 mil litros só no fim de semana?',
+             f'Pode, mas o primeiro aquecimento demora: de 20 °C pra 28 °C são cerca de {a["maquinas"][0]["horas"]} horas com uma máquina como a {nm(a["maquinas"][0])}. Por isso vale ligar com mais de um dia de antecedência, ou deixar ligada com capa e a água um pouco mais fria durante a semana.'))
+    if n == 50:
+        c, sm = K['m845capa'], K['m845sem']
+        tl = '; '.join(f'{nm(m)}, {tens(m)}' for m in c['maquinas'] + sm['maquinas'])
+        return ('eletrica', 'Elétrica', 'Piscina de família maior: onde a elétrica começa a pesar', [
+            f'Uma piscina de família maior, de 8 x 4,5 m com 1,4 m de profundidade média, tem cerca de {br(c["vol"])} litros. Pelas medidas, precisa de cerca de {br(c["btu"])} BTU/h com capa e {br(sm["btu"])} BTU/h sem capa pra usar o ano inteiro.',
+            f'É nessa faixa que a parte elétrica começa a pesar. As máquinas que atendem são maiores e puxam mais corrente, e a tensão muda de modelo pra modelo. Entre as que a gente indica pra essa piscina: {tl}.',
+            'Antes de comprar, vale conferir três coisas. A primeira é a rede da casa: 220 V monofásico, bifásico ou trifásico. Uma máquina só trifásica não liga numa casa que só tem monofásico. A segunda é o quadro: a máquina pede um circuito só dela, com disjuntor e cabo dimensionados pela corrente que o fabricante informa no manual. A terceira é a distância do quadro até a casa de máquinas, que muda a bitola do cabo.',
+            'A gente confere isso pela foto do quadro e da etiqueta do padrão de energia, antes de você comprar a máquina.'],
+            ('Qual a elétrica para um aquecedor de piscina de 50 mil litros?',
+             'Depende do modelo. Pra uma piscina de 8 x 4,5 m, atendem máquinas de 220 V monofásico, bifásico e algumas com opção de 380 V trifásico. Em todos os casos, a máquina pede um circuito próprio, com disjuntor e cabo dimensionados pela corrente do manual do fabricante. Vale conferir a rede da casa antes de comprar.'))
+    if n == 60:
+        a, sm, mo, fo = K['v60'], K['v60sem'], K['v60mod'], K['v60forte']
+        return ('duas-maquinas', 'Condomínio e pousada', 'Condomínio pequeno e pousada: uma máquina, duas ou trifásica', [
+            f'Sessenta mil litros já é piscina de condomínio pequeno ou de pousada. Com capa e uso o ano inteiro, a conta pede cerca de {br(a["btu"])} BTU/h; sem capa, {br(sm["btu"])} BTU/h. Em área comum, a capa nem sempre volta pro lugar, e isso pesa.',
+            f'Sem capa e com vento moderado, a conta sobe pra cerca de {br(mo["btu"])} BTU/h, e a única máquina que atende sozinha é a {nm(mo["maquinas"][0])} ({tens(mo["maquinas"][0])}). Com vento forte, vai pra {br(fo["btu"])} BTU/h. A maior máquina com opção de 220 V monofásico nas marcas que a gente indica entrega cerca de {br(N["monoMax"])} BTU/h com ar a 15 °C.',
+            'Vale conversar sobre duas máquinas quando a conta passa do maior modelo que a rede do prédio aguenta, quando a casa de máquinas não comporta uma máquina grande, ou quando a piscina não pode ficar fria se uma máquina parar: com duas, a outra segura parte do calor enquanto a primeira vai pra manutenção.',
+            'Se o prédio tem 380 V trifásico, uma máquina trifásica costuma ser o caminho mais simples. Esse dimensionamento a gente faz junto, olhando a elétrica, a casa de máquinas e o uso da piscina.'],
+            ('Para 60 mil litros, é melhor uma máquina grande ou duas menores?',
+             f'Com capa, uma máquina só dá conta: a conta pede cerca de {br(a["btu"])} BTU/h. Duas máquinas fazem sentido quando a conta passa do que a rede elétrica aguenta numa máquina, quando falta espaço na casa de máquinas, ou quando a piscina não pode ficar fria se uma máquina parar, como em pousada e condomínio.'))
+def faq3_vol(n, cc, cs_):   # 3ª pergunta, diferente em cada volume
+    if n == 20: return ('Trocador de calor ou aquecedor elétrico?',
+      f'Pra manter aquecida uma piscina de {n} mil litros, o trocador de calor gasta bem menos energia: ele tira o calor do ar e entrega várias vezes a energia elétrica que consome. O aquecedor elétrico de resistência transforma cada kWh de energia em 1 kWh de calor, então a conta de luz fica alta. O elétrico costuma fazer sentido só em spa pequeno ou uso de vez em quando.')
+    if n == 30:
+        m = K['v30']['maquinas'][0]
+        return ('Quanto tempo leva pra aquecer uma piscina de 30 mil litros?',
+      f'No primeiro aquecimento, de 20 °C pra 28 °C, cerca de {round(m["horas"])} horas com capa, com uma máquina como a {m["marca"]} {m["modelo"]}. Depois disso, a máquina só repõe o calor que a piscina perde e, por ser inverter, trabalha em baixa rotação a maior parte do tempo.')
+    if n == 40: return ('Trocador de calor ou aquecedor solar pra casa de praia?',
+      'O solar custa pouco pra funcionar, mas depende de sol e de espaço no telhado, e rende pouco em dia nublado e no inverno. Pra quem chega na sexta e quer a água quente no sábado, o trocador de calor esquenta com sol ou sem sol. Tem quem combine os dois.')
+    if n == 50:
+        a, b = preco_faixa(cc), preco_faixa(cs_)
+        return ('Quanto muda o preço da máquina com capa e sem capa em 50 mil litros?',
+      f'No Mercado Livre em {PDATA}, as máquinas que atendem 50 mil litros com capa custavam de {rs(a[0])} a {rs(a[1])}. Sem capa, a piscina pede uma máquina maior, de {rs(b[0])} a {rs(b[1])}. O valor atual está no link de cada máquina.')
+    if n == 60: return ('Trocador de calor ou aquecedor a gás pra piscina de pousada?',
+      'O aquecedor a gás esquenta rápido e não depende do tempo, mas o gás pesa no custo quando a piscina fica quente todo dia. O trocador de calor custa mais na compra e gasta menos energia pra manter a temperatura no dia a dia. Em pousada, tem quem use o trocador de calor no dia a dia e o gás só pra recuperar a temperatura mais rápido.')
+MINI_LEAD = {20: 'Troca a região ou a capa e o resultado muda na hora. Pra prainha rasa ou cobertura com vento, ajusta os detalhes.',
+             30: 'Marca ou tira a capa e veja quanto a máquina muda. Pra medidas exatas da sua 6 x 3, ajusta os detalhes.',
+             40: 'O compacto conta com uso o ano inteiro. Pra uso só no verão ou fora do inverno, ajusta os detalhes.',
+             50: 'Troca a região ou a capa e o resultado muda na hora. Antes de comprar, confira a tensão de cada máquina.',
+             60: 'Com capa, o resultado muda bastante. Pra vento forte, temperatura mais alta ou uso de pousada, ajusta os detalhes.'}
+CTA_V = {20: ('Piscina pequena no litoral norte de SC?', 'A gente instala.', 'Manda a foto da piscina e diz onde ela fica. A gente confere se a máquina pequena basta e passa o orçamento da instalação, sem custo.'),
+         30: ('Tem uma 6 x 3 no litoral norte de SC?', 'A gente instala.', 'Manda as medidas e diz se usa capa. A gente indica o modelo e passa o orçamento da instalação, sem custo.'),
+         40: ('Casa de praia no litoral norte de SC?', 'A gente instala.', 'Diz em que época você usa a piscina. A gente indica a máquina certa pra esse uso e passa o orçamento da instalação, sem custo.'),
+         50: ('Piscina grande no litoral norte de SC?', 'A gente instala.', 'Manda a foto do quadro de energia junto com as medidas. A gente confere a elétrica, indica o modelo e passa o orçamento da instalação, sem custo.'),
+         60: ('Condomínio ou pousada no litoral norte de SC?', 'A gente instala.', 'Conta como a piscina é usada e qual a rede elétrica do prédio. A gente dimensiona com você e passa o orçamento da instalação, sem custo.')}
+def bloco_html(n):
+    i, eb, h2, ps, _ = bloco_vol(n)
+    pal = len((h2 + ' ' + ' '.join(ps)).split())
+    assert 150 <= pal <= 250, (n, pal)
+    sec = (f'<section data-bg="a" data-dbg="a" class="sec" id="{i}" data-sec="{i}" style="background:var(--are)">\n  <div class="wrap">\n'
+           f'    <p class="eyebrow">{e(eb)}</p>\n    <h2>{e(h2)}</h2>\n    <div class="aq-txt">' + ''.join(f'<p>{e(x)}</p>' for x in ps) + '</div>\n  </div>\n</section>')
+    return i, eb, sec, pal
 for n in VOLS:
     v = V[n]; slug = vslug(n); url = f'{BASE}/{slug}/'
     cc, cs_, cv = v['capa'], v['sem'], v['verao']
@@ -335,14 +438,15 @@ for n in VOLS:
       f'Um trocador de calor (bomba de calor) inverter com pelo menos {br(cc["btu"])} BTU/h com ar a 15 °C, se a piscina tiver capa e for usada o ano inteiro; sem capa, {br(cs_["btu"])} BTU/h. Entre as marcas que a gente indica, atendem com capa: {lista_txt}. A escolha entre elas é mais de preço do que de marca.'),
      (f'Quantos BTU para aquecer {n} mil litros?',
       f'Cerca de {br(cc["btu"])} BTU/h com capa e {br(cs_["btu"])} BTU/h sem capa, pra usar o ano inteiro; só no verão, cerca de {br(cv["btu"])} BTU/h com capa. É a conta da calculadora: até 4 horas pra subir 1 °C, mais o que a piscina perde pela superfície, com piscina aberta, 1,4 m de profundidade média, vento fraco e água a 28 °C, no litoral do Sul.'),
-     ('Trocador de calor ou aquecedor elétrico?',
-      f'Pra manter aquecida uma piscina de {n} mil litros, o trocador de calor gasta bem menos energia: ele tira o calor do ar e entrega várias vezes a energia elétrica que consome. O aquecedor elétrico de resistência transforma cada kWh de energia em 1 kWh de calor, então a conta de luz fica alta. O elétrico costuma fazer sentido só em spa pequeno ou uso de vez em quando.'),
+     bloco_vol(n)[4],
+     faq3_vol(n, cc, cs_),
     ]
     def box(tit, c):
         pf = preco_faixa(c)
         return (f'<div class="aq-box"><h3>{tit}</h3><p class="aq-btu">Precisa de cerca de {br(c["btu"])} BTU/h</p><ul>{lista_maq(c)}</ul>'
                 + (f'<p class="aq-preco">No Mercado Livre em {PDATA}, essas máquinas custavam de <b>{rs(pf[0])}</b> a <b>{rs(pf[1])}</b>.</p>' if pf else '') + '</div>')
     outras = ' · '.join(f'<a href="../{vslug(x)}/">{x} mil litros</a>' for x in VOLS if x != n)
+    BID, BEB, BHTML, BPAL = bloco_html(n); print(f'bloco {n} mil: {BPAL} palavras')
     MAIN_V = f'''<main>
 <section class="hero" id="inicio" data-sec="hero">
   <div class="hero-bg" role="img" aria-label="Água de piscina"></div>
@@ -359,7 +463,7 @@ for n in VOLS:
   </div>
 </section>
 
-{mini_sec(n * 1000, f'As máquinas para {n} mil litros.', 'Troca a região ou a capa e o resultado muda na hora. Pra medidas exatas, vento e época de uso, ajusta os detalhes.')}
+{mini_sec(n * 1000, f'As máquinas para {n} mil litros.', MINI_LEAD[n])}
 
 <section data-bg="w" data-dbg="w" class="sec" id="modelos" data-sec="modelos">
   <div class="wrap">
@@ -372,7 +476,9 @@ for n in VOLS:
   </div>
 </section>
 
-<section data-bg="a" data-dbg="a" class="sec faq-sec" id="duvidas" data-sec="duvidas" style="background:var(--are)">
+{BHTML}
+
+<section data-bg="w" data-dbg="w" class="sec faq-sec" id="duvidas" data-sec="duvidas">
   <div class="wrap faq-grid">
     <div class="faq-side">
       <p class="eyebrow">Dúvidas</p>
@@ -385,14 +491,14 @@ for n in VOLS:
   </div>
 </section>
 
-{cta('Mora no litoral norte de SC?', 'A gente instala.', f'Manda os litros da piscina. A gente confere a potência, indica o modelo e passa o orçamento da instalação, sem custo.', f"Olá! Tenho uma piscina de {n} mil litros e quero orçamento de trocador de calor.", 'final')}
+{cta(*CTA_V[n], f"Olá! Tenho uma piscina de {n} mil litros e quero orçamento de trocador de calor.", 'final')}
 </main>'''
     title = f'Aquecedor para piscina de {n} mil litros: qual trocador de calor comprar | Fluxa'
     desc = f'Piscina de {n} mil litros precisa de cerca de {br(cc["btu"])} BTU/h com capa pra usar o ano inteiro. Veja os trocadores de calor inverter que atendem e o preço.'
     assert len(desc) <= 155, (n, len(desc))
     pagina(slug, title, desc, f'Aquecedor para piscina de {n} mil litros · Fluxa',
            [faqld(FAQV), crumbs(('Fluxa', f'{BASE}/'), ('Qual comprar', URLC), (f'{n} mil litros', url))],
-           [('calcule', 'Calcular'), ('modelos', 'Modelos'), ('duvidas', 'Dúvidas')], MAIN_V,
+           [('calcule', 'Calcular'), ('modelos', 'Modelos'), (BID, BEB), ('duvidas', 'Dúvidas')], MAIN_V,
            f'Olá! Vim pela página de aquecedor para piscina de {n} mil litros da Fluxa.')
 
 # ---------- 7. sitemap e llms.txt ----------
@@ -404,6 +510,7 @@ j = sm.index('\n', sm.index(a)) + 1
 sm = sm[:j] + ''.join(f'  <url><loc>{BASE}/{s}/</loc><lastmod>{HOJE}</lastmod><priority>{pr}</priority></url>\n' for s, pr in novas) + sm[j:]
 for s in ('trocador-de-calor', 'calculadora-bomba-de-calor'):
     sm = re.sub(r'(<loc>https://www\.fluxapiscinas\.com\.br/' + s + r'/</loc>\s*<lastmod>)[^<]*', r'\g<1>' + HOJE, sm)
+sm = re.sub(r'(<loc>https://www\.fluxapiscinas\.com\.br/</loc>\s*<lastmod>)[^<]*', r'\g<1>' + HOJE, sm)   # home (troca de motobomba queimada)
 wr('sitemap.xml', sm)
 import xml.dom.minidom; xml.dom.minidom.parse(os.path.join(SITE, 'sitemap.xml'))
 L = rd('llms.txt')
@@ -413,4 +520,22 @@ ln = (f'- [Qual trocador de calor comprar]({URLC}): as 5 marcas que a Fluxa indi
 a = '- [Calculadora de bomba de calor]('
 i = L.index(a); j = L.index('\n', i) + 1
 wr('llms.txt', L[:j] + ln + L[j:])
+# ---------- 8. llms.txt (textos de 06/12/2026) e home: troca de motobomba queimada ----------
+L = rd('llms.txt')
+for a, b in [('calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp)', 'calculadora de potência em BTU/h (mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço)'),
+             ('com tabela por tamanho de piscina; a Fluxa indica os modelos pelo WhatsApp.', 'com tabela por tamanho de piscina; mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço.'),
+             ('/quanto-custa/): valores de mão de obra em Itapema', '/quanto-custa/): valores dos serviços em Itapema')]:
+    if b not in L: assert L.count(a) == 1, a; L = L.replace(a, b)
+assert 'a Fluxa indica os modelos pelo WhatsApp' not in L and '/instalador-de-equipamentos-de-piscina/)' in L
+wr('llms.txt', L)
+MQ = ('<a href="{h}">Troca de motobomba queimada em Itapema e região</a>: indicação do modelo equivalente pela foto da plaqueta, instalação e teste.')
+H = rd('index.html')
+H = re.sub(r'(\n[ \t]*)?<p class="svc-dest[^"]*">.*?</p>', '', H)
+H = sub1(H, r'(com a vazão certa pro tamanho da sua piscina\.</p>)', lambda m: m.group(1) + '<p class="svc-dest">' + MQ.format(h='motor-de-piscina-queimou/') + '</p>', 'home card')
+H = sub1(H, r'(<div class="svc-list m-only">.*?</div>)', lambda m: m.group(1) + '\n    <p class="svc-dest m-only">' + MQ.format(h='/motor-de-piscina-queimou/') + '</p>', 'home lista')
+wr('index.html', H)
+css = rd('assets/fluxa.css')
+M2 = '/* Home: troca de motobomba queimada (06/12/2026) */'
+if M2 in css: css = css[:css.index(M2)].rstrip('\n') + '\n'
+wr('assets/fluxa.css', css + M2 + '\n.svc-dest{margin:10px 0 0;font-size:14.5px;line-height:1.5;color:#2E3135}\n.svc-dest a{font-weight:800;color:var(--mar);text-decoration:underline;text-decoration-color:var(--lar);text-underline-offset:3px}\n.svc-list+.svc-dest{margin-top:14px}\n')
 print('ok: central +', len(VOLS), 'páginas por volume; faixas', [faixa(lo, hi)[:2] for _, lo, hi in FAIXAS])
