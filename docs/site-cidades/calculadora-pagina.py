@@ -184,6 +184,7 @@ BLOCO = MARCA + '''
 .maq-prev-c{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #E3DCCD;border-radius:14px;padding:10px}
 .maq-prev-img{display:grid;place-items:center;aspect-ratio:4/3;border-radius:10px;background:#F4F1EA;overflow:hidden;color:var(--mar)}
 .maq-prev-img img{width:100%;height:100%;object-fit:contain;filter:blur(10px);transform:scale(1.15)}
+.maq-prev-img img.maq-prev-gen{object-fit:cover}
 .maq-prev-img svg{width:44px;height:44px;opacity:.5;filter:blur(4px)}
 .maq-prev-txt{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
 .maq-prev-sk{height:12px;border-radius:6px;background:#E6E1D6}

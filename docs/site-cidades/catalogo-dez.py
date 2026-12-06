@@ -55,7 +55,7 @@ if FRASE not in h:
     assert h.count(A) == 1
     h = h.replace(A, A[:-4] + ' ' + FRASE + '</p>'); open(p, 'w', encoding='utf-8').write(h)
 import re
-VER = '1796774400'   # 05/12/2026, depois de juntar com a dev (8aab092)
+VER = '1796860800'   # 05/12/2026, depois de juntar com a dev (8aab092)
 for pg in ('calculadora-bomba-de-calor', 'indicacao', 'trocador-de-calor'):
     p = os.path.join(SITE, pg, 'index.html'); h = open(p, encoding='utf-8').read()
     h2 = re.sub(r'calculadora\.js\?v=\d+', 'calculadora.js?v=' + VER, h)

@@ -263,11 +263,12 @@
   }
 
   /* prévia desfocada: só a foto (borrada) e placeholders. Nome, marca, modelo e link NÃO entram aqui. */
+  // modelo sem foto (ou foto que não carregou): foto genérica de bomba de calor do próprio site, desfocada
+  var PREV_GEN = '<img class="maq-prev-gen" src="/assets/fotos/svc_trocador_700.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" width="700" height="461">';
   function previaHtml(cs) {
-    var ic = '<svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-calor"/></svg>';
     return '<button type="button" class="maq-prev" data-ver-maq aria-label="Ver as máquinas sugeridas"><span class="maq-prev-selo">Toque para ver as máquinas</span><span class="maq-prev-grid">' +
       cs.map(function (c) {
-        return '<span class="maq-prev-c"><span class="maq-prev-img">' + (c.modelo.foto ? '<img src="' + esc(c.modelo.foto) + '" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' : ic) + '</span>' +
+        return '<span class="maq-prev-c"><span class="maq-prev-img">' + (c.modelo.foto ? '<img src="' + esc(c.modelo.foto) + '" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="300">' : PREV_GEN) + '</span>' +
           '<span class="maq-prev-txt"><span class="maq-prev-sk"></span><span class="maq-prev-sk curto"></span><span class="maq-prev-cap">•••• BTU/h</span></span></span>';
       }).join('') + '</span></button>';
   }
@@ -408,7 +409,7 @@
 
   D.addEventListener('error', function (ev) {
     var im = ev.target;
-    if (im.tagName === 'IMG' && im.parentNode && im.parentNode.classList.contains('maq-prev-img')) { im.parentNode.innerHTML = '<svg class="fx-ic" aria-hidden="true"><use href="/assets/icones-fluxa.svg#i-calor"/></svg>'; return; }
+    if (im.tagName === 'IMG' && im.parentNode && im.parentNode.classList.contains('maq-prev-img')) { if (im.classList.contains('maq-prev-gen')) return; im.parentNode.innerHTML = PREV_GEN; return; }
     if (im.tagName === 'IMG' && im.parentNode && im.parentNode.classList.contains('maq')) { var v = im.nextElementSibling; im.remove(); if (v) v.hidden = false; }
   }, true);
   function cliques(ev) {
