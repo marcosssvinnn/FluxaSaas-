@@ -62,32 +62,46 @@
       var cap = m[col] * n, h = primeiroAquecimento(r, cap, e);
       return h === null ? null : { modelo: m, n: n, cap: cap, capUnit: m[col], col: col, horas: h };
     };
-    var cards = [];
+    // prioridade pra máquina única (regra de 06/12/2026):
+    // 1. por marca, a de menor capacidade que atende sozinha;
+    // 2. 2+ marcas com máquina única → só máquinas únicas (até 3), sem combinação;
+    // 3. só 1 máquina única → ela primeiro + no máximo 1 combinação de 2 unidades iguais de outra marca;
+    // 4. nenhuma máquina única → caso grande (bloco + formulário, sem cards).
+    var porMarca = {};
     marcas.forEach(function (mc) {
-      // por marca: 1 unidade do menor modelo que atende; se nenhum atende sozinho, 2 iguais do menor que somadas atendem;
-      // só usa 3 se 2 não bastarem (máximo = cfg.maxUnidades)
-      var daMarca = comLink.filter(function (m) { return m.marca === mc; }).sort(function (a, b) { return a[col] - b[col]; });
-      for (var n = 1; n <= cfg.maxUnidades; n++) {
-        var achou = null;
-        for (var i = 0; i < daMarca.length && !achou; i++) {
-          if (daMarca[i][col] * n >= cfg.tolerancia * r.btu) achou = item(daMarca[i], n);
-        }
-        if (achou) { cards.push(achou); break; }
-      }
+      porMarca[mc] = comLink.filter(function (m) { return m.marca === mc; }).sort(function (a, b) { return a[col] - b[col]; });
     });
-    var sobMedida = !cards.length && comLink.length > 0;
-    var ate2 = cards.some(function (c) { return c.n <= 2; });   // alguma marca atende com até 2 unidades
-    cards.sort(function (a, b) {
+    var menorQueAtende = function (mc, n) {
+      var l = porMarca[mc];
+      for (var i = 0; i < l.length; i++) if (l[i][col] * n >= cfg.tolerancia * r.btu) return item(l[i], n);
+      return null;
+    };
+    var perto = function (a, b) {
       if (a.modelo.destaque !== b.modelo.destaque) return a.modelo.destaque ? -1 : 1;
       return Math.abs(a.cap - r.btu) - Math.abs(b.cap - r.btu);
-    });
-    return { cards: cards.slice(0, 3), sobMedida: sobMedida, semCatalogo: !comLink.length, ate2: ate2 };
+    };
+    var unicas = [];
+    marcas.forEach(function (mc) { var u = menorQueAtende(mc, 1); if (u) unicas.push(u); });
+    unicas.sort(perto);
+    var cards = unicas.slice(0, 3);
+    if (unicas.length === 1) {
+      var combos = [];
+      marcas.forEach(function (mc) {
+        if (mc === unicas[0].modelo.marca) return;
+        var c = menorQueAtende(mc, 2); if (c) combos.push(c);
+      });
+      combos.sort(perto);
+      if (combos.length) cards.push(combos[0]);
+    }
+    var sobMedida = !cards.length && comLink.length > 0;
+    var temUnica = unicas.length > 0;
+    return { cards: cards, sobMedida: sobMedida, semCatalogo: !comLink.length, temUnica: temUnica, ate2: temUnica };
   }
 
   /* caso especial: 'grande' esconde as máquinas; os outros motivos só põem o aviso acima delas */
   function casoEspecial(r, e, esc, cfg) {
     var tem = function (k) { return (e.extras || []).indexOf(k) >= 0; };
-    var grande = r.btu > (cfg.casoGrandeBtu || 150000) || !esc.ate2 || (!e.sabeVolume && Math.max(e.comprimento || 0, e.largura || 0) > cfg.comprimentoMax);
+    var grande = r.btu > (cfg.casoGrandeBtu || 150000) || !esc.temUnica || (!e.sabeVolume && Math.max(e.comprimento || 0, e.largura || 0) > cfg.comprimentoMax);
     var m = [];
     if (grande) m.push('grande');
     if (tem('borda') || tem('cascata')) m.push('borda');
