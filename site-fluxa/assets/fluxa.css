@@ -1474,7 +1474,7 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 }
 /* 2ª leva: topo, antes e depois, passos, diagnóstico */
 .fx-hero-foto{margin:0}
-.fx-hero-foto img{display:block;width:100%;object-fit:cover;border-radius:16px}
+.fx-hero-foto img{display:block;width:100%;object-fit:cover;object-position:72% 50%;border-radius:16px}
 .hero-water .fx-hero-foto img{height:300px}
 .fx-hero-split .fx-hero-foto img{height:300px;margin-top:22px}
 @media(min-width:1101px){

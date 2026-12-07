@@ -143,7 +143,7 @@ for slug, fotos in P.items():
 # home: "Quem atende"
 MARCOS = 'marcos-fluxa-instalacao-e-manutencao.webp'
 home_fotos = [
-  ('organizacao-eletrica-instalacao-bomba-de-calor.webp', 'Instalação de trocador de calor na cobertura, com hidráulica e elétrica organizadas', 'Instalação de trocador de calor, com hidráulica e elétrica organizadas'),
+  ('painel-eletrico-casa-de-maquinas.webp', 'Montagem de quadro de comando em casa de máquinas de piscina', 'Quadro de comando da casa de máquinas'),
   ('bomba-de-calor-instalada-acabamento-hidraulica.webp', 'Trocador de calor para piscina instalado, com hidráulica preta e registros', 'Acabamento da hidráulica depois da instalação')]
 sec_home = ('<section data-bg="?" class="sec fx-fotos-sec" id="quem-atende" data-sec="quem_atende" data-fotos="1">\n'
             '  <div class="wrap fx-quem">\n'
@@ -178,8 +178,8 @@ def fig_cls(cls, f, alt, leg, raiz, extra=''):
     return f'<figure class="{cls}">{extra}{img(f, alt, raiz)}{cap}</figure>'
 
 s = rd('index.html')
-s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('painel-eletrico-casa-de-maquinas.webp',
-        'Montagem de quadro de comando em casa de máquinas de piscina', '') + '</figure>\n    ',
+s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('organizacao-eletrica-instalacao-bomba-de-calor-recorte.webp',
+        'Técnico da Fluxa instalando trocador de calor na cobertura, com hidráulica e elétrica organizadas', '') + '</figure>\n    ',
         '<div class="hero-panel d-only">')
 s = put(s, 'inst', fig_cls('fx-inst-foto', 'bomba-de-calor-nova-protegida-instalacao.webp',
         'Trocador de calor novo protegido durante a instalação', 'Equipamento protegido até o fim da obra', ''),
@@ -191,7 +191,7 @@ s = rd(T)
 if 'fx-hero-split' not in s:
     s = s.replace('<div class="wrap">\n    <p class="crumb">', '<div class="wrap fx-hero-split">\n    <p class="crumb">', 1)
 assert 'fx-hero-split' in s
-s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('organizacao-eletrica-instalacao-bomba-de-calor.webp',
+s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('organizacao-eletrica-instalacao-bomba-de-calor-recorte.webp',
         'Instalação de trocador de calor na cobertura, com hidráulica e elétrica organizadas', '../') + '</figure>\n    ',
         '<p class="hero-price">')
 s = put(s, 'invA', '<div class="fx-split"><div>', '<p class="eyebrow">Inverter ou on/off</p>')
@@ -252,7 +252,7 @@ CSS = CSS_MARK + '''
 }
 /* 2ª leva: topo, antes e depois, passos, diagnóstico */
 .fx-hero-foto{margin:0}
-.fx-hero-foto img{display:block;width:100%;object-fit:cover;border-radius:16px}
+.fx-hero-foto img{display:block;width:100%;object-fit:cover;object-position:72% 50%;border-radius:16px}
 .hero-water .fx-hero-foto img{height:300px}
 .fx-hero-split .fx-hero-foto img{height:300px;margin-top:22px}
 @media(min-width:1101px){
