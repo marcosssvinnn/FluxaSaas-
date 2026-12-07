@@ -4459,7 +4459,7 @@ do INSTRUCOES.md, `loading=lazy`, width/height reais. Celular: faixa rolável co
 computador: fotos de 200 px. Fundo (data-bg/data-dbg) oposto ao da seção anterior. JSON-LD da home: `image` = [foto do
 Marcos, og-image]. og:image de /trocador-de-calor/ = organizacao-eletrica-instalacao-bomba-de-calor.webp. `fluxa.css?v=1797552000`
 (CSS_V igual em aquecedor-paginas.py e produtos-paginas.py).
-**2ª leva (07/12/2026, mesmo script):** home com foto no topo (gerador de cloro e ozônio na casa de máquinas, ao lado do texto; no celular abaixo do botão do WhatsApp,
+**2ª leva (07/12/2026, mesmo script):** home com foto no topo (Marcos montando o quadro de comando, ao lado do texto; no celular abaixo do botão do WhatsApp,
 240 px), "Quem vai até a sua casa" logo depois dos cards de serviço e foto no bloco "Comprou pela internet". /trocador-de-calor/:
 foto no topo (celular 200 px, calculadora aparece na 1ª rolagem), foto em "As duas funcionam", antes e depois
 (`antes-/depois-instalacao-bomba-de-calor-cobertura.webp`) + 1 foto por passo em "Já tem a bomba de calor?", diagnóstico +

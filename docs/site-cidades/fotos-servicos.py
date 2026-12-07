@@ -178,8 +178,8 @@ def fig_cls(cls, f, alt, leg, raiz, extra=''):
     return f'<figure class="{cls}">{extra}{img(f, alt, raiz)}{cap}</figure>'
 
 s = rd('index.html')
-s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('gerador-de-cloro-e-ozonio-instalados.webp',
-        'Gerador de cloro e gerador de ozônio instalados na casa de máquinas', '') + '</figure>\n    ',
+s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('painel-eletrico-casa-de-maquinas.webp',
+        'Montagem de quadro de comando em casa de máquinas de piscina', '') + '</figure>\n    ',
         '<div class="hero-panel d-only">')
 s = put(s, 'inst', fig_cls('fx-inst-foto', 'bomba-de-calor-nova-protegida-instalacao.webp',
         'Trocador de calor novo protegido durante a instalação', 'Equipamento protegido até o fim da obra', ''),
