@@ -1453,3 +1453,22 @@ body.menu-open .top{background:var(--mar);backdrop-filter:none}
 .sec h2+.aq-txt{margin-top:18px}
 @media(min-width:701px){.signs:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:700px){footer .foot-cities.foot-eq{display:block!important;font-size:13px}}
+/* Fotos de serviço (07/12/2026) */
+.fx-fotos{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:18px;margin-top:32px}
+.fx-foto{margin:0;width:200px;flex:0 0 200px}
+.fx-foto img,.fx-marcos img{display:block;width:100%;height:auto;border-radius:14px;background:var(--are)}
+.fx-foto img{aspect-ratio:9/16;object-fit:cover}
+.fx-foto figcaption{font-size:14px;line-height:1.35;color:var(--mut);margin-top:10px}
+.fx-quem{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:48px;align-items:center}
+.fx-marcos{margin:0}
+.fx-quem .fx-fotos{justify-content:flex-start}
+.fx-quem .fx-foto{width:180px;flex-basis:180px}
+@media(max-width:700px){
+  .fx-fotos{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:24px -16px 0;padding:0 16px 8px;scroll-padding:0 16px;-webkit-overflow-scrolling:touch}
+  .fx-foto{width:58vw;max-width:240px;flex:0 0 auto;scroll-snap-align:start}
+  .fx-fotos.fx-n2{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:24px 0 0;padding:0}
+  .fx-fotos.fx-n2 .fx-foto,.fx-quem .fx-fotos.fx-n2 .fx-foto{width:auto;max-width:none}
+  .fx-fotos.fx-n1{justify-content:flex-start;overflow:visible;margin:24px 0 0;padding:0}
+  .fx-quem{grid-template-columns:1fr;gap:24px}
+  .fx-marcos{max-width:240px;margin:0 auto}
+}
