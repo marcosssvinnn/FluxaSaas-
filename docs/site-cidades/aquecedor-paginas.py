@@ -11,7 +11,7 @@ BASE = 'https://www.fluxapiscinas.com.br'
 CENTRAL = 'melhor-trocador-de-calor-para-piscina'
 VOLS = [20, 30, 40, 50, 60]
 def vslug(n): return f'aquecedor-para-piscina-{n}-mil-litros'
-CSS_V = '1797552000'   # fluxa.css (06/12/2026; igual ao de produtos-paginas.py)
+CSS_V = '1797638400'   # fluxa.css (06/12/2026; igual ao de produtos-paginas.py)
 HOJE = '2026-12-06'
 def rd(p): return open(os.path.join(SITE, p), encoding='utf-8').read()
 def wr(p, s): open(os.path.join(SITE, p), 'w', encoding='utf-8').write(s)

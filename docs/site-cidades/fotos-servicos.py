@@ -11,7 +11,7 @@ from PIL import Image
 SITE = sys.argv[1]
 BASE = 'https://www.fluxapiscinas.com.br'
 DIR = 'assets/img/servicos'
-CSS_V = '1797552000'   # fluxa.css (07/12/2026, fotos de serviço)
+CSS_V = '1797638400'   # fluxa.css (07/12/2026, fotos de serviço, 2ª leva)
 HOJE = '2026-12-07'
 
 def rd(p):
@@ -40,12 +40,11 @@ def grade(fotos, raiz):
 
 # página -> lista de (arquivo, alt, legenda)
 P = {
- 'trocador-de-calor': [
+ 'trocador-de-calor': [   # 2ª leva (07/12): galeria antes das cidades, sem repetir fotos da página
   ('instalacao-bomba-de-calor-fluxa.webp', 'Técnico da Fluxa instalando trocador de calor para piscina', 'Instalação de trocador de calor'),
-  ('hidraulica-instalacao-bomba-de-calor.webp', 'Montagem da hidráulica de entrada e saída de um trocador de calor', 'Hidráulica com registros para manutenção'),
-  ('eletrica-bomba-de-calor-terminais.webp', 'Ligação elétrica do trocador de calor com terminais nos bornes', 'Elétrica com terminais, sem fio solto'),
   ('pintura-hidraulica-bomba-de-calor-instalada.webp', 'Pintura da tubulação do trocador de calor para proteger do sol', 'Pintura da tubulação contra o sol'),
-  ('bomba-de-calor-instalada-acabamento-hidraulica.webp', 'Trocador de calor instalado com acabamento na hidráulica', 'Acabamento final')],
+  ('eletroduto-instalacao-bomba-de-calor.webp', 'Passagem de eletroduto na instalação de trocador de calor', 'Cabos protegidos em eletroduto'),
+  ('eletrica-bomba-de-calor-terminais.webp', 'Ligação elétrica do trocador de calor com terminais nos bornes', 'Elétrica com terminais, sem fio solto')],
  'instalador-de-equipamentos-de-piscina': [
   ('eletroduto-instalacao-bomba-de-calor.webp', 'Passagem de eletroduto na instalação de trocador de calor', 'Cabos protegidos em eletroduto'),
   ('eletrica-instalacao-bomba-de-calor.webp', 'Ligação elétrica de trocador de calor na cobertura', 'Ligação elétrica do equipamento'),
@@ -87,15 +86,26 @@ def _cor(tag, attr):
     if 'var(--are)' in tag: return 'a'
     return 'w'
 
-def bg_para(s, i):
-    """Fundos (celular, computador) diferentes da seção anterior (e da seguinte, se a anterior é escura)."""
-    ant = s.rfind('<section', 0, i); tag_a = s[ant:s.find('>', ant)]
-    tag_p = s[i:s.find('>', i)]
+def bg_para(s, i, o=None):
+    """Fundos (celular, computador) diferentes das seções vizinhas. No celular, páginas com
+    main.reord são reordenadas por data-o: os vizinhos são os da ordem do celular."""
+    tags = [(m.start(), s[m.start():s.find('>', m.start())]) for m in re.finditer(r'<section', s)]
+    def viz(pos_key):
+        ordem = sorted(tags + [(i - 0.5, None)], key=pos_key)
+        k = [t for _, t in ordem].index(None)
+        return (ordem[k-1][1] if k > 0 else ''), (ordem[k+1][1] if k + 1 < len(ordem) else '')
+    def odo(t):
+        m = re.search(r'data-o="(\d+)"', t[1]) if t[1] else None
+        return int(m.group(1)) if m else (o if t[1] is None and o is not None else 0)
+    reord = 'class="reord' in s and o is not None
     out = []
     for attr in ('data-bg', 'data-dbg'):
-        a, p = _cor(tag_a, attr), _cor(tag_p, attr)
-        ref = p if a == 'd' else a
-        out.append('a' if ref == 'w' else 'w')
+        key = (lambda t: (odo(t), t[0])) if (attr == 'data-bg' and reord) else (lambda t: t[0])
+        ta, tp = viz(key)
+        cor = lambda t: 'd' if (not t or 'hero' in t or 'cta' in t) and not re.search(attr + r'="([wa])"', t or '') else _cor(t, attr)
+        a, p = cor(ta), cor(tp)
+        livres = [c for c in ('a', 'w') if c != a and c != p] or [c for c in ('a', 'w') if c != a] or ['w']
+        out.append(livres[0])
     return out
 
 def inserir(s, secao_html, antes_de):
@@ -103,8 +113,11 @@ def inserir(s, secao_html, antes_de):
     i = s.find(antes_de)
     assert i > 0, antes_de
     i = s.rfind('<section', 0, i + 1) if not antes_de.startswith('<section') else i
-    bg, dbg = bg_para(s, i)
+    # páginas com main.reord reordenam por data-o no celular: herda o da seção-alvo (senão vira order 0, logo após o topo)
+    mo = re.match(r'<section[^>]*?data-o="(\d+)"', s[i:i+400])
+    bg, dbg = bg_para(s, i, int(mo.group(1)) if mo else None)
     secao_html = secao_html.replace('data-bg="?"', f'data-bg="{bg}" data-dbg="{dbg}"')
+    if mo: secao_html = secao_html.replace('<section ', f'<section data-o="{mo.group(1)}" ', 1)
     return s[:i] + secao_html + '\n\n' + s[i:]
 
 def sec_servicos(fotos, raiz):
@@ -119,7 +132,8 @@ alteradas = []
 for slug, fotos in P.items():
     p = f'{slug}/index.html'
     s = rd(p)
-    alvo = 'id="duvidas"' if 'id="duvidas"' in s else '<section class="cta sec"'
+    alvo = ('id="atendimento"' if slug == 'trocador-de-calor'
+            else 'id="duvidas"' if 'id="duvidas"' in s else '<section class="cta sec"')
     s2 = inserir(s, sec_servicos(fotos, '../'), alvo)
     if slug == 'trocador-de-calor':
         s2 = re.sub(r'(<meta property="og:image" content=")[^"]*(")',
@@ -141,15 +155,82 @@ sec_home = ('<section data-bg="?" class="sec fx-fotos-sec" id="quem-atende" data
             f'      {grade(home_fotos, "")}\n'
             '    </div>\n  </div>\n</section>')
 s = rd('index.html')
-s = inserir(s, sec_home, 'id="duvidas"')
+s = inserir(s, sec_home, 'id="como-funciona"')   # logo depois dos cards de serviço
 foto_m = f'{BASE}/{DIR}/{MARCOS}'
 s = s.replace('"image": "https://www.fluxapiscinas.com.br/og-image.png"',
               f'"image": ["{foto_m}", "https://www.fluxapiscinas.com.br/og-image.png"]')
 assert foto_m in s
 wr('index.html', s); alteradas.append('')
 
+# ── 2ª leva (07/12): fotos no topo e dentro das seções da home e de /trocador-de-calor/ ──
+def put(s, key, html_, anchor):
+    """Insere html_ marcado com <!--fx:key--> antes do 1º anchor; tira a versão anterior antes."""
+    s = re.sub(r'<!--fx:' + key + r'-->.*?<!--/fx:' + key + r'-->', '', s, flags=re.S)
+    i = s.find(anchor); assert i >= 0, (key, anchor)
+    return s[:i] + f'<!--fx:{key}-->' + html_ + f'<!--/fx:{key}-->' + s[i:]
+
+def img_hero(f, alt, raiz):
+    w, h = TAM[f]
+    return f'<img src="{raiz}{DIR}/{f}" alt="{e(alt)}" width="{w}" height="{h}" fetchpriority="high" decoding="async">'
+
+def fig_cls(cls, f, alt, leg, raiz, extra=''):
+    cap = f'<figcaption>{e(leg)}</figcaption>' if leg else ''
+    return f'<figure class="{cls}">{extra}{img(f, alt, raiz)}{cap}</figure>'
+
+s = rd('index.html')
+s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('instalacao-bomba-de-calor-fluxa.webp',
+        'Técnico da Fluxa instalando trocador de calor para piscina', '') + '</figure>\n    ',
+        '<div class="hero-panel d-only">')
+s = put(s, 'inst', fig_cls('fx-inst-foto', 'bomba-de-calor-nova-protegida-instalacao.webp',
+        'Trocador de calor novo protegido durante a instalação', 'Equipamento protegido até o fim da obra', ''),
+        '<div class="inst-call-ctas">')
+wr('index.html', s)
+
+T = 'trocador-de-calor/index.html'
+s = rd(T)
+if 'fx-hero-split' not in s:
+    s = s.replace('<div class="wrap">\n    <p class="crumb">', '<div class="wrap fx-hero-split">\n    <p class="crumb">', 1)
+assert 'fx-hero-split' in s
+s = put(s, 'hero', '<figure class="fx-hero-foto">' + img_hero('organizacao-eletrica-instalacao-bomba-de-calor.webp',
+        'Instalação de trocador de calor na cobertura, com hidráulica e elétrica organizadas', '../') + '</figure>\n    ',
+        '<p class="hero-price">')
+s = put(s, 'invA', '<div class="fx-split"><div>', '<p class="eyebrow">Inverter ou on/off</p>')
+s = put(s, 'invB', '</div>' + fig_cls('fx-split-foto', 'eletrica-instalacao-bomba-de-calor.webp',
+        'Ligação elétrica de trocador de calor na cobertura', 'Ligação elétrica do equipamento', '../') + '</div>\n    ',
+        '<div class="cmp">')
+AD = ('<div class="fx-ad">'
+      + fig_cls('fx-ad-f', 'antes-instalacao-bomba-de-calor-cobertura.webp',
+                'Antes: trocador de calor antigo na cobertura, com fiação exposta e tubulação sem acabamento',
+                'Antes: fiação solta e tubulação sem acabamento.', '../', '<span class="fx-tag">Antes</span>')
+      + fig_cls('fx-ad-f', 'depois-instalacao-bomba-de-calor-cobertura.webp',
+                'Depois: trocador de calor novo instalado pela Fluxa, com hidráulica e registros e elétrica em eletroduto',
+                'Depois: hidráulica com registros e elétrica protegida.', '../', '<span class="fx-tag fx-tag-d">Depois</span>')
+      + '</div>\n    ')
+s = put(s, 'ad', AD, '<div class="steps flowing">')
+PASSOS = [('Confere antes', 'bomba-de-calor-nova-protegida-instalacao.webp', 'Trocador de calor novo protegido durante a instalação'),
+          ('Hidráulica e elétrica', 'hidraulica-instalacao-bomba-de-calor.webp', 'Montagem da hidráulica de entrada e saída de um trocador de calor'),
+          ('Programado e explicado', 'bomba-de-calor-instalada-acabamento-hidraulica.webp', 'Trocador de calor instalado com acabamento na hidráulica')]
+for n, (tit, f, alt) in enumerate(PASSOS):
+    s = re.sub(r'<!--fx:passo' + str(n) + r'-->.*?<!--/fx:passo' + str(n) + r'-->', '', s, flags=re.S)
+    ini = s.index('id="instalacao"')
+    j = s.index(f'<h3>{tit}</h3>', ini)
+    k2 = s.rindex('<div class="step reveal">', ini, j) + len('<div class="step reveal">')
+    s = (s[:k2] + f'<!--fx:passo{n}-->' + img(f, alt, '../').replace('<img ', '<img class="fx-step-img" ')
+         + f'<!--/fx:passo{n}-->' + s[k2:])
+DG = ('<div class="fx-diag">'
+      + fig_cls('fx-diag-g', 'diagnostico-trocador-de-calor-antigo.webp',
+                'Diagnóstico de trocador de calor antigo com a tampa da placa aberta', 'Diagnóstico na placa e nos contatores', '../')
+      + fig_cls('fx-diag-p', 'desinstalacao-trocador-de-calor-antigo.webp',
+                'Retirada de trocador de calor antigo para substituição', 'Quando não compensa consertar, a gente substitui.', '../')
+      + '</div>\n    ')
+s = put(s, 'diag', DG, '<p class="lead" style="color:rgba(255,255,255,.72);margin-top:26px">Na revisão')
+wr(T, s)
+for pg in ('index.html', T):   # nenhuma foto repetida na mesma página
+    srcs = re.findall(r'src="[^"]*' + DIR + r'/([^"]+)"', rd(pg))
+    assert len(srcs) == len(set(srcs)), (pg, srcs)
+
 # CSS
-CSS_MARK = '/* Fotos de serviço (07/12/2026) */'
+CSS_MARK ='/* Fotos de serviço (07/12/2026) */'
 CSS = CSS_MARK + '''
 .fx-fotos{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:18px;margin-top:32px}
 .fx-foto{margin:0;width:200px;flex:0 0 200px}
@@ -169,6 +250,55 @@ CSS = CSS_MARK + '''
   .fx-quem{grid-template-columns:1fr;gap:24px}
   .fx-marcos{max-width:240px;margin:0 auto}
 }
+/* 2ª leva: topo, antes e depois, passos, diagnóstico */
+.fx-hero-foto{margin:0}
+.fx-hero-foto img{display:block;width:100%;object-fit:cover;border-radius:16px}
+.hero-water .fx-hero-foto img{height:300px}
+.fx-hero-split .fx-hero-foto img{height:300px;margin-top:22px}
+@media(min-width:1101px){
+  .hero .wrap.hero-grid{row-gap:18px!important}
+  .hero-water .hero-txt{grid-column:1;grid-row:1/span 2}
+  .hero-water .fx-hero-foto{grid-column:2;grid-row:1;align-self:end}
+  .hero-water .fx-hero-foto img{height:250px}
+  .hero-water .hero-panel{grid-column:2;grid-row:2}
+  .fx-hero-split{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:56px}
+  .fx-hero-split>*{grid-column:1/-1}
+  .fx-hero-split>h1,.fx-hero-split>.sub,.fx-hero-split>.hero-ctas,.fx-hero-split>.hero-price{grid-column:1}
+  .fx-hero-split .fx-hero-foto{grid-column:2;grid-row:3/span 3;position:relative;min-height:240px}
+  .fx-hero-split .fx-hero-foto img{position:absolute;inset:0;height:100%;margin:0}
+}
+@media(max-width:700px){
+  .hero-water .hero-txt{display:contents}
+  .hero-water .hero-txt>*{order:0}
+  .hero-water .hero-txt>.hero-ctas~*{order:2}
+  .hero-water .fx-hero-foto{order:1;margin-top:14px}
+  .hero-water .fx-hero-foto img{height:240px}
+  .fx-hero-split .fx-hero-foto img{height:200px;margin-top:16px}
+}
+.inst-call .fx-inst-foto{margin:0;flex:0 0 170px;width:170px}
+.fx-inst-foto img{display:block;width:100%;height:210px;object-fit:cover;border-radius:12px}
+.fx-inst-foto figcaption{font-size:13px;color:rgba(255,255,255,.75);margin-top:8px;line-height:1.35}
+@media(max-width:800px){.inst-call .fx-inst-foto{width:100%;flex-basis:auto}.fx-inst-foto img{height:220px}}
+.fx-split{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:40px;align-items:start}
+.fx-split-foto{margin:0}
+.fx-split-foto img{display:block;width:100%;height:320px;object-fit:cover;border-radius:14px}
+.fx-split-foto figcaption,.fx-ad-f figcaption{font-size:14px;line-height:1.35;color:var(--mut);margin-top:10px}
+@media(max-width:700px){.fx-split{grid-template-columns:1fr;gap:18px}.fx-split-foto img{height:220px}}
+.fx-ad{display:grid;grid-template-columns:repeat(2,minmax(0,300px));gap:18px;margin-top:32px}
+.fx-ad-f{margin:0;position:relative}
+.fx-ad-f img{display:block;width:100%;aspect-ratio:3/4;height:auto;object-fit:cover;border-radius:14px}
+.fx-tag{position:absolute;top:10px;left:10px;z-index:1;background:var(--mar);color:#fff;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+.fx-tag-d{background:var(--lar)}
+.online .fx-ad-f figcaption{color:var(--mar)}
+@media(max-width:700px){.fx-ad{grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.fx-ad-f figcaption{font-size:13px}}
+.fx-step-img{display:block;width:100%;height:220px;object-fit:cover;border-radius:12px;margin-bottom:14px}
+@media(max-width:700px){.steps .step .fx-step-img{grid-column:1/-1;height:180px;margin:0 0 12px}}
+.fx-diag{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:32px;max-width:720px}
+.fx-diag figure{margin:0}
+.fx-diag img{display:block;width:100%;object-fit:cover;border-radius:14px}
+.fx-diag-g img{height:440px}.fx-diag-p img{height:280px}
+.fx-diag figcaption{font-size:14px;line-height:1.35;color:rgba(255,255,255,.75);margin-top:10px}
+@media(max-width:700px){.fx-diag{grid-template-columns:3fr 2fr;gap:10px}.fx-diag-g img{height:280px}.fx-diag-p img{height:190px}.fx-diag figcaption{font-size:13px}}
 '''
 css = rd('assets/fluxa.css')
 k = css.find(CSS_MARK)

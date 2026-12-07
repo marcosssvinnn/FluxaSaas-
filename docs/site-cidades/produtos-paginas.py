@@ -9,7 +9,7 @@ Uso: python3 -I produtos-paginas.py <site_dir>"""
 import sys, os, re, json, html, subprocess, glob, urllib.parse
 SITE = sys.argv[1]
 BASE = 'https://www.fluxapiscinas.com.br'
-CSS_V = '1797552000'   # fluxa.css (06/12/2026, páginas de produto)
+CSS_V = '1797638400'   # fluxa.css (06/12/2026, páginas de produto)
 SEL_V = '1797465600'   # seletores.js
 HOJE = '2026-12-06'
 PDATA = 'dez/2026'
