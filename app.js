@@ -8009,7 +8009,7 @@ function _nomeArquivoImpressao(modo){
       const numEl = document.getElementById('pd-num-ros');
       const cli = (cliEl?.textContent||'').replace(/[^a-zA-Z0-9\u00C0-\u024F\s]/g,'').trim().replace(/\s+/g,'_');
       const dt  = (numEl?.textContent||'').replace(/\//g,'-');
-      return cli ? `Relatorio_${cli}_${dt}` : `Relatorio_${dt||'servico'}`;
+      return cli ? `OS-Executada_${cli}_${dt}` : `OS-Executada_${dt||'servico'}`;
     }
     if(modo==='ent'){
       const cli=(document.getElementById('pd-cli-nm-ent')?.textContent||'').replace(/[^a-zA-Z0-9\u00C0-\u024F\s]/g,'').trim().replace(/\s+/g,'_');
@@ -12890,7 +12890,7 @@ function abrirEnvioRelatorioOS(id){
     ${_cRel&&_cRel.responsavel_tel?`<button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:8px;background:var(--wa,#25D366);border:none" onclick="_relEnviarResp('${id}')">👤 Enviar pro responsável · ${esc((_cRel.responsavel_nome||'responsável').split(' ')[0])}${_cRel.responsavel_cargo?' ('+esc(_cRel.responsavel_cargo)+')':''}</button>`:''}
     <button type="button" class="btn-primary" style="width:100%;justify-content:center;margin-bottom:6px;background:var(--wa,#25D366);border:none" onclick="_relEnviarWhats('${id}')">💬 Enviar ${_cRel&&_cRel.responsavel_tel?'pro telefone do cliente':'no WhatsApp'}</button>
     <div style="font-size:11px;color:var(--gray);margin:0 0 16px;line-height:1.45">${link?'Abre o WhatsApp do cliente com a mensagem + link. Ele clica e vê o relatório com as fotos antes/depois, sem baixar nada.':'⚠️ Este cliente ainda não tem link de portal — o WhatsApp abre sem o link. Abra a ficha do cliente uma vez pra gerar o link.'}</div>
-    <button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:${eVendas()?'16':'10'}px" onclick="_relBaixarPDF('${id}')">📄 Baixar / imprimir PDF</button>
+    <button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:${eVendas()?'16':'10'}px" onclick="_relBaixarPDF('${id}')">📄 Baixar / imprimir PDF (relatório + recibo)</button>
     ${!eVendas()?`<button type="button" class="btn-sec" style="width:100%;justify-content:center;margin-bottom:16px;font-size:12px;color:var(--gray)" onclick="_relFecharModal();gerarRelatorioOS('${id}','interna')">🔒 Versão interna (custo e margem) — só pra você</button>`:''}
     <button type="button" class="tb" style="width:100%;justify-content:center" onclick="_relFecharModal()">Fechar</button>
   </div>`;
@@ -16390,6 +16390,97 @@ function preencherRelatorioVistoria(vis){
 //  família de #pdoc-visita (classes .pd-*), motor de PDF reaproveitado
 //  (imprimirDoc/_nomeArquivoImpressao já ganharam o caso 'ros').
 // ══════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════
+//  OS executada = relatório + comprovante/recibo (12/2026, pedido do Marcos:
+//  "que a OS executada tenha peso de comprovante de serviço feito — resolve
+//  dois problemas: diferencial (relatório) e serve de recibo"). Tudo derivado
+//  de dados que JÁ existem (orçamento de origem + recebimentos/parcelas);
+//  nenhuma coluna nova. Funções puras pra poder testar sem DOM.
+// ══════════════════════════════════════════════════════════════════════════
+
+// Valor por extenso em reais (recibo). Cobre até 999.999.999,99.
+function _valorExtenso(v){
+  v=Math.round((parseFloat(v)||0)*100)/100;
+  const uni=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const dez=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const cen=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  const ate999=n=>{
+    if(n===0) return '';
+    if(n===100) return 'cem';
+    const c=Math.floor(n/100), r=n%100, p=[];
+    if(c) p.push(cen[c]);
+    if(r){ if(r<20) p.push(uni[r]); else { p.push(dez[Math.floor(r/10)]+(r%10?' e '+uni[r%10]:'')); } }
+    return p.join(' e ');
+  };
+  const inteiro=Math.floor(v), cent=Math.round((v-inteiro)*100);
+  const mi=Math.floor(inteiro/1e6), mil=Math.floor((inteiro%1e6)/1000), resto=inteiro%1000;
+  const grupos=[];
+  if(mi) grupos.push(mi===1?'um milhão':ate999(mi)+' milhões');
+  if(mil) grupos.push(mil===1?'mil':ate999(mil)+' mil');
+  if(resto) grupos.push(ate999(resto));
+  let txtInt='';
+  if(grupos.length){
+    // "e" antes do último grupo quando ele é < 100 ou centena redonda (mil e cem, mil e quinhentos)
+    const ultimoE = grupos.length>1 && resto && (resto<100 || resto%100===0);
+    txtInt = ultimoE ? grupos.slice(0,-1).join(' ')+' e '+grupos[grupos.length-1] : grupos.join(' ');
+    // "um milhão de reais" / "dois milhões de reais" (sem mil nem resto)
+    txtInt += (mi && !mil && !resto) ? ' de reais' : (inteiro===1?' real':' reais');
+  }
+  const txtCent = cent ? ate999(cent)+(cent===1?' centavo':' centavos') : '';
+  if(txtInt && txtCent) return txtInt+' e '+txtCent;
+  return txtInt || txtCent || 'zero reais';
+}
+
+// Itens com valor da OS: do orçamento de origem (preço real negociado); sem
+// orçamento, cai nos serviços da própria OS e no total dela.
+function _osItensValor(os, orc){
+  const fonte=(orc&&Array.isArray(orc.servicos)&&orc.servicos.length)?orc.servicos:(Array.isArray(os.servicos)?os.servicos:[]);
+  const itens=fonte.map(s=>{
+    if(typeof s==='string') return {desc:s, qty:1, valor:null};
+    const qty=parseInt(s.qty)||1;
+    const unit=parseFloat(s.precoUnit)||0;
+    const tot=parseFloat(s.preco);
+    const valor=(!isNaN(tot)&&tot>0)?tot:(unit>0?unit*qty:null);
+    return {desc:s.desc||s.d||'Serviço', qty, valor};
+  }).filter(i=>i.desc);
+  const total=parseFloat(orc?.total)||parseFloat(os.total)||itens.reduce((a,i)=>a+(i.valor||0),0);
+  const subtotal=parseFloat(orc?.subtotal)||itens.reduce((a,i)=>a+(i.valor||0),0);
+  const desconto=subtotal-total>0.005 ? Math.round((subtotal-total)*100)/100 : 0;
+  return {itens, subtotal, desconto, total};
+}
+
+// Situação do pagamento da OS. Fontes, na ordem:
+//  1) parcelas em `recebimentos` (app do gestor) — forma e data de cada baixa;
+//  2) parcelas do orçamento no portal (portal_dados → orcamentos[].parcelas,
+//     só com pago/valor/vencimento);
+//  3) valor_recebido legado do orçamento/OS.
+// conhecido=false quando quem gera não enxerga o financeiro (vendas/técnico
+// sem recebimentos carregados) — aí o documento NÃO afirma "em aberto".
+function _osPagamentoInfo(os, orc, total, opts){
+  opts=opts||{};
+  let parcelas=[], fonte='';
+  const recs=orc?(opts.recebimentos||[]).filter(r=>r.orcamento_id===orc.id):[];
+  if(recs.length){
+    fonte='recebimentos';
+    parcelas=recs.map(r=>({n:r.parcela_n||1, de:r.parcelas_total||recs.length, valor:+r.valor||0, vencimento:r.vencimento||'', pago:!!r.data_pagamento, data_pagamento:r.data_pagamento||'', forma:r.forma||'', entrada:(r.obs||'')==='Entrada'}));
+  } else if(orc && Array.isArray(orc.parcelas) && orc.parcelas.length){
+    fonte='portal';
+    parcelas=orc.parcelas.map(p=>({n:p.parcela_n||1, de:p.parcelas_total||orc.parcelas.length, valor:+p.valor||0, vencimento:p.vencimento||'', pago:!!p.pago, data_pagamento:'', forma:'', entrada:!!p.entrada}));
+  }
+  parcelas.sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)) || a.n-b.n);
+  let pago;
+  if(parcelas.length) pago=parcelas.filter(p=>p.pago).reduce((a,p)=>a+p.valor,0);
+  else { pago=Math.max(parseFloat(orc?.valor_recebido)||0, parseFloat(os.valor_recebido)||0); fonte=pago>0?'legado':''; }
+  const conhecido = !!fonte || !!opts.podeVerFinanceiro;
+  total=parseFloat(total)||0;
+  const saldo=Math.max(0, Math.round((total-pago)*100)/100);
+  const status = !conhecido ? 'desconhecido' : (total>0 && saldo<=0.009) ? 'quitado' : pago>0 ? 'parcial' : 'aberto';
+  const formas=[...new Set(parcelas.filter(p=>p.pago&&p.forma).map(p=>p.forma))];
+  const datasPg=parcelas.filter(p=>p.pago&&p.data_pagamento).map(p=>String(p.data_pagamento).slice(0,10)).sort();
+  return {status, conhecido, fonte, total, pago:Math.min(pago,total||pago), saldo, parcelas,
+    formaCombinada: orc?.pagamento||'', formas, ultimaDataPg: datasPg[datasPg.length-1]||''};
+}
+
 // versao: 'cliente' (padrão) | 'interna' — a interna acrescenta custo,
 // valor vendido, não executado e margem, usando a MESMA chave de ocultar
 // valores que orçamentos já tem (o.ocultar_valores do orçamento vinculado,
@@ -16426,7 +16517,7 @@ function preencherRelatorioOS(os, versao){
   if(numEl) numEl.textContent=numStr;
 
   const cont=document.getElementById('pd-cont-ros');
-  if(cont) cont.textContent=os.data_servico?_dataBR(os.data_servico):'';
+  if(cont) cont.textContent=os.data_servico?'Executado em '+_gestaoDataBR(String(os.data_servico).slice(0,10)):'';
   const meta=document.getElementById('pd-meta-ros');
   if(meta) meta.innerHTML=`${LC.nome||''}${LC.tel?'<br>'+LC.tel:''}`;
 
@@ -16442,7 +16533,7 @@ function preencherRelatorioOS(os, versao){
     const dur=os.duracao_min?os.duracao_min+' min':'—';
     infoGrid.innerHTML=`
       <div class="pd-g2card"><div class="pd-g2lbl">Técnico Responsável</div><div class="pd-g2val">👤 ${esc(os.tecnico||'—')}</div></div>
-      <div class="pd-g2card"><div class="pd-g2lbl">Data do Serviço</div><div class="pd-g2val">📅 ${os.data_servico?_dataBR(os.data_servico):'—'}</div></div>
+      <div class="pd-g2card"><div class="pd-g2lbl">Data de Execução</div><div class="pd-g2val">📅 ${os.data_servico?_gestaoDataBR(String(os.data_servico).slice(0,10)):'—'}</div></div>
       <div class="pd-g2card"><div class="pd-g2lbl">Chegada → Saída</div><div class="pd-g2val">⏰ ${cin} → ${cout}</div></div>
       <div class="pd-g2card"><div class="pd-g2lbl">Permanência</div><div class="pd-g2val">⏱ ${dur}</div></div>`;
   }
@@ -16455,7 +16546,9 @@ function preencherRelatorioOS(os, versao){
   if(typeof chk==='string'){ try{ chk=JSON.parse(chk||'[]'); }catch(e){ chk=[]; } }
   chk=Array.isArray(chk)?chk:[];
   const itensServico=chk.filter(x=>x.servico);
-  const orc=os.orcamento_id?(todosOrc||[]).find(x=>x.id===os.orcamento_id):null;
+  const _portalCtx=(typeof portalDados!=='undefined') && !!portalDados && (portalDados.ordens_servico||[]).some(x=>x.id===os.id);
+  const orc=os.orcamento_id?((todosOrc||[]).find(x=>x.id===os.orcamento_id)
+    ||(_portalCtx?(portalDados.orcamentos||[]).find(x=>x.id===os.orcamento_id):null)):null;
   const servicosOrc=orc?.servicos||[];
   const servEl=document.getElementById('pd-ros-servicos');
   if(servEl){
@@ -16565,6 +16658,91 @@ function preencherRelatorioOS(os, versao){
     fotosEl.innerHTML=(pares.length?`<div class="pd-osr-ad-grid">${pares.join('')}</div>`:'')+sobraHtml;
   }
 
+  // ── Equipamento atendido (quando a OS está vinculada a um) ──
+  const eqEl=document.getElementById('pd-ros-equip');
+  if(eqEl){
+    const eq=os.equipamento_id?((typeof todosEq!=='undefined'&&todosEq)||[]).find(e=>e.id===os.equipamento_id)
+      ||((typeof portalDados!=='undefined'&&portalDados?.equipamentos)||[]).find(e=>e.id===os.equipamento_id):null;
+    if(eq){
+      const lbl=[eq.tipo,eq.marca,eq.modelo].filter(Boolean).join(' ')||'Equipamento';
+      eqEl.innerHTML=`<b>Equipamento atendido:</b> ${esc(lbl)}${eq.numero_serie?' · nº de série '+esc(eq.numero_serie):''}`;
+      eqEl.style.display='block';
+    } else { eqEl.innerHTML=''; eqEl.style.display='none'; }
+  }
+
+  // ── Valores, pagamento e recibo (a OS executada vale como comprovante) ──
+  const dataExec=os.data_servico?_gestaoDataBR(String(os.data_servico).slice(0,10)):'';
+  const vals=_osItensValor(os, orc);
+  const podeVerFin=!(typeof eVendas==='function'&&eVendas()) && !(typeof eTecnico==='function'&&eTecnico()) && !_portalCtx;
+  const pag=_osPagamentoInfo(os, orc, vals.total, {recebimentos:(typeof todosReceb!=='undefined'&&todosReceb)||[], podeVerFinanceiro:podeVerFin && (typeof _recebCarregado!=='undefined'&&_recebCarregado)});
+  const docCli=os.cnpj?('CNPJ '+os.cnpj):(os.cpf_cliente?('CPF '+os.cpf_cliente):'');
+  const valWrap=document.getElementById('pd-ros-valores-wrap');
+  const valEl=document.getElementById('pd-ros-valores');
+  const pagEl=document.getElementById('pd-ros-pag');
+  const temValor=vals.total>0;
+  if(valWrap) valWrap.style.display=temValor?'block':'none';
+  if(valEl && temValor){
+    // ocultar_valores (chave que o orçamento já tem): esconde preço por item,
+    // mantém o total — um recibo sem valor não comprova nada.
+    const linhasVal=vals.itens.map(i=>`<tr>
+        <td style="padding:5px 0;color:#111">${i.qty>1?esc(fmtQtd(i.qty))+'× ':''}${esc(i.desc)}</td>
+        <td style="padding:5px 0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:#374151">${(!ocultarValores&&i.valor!=null)?brl(i.valor):''}</td></tr>`).join('');
+    valEl.innerHTML=`<table class="pd-vis-sumtable" style="width:100%"><tbody>${linhasVal}
+      ${(!ocultarValores&&vals.desconto>0)?`<tr><td style="padding:5px 0;color:#6b7280">Desconto</td><td style="padding:5px 0;text-align:right;color:#6b7280;font-variant-numeric:tabular-nums">− ${brl(vals.desconto)}</td></tr>`:''}
+      <tr><td style="padding:8px 0 4px;border-top:2px solid #e5e7eb;font-weight:700;color:#111">Total do serviço</td>
+      <td style="padding:8px 0 4px;border-top:2px solid #e5e7eb;text-align:right;font-weight:800;font-size:15px;color:${cor};font-variant-numeric:tabular-nums">${brl(vals.total)}</td></tr>
+    </tbody></table>`;
+  }
+  if(pagEl && temValor){
+    const selo={
+      quitado:['#16a34a','#dcfce7','✓ PAGO — QUITADO'],
+      parcial:['#b45309','#fef3c7','PAGAMENTO PARCIAL'],
+      aberto:['#b45309','#fef3c7','PAGAMENTO EM ABERTO'],
+      desconhecido:['#374151','#f3f4f6','']
+    }[pag.status];
+    const forma=pag.formas.length?pag.formas.join(' + '):(pag.formaCombinada&&!/a combinar/i.test(pag.formaCombinada)?pag.formaCombinada:'');
+    const parcHtml=pag.parcelas.length>1||(pag.parcelas.length===1&&!pag.parcelas[0].pago)?pag.parcelas.map(p=>{
+      const rot=p.entrada?'Entrada':(p.de>1?`Parcela ${p.n}/${p.de}`:'Pagamento');
+      const sit=p.pago?(`pago${p.data_pagamento?' em '+_gestaoDataBR(String(p.data_pagamento).slice(0,10)):''}${p.forma?' · '+esc(p.forma):''}`):(p.vencimento?'vence '+_gestaoDataBR(String(p.vencimento).slice(0,10)):'em aberto');
+      return `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:12px;color:${p.pago?'#166534':'#92400e'}"><span>${rot} · ${sit}</span><b style="font-variant-numeric:tabular-nums">${brl(p.valor)}</b></div>`;
+    }).join(''):'';
+    pagEl.innerHTML=`
+      ${selo[2]?`<div style="display:inline-block;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:.04em;color:${selo[0]};background:${selo[1]};border:1px solid ${selo[0]}33;margin-bottom:8px">${selo[2]}</div>`:''}
+      ${forma?`<div style="font-size:12.5px;color:#374151;margin-bottom:3px"><b>${pag.formas.length?'Pago via':'Forma de pagamento'}:</b> ${esc(forma)}</div>`:''}
+      ${pag.status==='parcial'?`<div style="font-size:12.5px;color:#374151;margin-bottom:3px"><b>Recebido:</b> ${brl(pag.pago)} · <b>Saldo:</b> ${brl(pag.saldo)}</div>`:''}
+      ${parcHtml?`<div style="margin-top:6px;padding:8px 10px;background:#f9fafb;border-radius:8px">${parcHtml}</div>`:''}`;
+  }
+  // Recibo: só quando há valor efetivamente recebido. Sem pagamento, o
+  // documento continua sendo o comprovante de EXECUÇÃO (aceite abaixo).
+  const recWrap=document.getElementById('pd-ros-recibo-wrap');
+  const recEl=document.getElementById('pd-ros-recibo');
+  const recTit=document.getElementById('pd-ros-recibo-titulo');
+  const temRecibo=temValor && pag.pago>0 && (pag.status==='quitado'||pag.status==='parcial');
+  if(recWrap) recWrap.style.display=temRecibo?'block':'none';
+  if(recEl && temRecibo){
+    const quit=pag.status==='quitado';
+    if(recTit) recTit.textContent=quit?'Recibo de pagamento':'Recibo de pagamento parcial';
+    const empDoc=LC.nfe_cnpj?`, CNPJ ${esc(LC.nfe_cnpj)}`:'';
+    recEl.innerHTML=`<div style="border:1.5px solid ${cor};border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;color:#111">
+      <b>${esc(LC.nome||'A empresa')}</b>${empDoc} declara que recebeu de <b>${esc(os.cliente||'—')}</b>${docCli?', '+esc(docCli):''}
+      a importância de <b>${brl(pag.pago)}</b> (${esc(_valorExtenso(pag.pago))}),
+      referente aos serviços descritos nesta Ordem de Serviço nº ${esc(String(os.numero||''))}${dataExec?', executados em '+dataExec:''}${pag.formas.length?', pago via '+esc(pag.formas.join(' + ')):''}${pag.ultimaDataPg?(pag.parcelas.filter(p=>p.pago).length>1?' (último pagamento em ':' (pago em ')+_gestaoDataBR(pag.ultimaDataPg)+')':''}.
+      ${quit?'Pelo que dá plena, geral e irrevogável quitação do valor acima.':`Resta em aberto o saldo de <b>${brl(pag.saldo)}</b>.`}
+    </div>`;
+  }
+
+  // Aceite + local/data + assinaturas
+  const localDataEl=document.getElementById('pd-ros-local-data');
+  if(localDataEl){
+    const cidade=String(LC.cidades||'').split(/[,;\/·]/)[0].trim();
+    localDataEl.textContent=(cidade?cidade+', ':'')+(dataExec||'____/____/______');
+  }
+  const signCli=document.getElementById('pd-ros-sign-cli');
+  if(signCli) signCli.innerHTML=`${esc(os.cliente||'Cliente / Responsável')}<br><span style="font-size:10px;font-weight:400;color:#6b7280">${docCli?esc(docCli):'Cliente / Responsável'}</span>`;
+  if(docTypeEl && versao!=='interna'){
+    docTypeEl.textContent = temRecibo&&pag.status==='quitado' ? 'Serviço Executado · Recibo' : 'Relatório de Serviço Executado';
+  }
+
   const signTec=document.getElementById('pd-ros-sign-tec');
   if(signTec) signTec.innerHTML=`${esc(os.tecnico||'Técnico Responsável')}<br><span style="font-size:10px;font-weight:400;color:#6b7280">${esc(LC.nome||'')}</span>`;
 
@@ -16576,6 +16754,11 @@ function preencherRelatorioOS(os, versao){
 async function gerarRelatorioOS(osId, versao){
   const os=(todosOS||[]).find(x=>x.id===osId); if(!os){ toast('OS não encontrada'); return; }
   os._materiaisRelatorio = await _osMateriaisParaRelatorio(osId);
+  // Recibo: garante as parcelas carregadas (só gestor/master — RLS de
+  // recebimentos). Sem isso o documento não afirma "pago" nem "em aberto".
+  if(!eVendas() && !eTecnico() && !_recebCarregado){
+    try{ await loadRecebimentos(); _recebCarregado=true; }catch(e){ console.warn('[gerarRelatorioOS receb]', e?.message||e); }
+  }
   preencherRelatorioOS(os, versao||'cliente');
   imprimirDoc('ros');
 }
