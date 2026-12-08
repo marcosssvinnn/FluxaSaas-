@@ -3564,6 +3564,9 @@ async function _orcEdicaoEnviarAgora(id, avisar){
     const payload={...campos, foto_base64: fotosUp&&fotosUp.length?JSON.stringify(fotosUp):null};
     const r=await orcSyncUpdate(id, payload);
     if(r&&r.error) throw new Error(r.error.message||'erro no update');
+    // Se o cliente/endereço mudou, a OS vinculada acompanha. Falhou? O orçamento
+    // continua pendente e os dois sobem juntos na próxima tentativa.
+    await _osHerdarClienteNoBanco(rec);
     const m2=_orcPendLer(); if(m2[id]===carimbo){ delete m2[id]; _orcPendSalvar(m2); }
     try{ _atualizarIndicadorSync(); }catch(e){ console.warn('[orcPend] indicador', e?.message||e); }
     return true;
@@ -3574,6 +3577,34 @@ async function _orcEdicaoEnviarAgora(id, avisar){
     return false;
   }
 }
+// Orçamento editado → as OS dele herdam cliente/endereço/documento (achado do
+// Marcos, 07/12/2026: orçamento #13 corrigido de "Condomínio Beach House" pra
+// "João Reis", mas a OS #1280 continuou com o nome e o endereço antigos — a OS
+// copia esses campos só quando nasce). Cancelada fica como está.
+const _OS_CAMPOS_DO_ORC=['cliente','cliente_id','local_servico','cnpj','cpf_cliente'];
+function _osCamposDoOrc(orc){ const c={}; _OS_CAMPOS_DO_ORC.forEach(k=>{ c[k]=(orc&&orc[k]!=null&&orc[k]!=='')?orc[k]:null; }); return c; }
+function _osDifereDoOrc(os, c){ return _OS_CAMPOS_DO_ORC.some(k=>((os&&os[k]!=null&&os[k]!=='')?os[k]:null)!==c[k]); }
+// Parte local (memória + aparelho): a tela da OS mostra o nome novo na hora.
+function _osHerdarClienteLocal(orc){
+  if(!orc||!orc.id) return 0;
+  const c=_osCamposDoOrc(orc); let n=0;
+  (todosOS||[]).forEach(o=>{ if(o.orcamento_id===orc.id && o.status!=='cancelado' && _osDifereDoOrc(o,c)){ Object.assign(o,c); n++; } });
+  try{
+    const l=JSON.parse(ls('fluxa_os_hist')||'[]'); let m=false;
+    l.forEach(o=>{ if(o.orcamento_id===orc.id && o.status!=='cancelado' && _osDifereDoOrc(o,c)){ Object.assign(o,c); m=true; } });
+    if(m) lsSet('fluxa_os_hist', JSON.stringify(l.slice(0,600)));
+  }catch(e){ console.warn('[osHerdarCliente local]', e?.message||e); }
+  return n;
+}
+// Parte do banco: roda junto com o envio da edição do orçamento (mesma fila de
+// pendentes), pelo orcamento_id — pega até OS que este aparelho nunca carregou.
+async function _osHerdarClienteNoBanco(orc){
+  if(!orc||!orc.id||String(orc.id).startsWith('local_')||!(dbOk&&db)) return;
+  const r=await _dbRace(db.from('ordens_servico').update(_injetarEmpresa('ordens_servico', _osCamposDoOrc(orc)))
+    .eq('orcamento_id', orc.id).neq('status','cancelado'));
+  if(r&&r.error) throw new Error('OS vinculada: '+(r.error.message||'erro no update'));
+}
+
 async function _orcEdicoesReenviar(){
   let ok=true;
   for(const id of Object.keys(_orcPendLer())){
@@ -3639,6 +3670,7 @@ async function salvarApenas(){
       lsOrcUpsert(updated);
       const idx=todosOrc.findIndex(x=>x.id===editId);
       if(idx>=0) todosOrc[idx]=updated; else todosOrc.unshift(updated);
+      _osHerdarClienteLocal(updated);
       // 2. Marca a edição como pendente e sincroniza com o BD (sem bloquear).
       //    Enquanto o banco não confirmar, o loadHist não sobrescreve a edição.
       if(!String(editId).startsWith('local_')){
@@ -3732,6 +3764,7 @@ async function gerarPDF(){
     lsOrcUpsert(updated);
     const idx=todosOrc.findIndex(x=>x.id===editId);
     if(idx>=0) todosOrc[idx]=updated;
+    _osHerdarClienteLocal(updated);
     if(!String(editId).startsWith('local_')){
       _orcEdicaoRegistrar(editId);
       const _idEd=editId; _orcEdicaoEnviar(_idEd, true);

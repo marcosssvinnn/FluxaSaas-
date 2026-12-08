@@ -4441,3 +4441,11 @@ próximo. `CFG.caixa_inicio` (padrão `2026-12`, editável na aba Fluxo de caixa
 `data` de cada item), repasses e despesas. Painel ganhou cartão "Caixa" (este mês/próximo: entra · sai · sobra) e
 "Parceiros". Orçamento ganhou "Responsável no condomínio" (grava no cadastro do cliente). Plano e o que falta:
 `docs/PROXIMOS-PASSOS-caixa-painel.md`.
+
+### OS acompanha o orçamento (08/12/2026, sw v132)
+A OS copiava cliente/local/CNPJ/CPF do orçamento só ao ser criada: editar o orçamento depois não chegava na OS
+(caso real: orçamento #13 trocado de Condomínio Beach House pra João Reis, OS #1280 continuou com o nome antigo —
+corrigida direto no banco). Agora, ao salvar a edição de um orçamento, `_osHerdarClienteLocal` atualiza as OS
+vinculadas (`orcamento_id`, menos as canceladas) no aparelho, e `_orcEdicaoEnviarAgora` chama
+`_osHerdarClienteNoBanco` junto com o envio da edição: se falhar, a edição fica pendente e as duas vão juntas na
+próxima tentativa. Campos: `_OS_CAMPOS_DO_ORC` (cliente, cliente_id, local_servico, cnpj, cpf_cliente).
