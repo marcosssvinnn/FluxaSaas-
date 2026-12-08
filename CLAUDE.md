@@ -4449,3 +4449,11 @@ corrigida direto no banco). Agora, ao salvar a edição de um orçamento, `_osHe
 vinculadas (`orcamento_id`, menos as canceladas) no aparelho, e `_orcEdicaoEnviarAgora` chama
 `_osHerdarClienteNoBanco` junto com o envio da edição: se falhar, a edição fica pendente e as duas vão juntas na
 próxima tentativa. Campos: `_OS_CAMPOS_DO_ORC` (cliente, cliente_id, local_servico, cnpj, cpf_cliente).
+
+### Concluir serviço leva direto ao relatório + recibo (08/12/2026, sw v133)
+Marcos ficou confuso: "Concluir serviço" abria um painel de confirmação e terminava num aviso "relatório pendente de
+revisão". Agora o painel se chama "Concluir serviço", já vem tudo como feito (só muda se algo ficou pra depois) e o
+botão "Concluir e ver o relatório" fecha a OS e abre na hora o `abrirEnvioRelatorioOS` (WhatsApp / PDF relatório +
+recibo / responsável). Essa tela é a revisão: nada é enviado sozinho, só marca enviado quando ele toca num envio.
+Saiu do painel o checkbox "mandar no WhatsApp" (a tela seguinte faz isso). "OS + Orçamento" virou "Imprimir OS +
+orçamento". Contrato mensal continua marcando o relatório como enviado na hora.

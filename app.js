@@ -12747,8 +12747,8 @@ function _finalizarOSRender(){
   const isContratoMensal=!!(todosOS||[]).find(x=>x.id===osCheckinId)?.agendamento_id;
   el.innerHTML=`
     <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:4px">
-      <h3 style="margin:0;font-size:16px;font-weight:700;color:var(--c2)">Finalizar serviço</h3>
-      <p style="margin:0;font-size:12px;color:var(--tx3,#6B7686)">Confirme o que foi feito antes de encerrar.</p>
+      <h3 style="margin:0;font-size:16px;font-weight:700;color:var(--c2)">Concluir serviço</h3>
+      <p style="margin:0;font-size:12px;color:var(--tx3,#6B7686)">Já vem tudo como feito. Só mude se algum item ficou pra depois: ele sai no relatório e não é cobrado como feito.</p>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0">
       <div style="text-align:center;padding:10px;background:var(--bg-app,#F7F9FC);border-radius:10px">
@@ -12783,18 +12783,10 @@ function _finalizarOSRender(){
         </div>`;
       }).join('')||'<div style="font-size:12px;color:var(--tx3,#6B7686)">Nenhum serviço vendido nesta OS.</div>'}
     </div>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;padding:12px;background:var(--bg-app,#F7F9FC);border-radius:10px">
-      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--c2)" title="${isContratoMensal?'Contrato mensal — enviado direto ao cliente':'Fica pendente de revisão antes de enviar'}">
-        <input type="checkbox" checked disabled style="width:16px;height:16px">Gerar relatório de serviço${isContratoMensal?' — envio automático (contrato mensal)':' — fica pendente de revisão'}
-      </label>
-      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--c2);cursor:pointer">
-        <input type="checkbox" id="finalizar-os-wa" style="width:16px;height:16px">Mandar no WhatsApp do cliente
-      </label>
-    </div>
-    <div style="font-size:11px;color:var(--tx3,#6B7686);line-height:1.4;margin-bottom:14px">O faturamento não muda aqui — ele já aconteceu na aprovação do orçamento.</div>
+    <div style="font-size:12px;color:var(--tx3,#6B7686);line-height:1.45;margin-bottom:14px">Na próxima tela você vê o relatório com o recibo e escolhe se manda no WhatsApp ou baixa o PDF.</div>
     <div style="display:flex;gap:10px">
       <button type="button" onclick="fecharFinalizarOS()" style="flex:1;padding:11px;border:1.5px solid var(--gray-mid,#e5e7eb);border-radius:9px;background:#fff;color:var(--c2);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">Cancelar</button>
-      <button type="button" onclick="confirmarFinalizarOS()" style="flex:2;padding:11px;border:none;border-radius:9px;background:#0B62CE;color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">Finalizar${pendentes?' ('+pendentes+' sem confirmar)':''}</button>
+      <button type="button" onclick="confirmarFinalizarOS()" style="flex:2;padding:11px;border:none;border-radius:9px;background:var(--green,#16a34a);color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">Concluir e ver o relatório${pendentes?' ('+pendentes+' não feito'+(pendentes>1?'s':'')+')':''}</button>
     </div>
   `;
 }
@@ -12816,7 +12808,6 @@ function confirmarFinalizarOS(){
     if(!conf||conf.feito) return null;
     return {desc:s.d||'Serviço', motivo:conf.motivo||'', decisao:conf.decisao};
   }).filter(Boolean);
-  const mandarWA=document.getElementById('finalizar-os-wa')?.checked;
   const osIdAtual=osCheckinId;
   const isContratoMensal=!!(todosOS||[]).find(x=>x.id===osIdAtual)?.agendamento_id;
   fecharFinalizarOS();
@@ -12836,16 +12827,14 @@ function confirmarFinalizarOS(){
       dbUpdate('ordens_servico', extras, 'id', osIdAtual).catch(e=>console.warn('[relatorio OS]', e?.message||e));
     }
   }
-  if(mandarWA && osIdAtual){
-    // todosOS direto, não getNC() — mesmo cuidado do fix em verDetalhesOS
-    // (3i.5): o cache só é populado por quem renderiza a tabela de OS, e
-    // aqui acabamos de concluir sem passar por ela.
-    const o=(todosOS||[]).find(x=>x.id===osIdAtual);
-    if(o) enviarNotifWA(notifConcluida(o), o.tel_cliente||'');
-  }
-  toast(isContratoMensal
-    ? '✅ Serviço finalizado — relatório enviado automaticamente (contrato mensal)'
-    : '✅ Serviço finalizado — relatório pendente de revisão antes de enviar');
+  // Concluir leva direto ao relatório + recibo (pedido do Marcos, 08/12): a
+  // tela de envio é a revisão. Nada sai sozinho: só marca como enviado quando
+  // ele toca em WhatsApp ou PDF. Contrato mensal continua marcado na hora.
+  toast('✅ Serviço concluído');
+  if(osIdAtual) setTimeout(()=>{
+    try{ abrirEnvioRelatorioOS(osIdAtual); }
+    catch(e){ console.warn('[concluir→relatorio]', e?.message||e); toast('Serviço concluído. Envie o relatório pelo Histórico de OS.'); }
+  }, 300);
 }
 // Revisão manual do relatório (3i.8) — botão no Histórico de OS pra quem
 // não é contrato mensal (fica pendente até alguém olhar e confirmar o
