@@ -16549,7 +16549,9 @@ function preencherRelatorioOS(os, versao){
   const cliNm=document.getElementById('pd-cli-nm-ros'); if(cliNm) cliNm.textContent=os.cliente||'—';
   const cliLoc=document.getElementById('pd-cli-loc-ros'); if(cliLoc) cliLoc.textContent=os.local_servico||'';
 
-  // 4 dados de visita: técnico, chegada, saída, permanência
+  // Dados da visita: técnico e data sempre; chegada/saída/permanência só se o
+  // técnico fez check-in (check-in é opcional — sem ele o horário de saída seria
+  // só a hora em que alguém tocou em Concluir, e sairia errado no relatório).
   const infoGrid=document.getElementById('pd-ros-info-grid');
   if(infoGrid){
     const cin=os.checkin_time?new Date(os.checkin_time).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -16558,8 +16560,8 @@ function preencherRelatorioOS(os, versao){
     infoGrid.innerHTML=`
       <div class="pd-g2card"><div class="pd-g2lbl">Técnico Responsável</div><div class="pd-g2val">👤 ${esc(os.tecnico||'—')}</div></div>
       <div class="pd-g2card"><div class="pd-g2lbl">Data de Execução</div><div class="pd-g2val">📅 ${os.data_servico?_gestaoDataBR(String(os.data_servico).slice(0,10)):'—'}</div></div>
-      <div class="pd-g2card"><div class="pd-g2lbl">Chegada → Saída</div><div class="pd-g2val">⏰ ${cin} → ${cout}</div></div>
-      <div class="pd-g2card"><div class="pd-g2lbl">Permanência</div><div class="pd-g2val">⏱ ${dur}</div></div>`;
+      ${os.checkin_time?`<div class="pd-g2card"><div class="pd-g2lbl">Chegada → Saída</div><div class="pd-g2val">⏰ ${cin} → ${cout}</div></div>
+      <div class="pd-g2card"><div class="pd-g2lbl">Permanência</div><div class="pd-g2val">⏱ ${dur}</div></div>`:''}`;
   }
 
   // O que foi executado — itens de confirmação por serviço (checklist com
