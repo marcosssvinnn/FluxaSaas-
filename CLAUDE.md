@@ -4470,3 +4470,9 @@ orçamento". Contrato mensal continua marcando o relatório como enviado na hora
 Check-in na OS é opcional (o card diz isso). O relatório da OS só mostra Chegada → Saída e Permanência quando a OS
 tem `checkin_time`; sem check-in mostra só técnico e data (antes a "saída" era a hora em que tocaram em Concluir e
 saía errada, ex. OS 1280 do João Reis). `checkout_time` continua sendo gravado como data de conclusão (trilha/SLA).
+
+### Técnico único já escolhido (08/12/2026, sw v136)
+`_tecUnico()`: se a empresa tem um técnico só, ele já vem escolhido em todo seletor de técnico (OS, aprovação,
+lote, agenda) e entra como responsável quando a OS fica sem técnico (salvar, concluir, criar do orçamento,
+relatório). Com 2+ técnicos nada muda. Na Fluxa: `lojas.tecs` estava vazio e `config.tecnicos` tinha os nomes da
+Fortemp; os dois viraram ["Marcos Vinicius"], e as OS sem técnico receberam "Marcos Vinicius".
