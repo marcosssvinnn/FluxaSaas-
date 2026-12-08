@@ -1093,6 +1093,7 @@ function atualizarTecsPorLoja(lojaId, selectId){
   // mantém opção vazia se não houver seleção
   sel.innerHTML='<option value="">Selecione…</option>'+opts;
   if(tecs.includes(atual)) sel.value=atual;
+  else if(tecs.length===1) sel.value=tecs[0];
 }
 
 // ══════════════════════════════════════════════════
@@ -2814,6 +2815,7 @@ function _perguntarCriarOS(orc){
   const sel=document.getElementById('aprov-os-tec');
   const tecs=getTecnicos();
   sel.innerHTML='<option value="">Selecione…</option>'+tecs.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  sel.value=_tecUnico();
   document.getElementById('aprov-os-bg').classList.add('on');
 }
 function fecharAprovOS(){
@@ -2836,7 +2838,7 @@ async function _criarOSDeOrcamento(orc, data, hora, tec, opts){
   const camposBase={
     orcamento_id:String(orc.id).startsWith('local_')?null:orc.id,
     cliente:orc.cliente, cliente_id:orc.cliente_id||null, local_servico:orc.local_servico,
-    data_servico:data, hora:hora||'08:00', tecnico:tec||'',
+    data_servico:data, hora:hora||'08:00', tecnico:tec||_tecUnico()||'',
     servicos:osSvcs, materiais:'', obs_tecnica:'',
     total:orc.total, status:opts.status||'agendado', loja_id:orc.loja_id||LOJA_PADRAO_ID
   };
@@ -4049,7 +4051,7 @@ async function gerarOSPDF(modo='os'){
   try{
   const dados={
     cli:gV('os-cli')||'—', loc:gV('os-loc'), cnpj:gV('os-cnpj')||null, cpf:gV('os-cpf')||null, data:gV('os-data'), hora:gV('os-hora'),
-    tec:gV('os-tec'), tot:parseFloat(gV('os-total'))||0,
+    tec:gV('os-tec')||_tecUnico(), tot:parseFloat(gV('os-total'))||0,
     mat:_osMatTextoFinal(), obs:gV('os-obs'),
     svcs:osSvcs.filter(s=>s.d.trim()).map(s=>s.d.trim()),
     fotos:{antes:osFotosAntes.filter(Boolean), depois:osFotosDepois.filter(Boolean)}, videoLink:gV('os-video-link'),
@@ -4994,7 +4996,7 @@ function _orcAgendarLoteAbrir(){
       <input type="date" class="lote-os-data" value="${hoje}" style="padding:7px;border:1.5px solid var(--gray-mid);border-radius:7px;font-size:12px;width:128px">
       <select class="lote-os-tec" style="padding:7px;border:1.5px solid var(--gray-mid);border-radius:7px;font-size:12px;max-width:120px">
         <option value="">Técnico…</option>
-        ${tecs.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+        ${tecs.map(t=>`<option value="${esc(t)}"${tecs.length===1?' selected':''}>${esc(t)}</option>`).join('')}
       </select>
     </div>`;
   }).join('');
@@ -6089,7 +6091,7 @@ function _osLoteAtribuirTecnico(){
     <p class="rd-modal-sub">${osSelecionadas.size} OS selecionada${osSelecionadas.size!==1?'s':''}</p>
     <div class="rd-field"><label class="rd-field-lbl">Técnico</label>
       <div class="rd-field-box"><select id="os-lote-tec-select" style="width:100%">
-        <option value="">Selecione…</option>${tecs.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+        <option value="">Selecione…</option>${tecs.map(t=>`<option value="${esc(t)}"${tecs.length===1?' selected':''}>${esc(t)}</option>`).join('')}
       </select></div></div>
     <div class="rd-modal-acts">
       <button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('os-lote-modal')">Cancelar</button>
@@ -6488,7 +6490,7 @@ function _abrirOSForm(o){
   setV('os-data',o.data_servico||''); setV('os-hora',o.hora||'08:00');
   // Técnico: auto-preencher com o usuário logado se o campo estiver vazio
   const nomeSessao=getSessao()?.nome||'';
-  setV('os-tec',o.tecnico||nomeSessao); setV('os-total',String(o.total||0));
+  setV('os-tec',o.tecnico||_tecUnico()||nomeSessao); setV('os-total',String(o.total||0));
   setV('os-mat',o.materiais||''); setV('os-obs',o.obs_tecnica||'');
   setV('os-video-link',o.video_link||'');
   setV('os-loja',o.loja_id||lojaAtiva||LOJA_PADRAO_ID);
@@ -12166,6 +12168,10 @@ let todosAg = [], calAno, calMes, checkinAt = null, checkinTimer = null;
 // preenchido à mão, que é o padrão. A fonte real é LOJAS[].tecs, editável na
 // tela de Empresa.
 function getTecnicos(){ return LOJAS.flatMap(l=>l.tecs||[]).filter(v=>v).filter((v,i,a)=>a.indexOf(v)===i); }
+// Empresa com um técnico só (ex.: a Fluxa, onde é sempre o dono): ele já vem
+// escolhido em todo seletor de técnico e entra como responsável quando a OS
+// ficou sem técnico. Com 2+ técnicos devolve '' e nada muda.
+function _tecUnico(){ const t=getTecnicos(); return t.length===1?t[0]:''; }
 
 function populaTecSelects(){
   const tecs=getTecnicos();
@@ -12174,7 +12180,7 @@ function populaTecSelects(){
     const val=el.value;
     const extra=id==='cal-filtro-tec'?'<option value="">Todos os técnicos</option>':'<option value="">Selecione…</option>';
     el.innerHTML=extra+tecs.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
-    el.value=val;
+    el.value=val || (id!=='cal-filtro-tec'?_tecUnico():'');
   });
 }
 
@@ -12951,7 +12957,7 @@ function _fazerCheckoutConfirmado(){
     fotos: {antes:(osFotosAntes||[]).filter(Boolean), depois:(osFotosDepois||[]).filter(Boolean)},
     video_link: gV('os-video-link')||null,
     checklist: chkOk.length?JSON.stringify(chkOk):null,
-    tecnico: gV('os-tec-checkin')||gV('os-tec')||''
+    tecnico: gV('os-tec-checkin')||gV('os-tec')||_tecUnico()||''
   };
   if(dbOk&&db&&osCheckinId&&!String(osCheckinId).startsWith('local_')){
     // Lista estruturada de material vai pra tabela própria; a string em
@@ -16558,7 +16564,7 @@ function preencherRelatorioOS(os, versao){
     const cout=os.checkout_time?new Date(os.checkout_time).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
     const dur=os.duracao_min?os.duracao_min+' min':'—';
     infoGrid.innerHTML=`
-      <div class="pd-g2card"><div class="pd-g2lbl">Técnico Responsável</div><div class="pd-g2val">👤 ${esc(os.tecnico||'—')}</div></div>
+      <div class="pd-g2card"><div class="pd-g2lbl">Técnico Responsável</div><div class="pd-g2val">👤 ${esc(os.tecnico||_tecUnico()||'—')}</div></div>
       <div class="pd-g2card"><div class="pd-g2lbl">Data de Execução</div><div class="pd-g2val">📅 ${os.data_servico?_gestaoDataBR(String(os.data_servico).slice(0,10)):'—'}</div></div>
       ${os.checkin_time?`<div class="pd-g2card"><div class="pd-g2lbl">Chegada → Saída</div><div class="pd-g2val">⏰ ${cin} → ${cout}</div></div>
       <div class="pd-g2card"><div class="pd-g2lbl">Permanência</div><div class="pd-g2val">⏱ ${dur}</div></div>`:''}`;
@@ -16802,7 +16808,7 @@ function preencherRelatorioOS(os, versao){
   }
 
   const signTec=document.getElementById('pd-ros-sign-tec');
-  if(signTec) signTec.innerHTML=`${esc(os.tecnico||'Técnico Responsável')}<br><span style="font-size:10px;font-weight:400;color:#6b7280">${esc(LC.nome||'')}</span>`;
+  if(signTec) signTec.innerHTML=`${esc(os.tecnico||_tecUnico()||'Técnico Responsável')}<br><span style="font-size:10px;font-weight:400;color:#6b7280">${esc(LC.nome||'')}</span>`;
 
   const tel=LC.tel||''; const email=LC.email||'';
   if(footEl){ footEl.style.background=cor2; footEl.textContent=`${LC.nome||''}${tel?' · '+tel:''}${email?' · '+email:''}`; }
