@@ -4457,3 +4457,11 @@ botão "Concluir e ver o relatório" fecha a OS e abre na hora o `abrirEnvioRela
 recibo / responsável). Essa tela é a revisão: nada é enviado sozinho, só marca enviado quando ele toca num envio.
 Saiu do painel o checkbox "mandar no WhatsApp" (a tela seguinte faz isso). "OS + Orçamento" virou "Imprimir OS +
 orçamento". Contrato mensal continua marcando o relatório como enviado na hora.
+
+### Relatório da OS vira cobrança com Pix + item repetido (08/12/2026, sw v134)
+- Cada tentativa de "Concluir" acrescentava os itens de serviço ao checklist de novo (OS 1280 saiu com o mesmo item
+  5x). `confirmarFinalizarOS` agora substitui os itens `servico:true`; o relatório também junta itens iguais.
+  OS 1280 limpa direto no banco.
+- Com saldo em aberto, o relatório mostra "Como pagar": valor, vencimento, chave Pix (`CFG.pix_chave`; sem ela, o
+  CNPJ da empresa), QR e copia e cola. Título "Serviço Executado · Cobrança". CNPJ da empresa no topo
+  (`_empresaCnpj`: `CFG.nfe_cnpj`, senão `lojas.cnpj`). Na Fluxa: `nfe_cnpj` e `pix_chave` (CNPJ) gravados no config.

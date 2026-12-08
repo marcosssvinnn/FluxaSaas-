@@ -12797,7 +12797,9 @@ function confirmarFinalizarOS(){
     const conf=_finalizarOSConf[i]||{feito:true,motivo:''};
     return {label:s.d||'Serviço', checked:conf.feito, servico:true, obs:conf.feito?'':('Não executado — '+(conf.motivo||'sem motivo informado'))};
   });
-  osChecklist=[...(osChecklist||[]), ...itensServico];
+  // Substitui os itens de serviço de uma tentativa anterior (cada "Concluir"
+  // que falhava acrescentava a lista de novo: OS 1280 saiu com o mesmo item 5x).
+  osChecklist=[...(osChecklist||[]).filter(x=>!x.servico), ...itensServico];
   // Serviços não executados, com a decisão (reagendar/abater) — nunca some,
   // per o achado do diagnóstico ("hoje esse caso simplesmente desaparece").
   // Não automatiza o reagendamento/abatimento em si (criar OS nova ou
@@ -16567,7 +16569,7 @@ function preencherRelatorioOS(os, versao){
   let chk=os.checklist;
   if(typeof chk==='string'){ try{ chk=JSON.parse(chk||'[]'); }catch(e){ chk=[]; } }
   chk=Array.isArray(chk)?chk:[];
-  const itensServico=chk.filter(x=>x.servico);
+  const itensServico=(()=>{ const m=new Map(); chk.filter(x=>x.servico).forEach(x=>{ const k=String(x.label||'').trim().toLowerCase(); m.delete(k); m.set(k,x); }); return [...m.values()]; })();
   const _portalCtx=(typeof portalDados!=='undefined') && !!portalDados && (portalDados.ordens_servico||[]).some(x=>x.id===os.id);
   const orc=os.orcamento_id?((todosOrc||[]).find(x=>x.id===os.orcamento_id)
     ||(_portalCtx?(portalDados.orcamentos||[]).find(x=>x.id===os.orcamento_id):null)):null;
@@ -16693,6 +16695,8 @@ function preencherRelatorioOS(os, versao){
   }
 
   // ── Valores, pagamento e recibo (a OS executada vale como comprovante) ──
+  const empCnpj=_empresaCnpj(os.loja_id);
+  if(meta) meta.innerHTML=`${esc(LC.nome||'')}${empCnpj?'<br>CNPJ '+esc(empCnpj):''}${LC.tel?'<br>'+esc(LC.tel):''}`;
   const dataExec=os.data_servico?_gestaoDataBR(String(os.data_servico).slice(0,10)):'';
   const vals=_osItensValor(os, orc);
   const podeVerFin=!(typeof eVendas==='function'&&eVendas()) && !(typeof eTecnico==='function'&&eTecnico()) && !_portalCtx;
@@ -16744,13 +16748,43 @@ function preencherRelatorioOS(os, versao){
   if(recEl && temRecibo){
     const quit=pag.status==='quitado';
     if(recTit) recTit.textContent=quit?'Recibo de pagamento':'Recibo de pagamento parcial';
-    const empDoc=LC.nfe_cnpj?`, CNPJ ${esc(LC.nfe_cnpj)}`:'';
+    const empDoc=empCnpj?`, CNPJ ${esc(empCnpj)}`:'';
     recEl.innerHTML=`<div style="border:1.5px solid ${cor};border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.6;color:#111">
       <b>${esc(LC.nome||'A empresa')}</b>${empDoc} declara que recebeu de <b>${esc(os.cliente||'—')}</b>${docCli?', '+esc(docCli):''}
       a importância de <b>${brl(pag.pago)}</b> (${esc(_valorExtenso(pag.pago))}),
       referente aos serviços descritos nesta Ordem de Serviço nº ${esc(String(os.numero||''))}${dataExec?', executados em '+dataExec:''}${pag.formas.length?', pago via '+esc(pag.formas.join(' + ')):''}${pag.ultimaDataPg?(pag.parcelas.filter(p=>p.pago).length>1?' (último pagamento em ':' (pago em ')+_gestaoDataBR(pag.ultimaDataPg)+')':''}.
       ${quit?'Pelo que dá plena, geral e irrevogável quitação do valor acima.':`Resta em aberto o saldo de <b>${brl(pag.saldo)}</b>.`}
     </div>`;
+  }
+
+  // Cobrança: com saldo em aberto, o documento vira recibo de cobrança com a
+  // chave Pix (CFG.pix_chave; sem ela, o CNPJ da empresa) + QR/copia e cola.
+  const cobWrap=document.getElementById('pd-ros-cobranca-wrap');
+  const cobEl=document.getElementById('pd-ros-cobranca');
+  const temCobranca=temValor && (pag.status==='aberto'||pag.status==='parcial') && pag.saldo>0;
+  if(cobWrap) cobWrap.style.display=temCobranca?'block':'none';
+  if(cobEl){
+    cobEl.innerHTML='';
+    if(temCobranca){
+      const chave=_pixChaveEmpresa(os.loja_id, LC);
+      const prox=pag.parcelas.find(p=>!p.pago&&p.vencimento);
+      let payload='';
+      if(chave){ try{ payload=_pixPayload({chave:chave.valor, nome:LC.pix_nome||LC.nome, cidade:LC.pix_cidade||String(LC.cidades||'').split(/[,;\/·-]/)[0].trim(), valor:pag.saldo, txid:'OS'+String(os.numero||'').replace(/\D/g,'')}); }catch(e){ console.warn('[ros pix]', e?.message||e); } }
+      let qrImg='';
+      if(payload && typeof qrcode==='function'){ try{ const qr=qrcode(0,'M'); qr.addData(payload); qr.make(); qrImg=qr.createImgTag(3,4); }catch(e){ console.warn('[ros qr]', e?.message||e); } }
+      cobEl.innerHTML=`<div style="border:1.5px solid ${cor};border-radius:10px;padding:12px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <div style="flex:1;min-width:200px;font-size:12.5px;line-height:1.6;color:#111">
+          <div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b7280">Valor a pagar</div>
+          <div style="font-size:22px;font-weight:800;color:${cor};font-variant-numeric:tabular-nums">${brl(pag.saldo)}</div>
+          ${prox?`<div>Vencimento: <b>${_gestaoDataBR(String(prox.vencimento).slice(0,10))}</b></div>`:''}
+          ${chave?`<div style="margin-top:6px">Pague com Pix · chave ${esc(chave.tipo)}: <b style="font-size:14px">${esc(chave.mostrar)}</b></div>
+          <div style="color:#374151">Favorecido: ${esc(LC.nome||'')}${empCnpj&&chave.tipo!=='CNPJ'?' · CNPJ '+esc(empCnpj):''}</div>`
+          :`<div style="color:#6b7280">Chave Pix não cadastrada: combine o pagamento com a empresa${LC.tel?' pelo '+esc(LC.tel):''}.</div>`}
+          ${payload?`<div style="margin-top:6px;font-size:9.5px;color:#6b7280;word-break:break-all">Pix copia e cola: ${esc(payload)}</div>`:''}
+        </div>
+        ${qrImg?`<div style="text-align:center;flex-shrink:0">${qrImg}<div style="font-size:10px;color:#6b7280">Aponte a câmera do app do banco</div></div>`:''}
+      </div>`;
+    }
   }
 
   // Aceite + local/data + assinaturas
@@ -16762,7 +16796,7 @@ function preencherRelatorioOS(os, versao){
   const signCli=document.getElementById('pd-ros-sign-cli');
   if(signCli) signCli.innerHTML=`${esc(os.cliente||'Cliente / Responsável')}<br><span style="font-size:10px;font-weight:400;color:#6b7280">${docCli?esc(docCli):'Cliente / Responsável'}</span>`;
   if(docTypeEl && versao!=='interna'){
-    docTypeEl.textContent = temRecibo&&pag.status==='quitado' ? 'Serviço Executado · Recibo' : 'Relatório de Serviço Executado';
+    docTypeEl.textContent = temRecibo&&pag.status==='quitado' ? 'Serviço Executado · Recibo' : temCobranca ? 'Serviço Executado · Cobrança' : 'Relatório de Serviço Executado';
   }
 
   const signTec=document.getElementById('pd-ros-sign-tec');
@@ -16770,6 +16804,26 @@ function preencherRelatorioOS(os, versao){
 
   const tel=LC.tel||''; const email=LC.email||'';
   if(footEl){ footEl.style.background=cor2; footEl.textContent=`${LC.nome||''}${tel?' · '+tel:''}${email?' · '+email:''}`; }
+}
+
+// CNPJ da empresa pro relatório/recibo: config fiscal, senão o da loja.
+function _empresaCnpj(lojaId){
+  const c=(CFG.nfe_cnpj||'').trim(); if(c) return c;
+  const l=(typeof getLoja==='function'&&lojaId)?getLoja(lojaId):null;
+  return (l?.cnpj||(LOJAS||[]).find(x=>x.cnpj)?.cnpj||'').trim();
+}
+// Chave Pix: a cadastrada (CFG.pix_chave) ou, sem ela, o CNPJ da empresa.
+function _pixChaveEmpresa(lojaId, LC){
+  const k=String((LC||CFG).pix_chave||CFG.pix_chave||'').trim();
+  const fmtCnpj=d=>d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+  if(k){
+    const d=k.replace(/\D/g,'');
+    if(d.length===14 && !/@/.test(k)) return {valor:d, tipo:'CNPJ', mostrar:fmtCnpj(d)};
+    if(/@/.test(k)) return {valor:k, tipo:'e-mail', mostrar:k};
+    return {valor:k, tipo:'', mostrar:k};
+  }
+  const d=_empresaCnpj(lojaId).replace(/\D/g,'');
+  return d.length===14 ? {valor:d, tipo:'CNPJ', mostrar:fmtCnpj(d)} : null;
 }
 
 // Gera o relatório (window.print(), mesmo padrão de vistoria/orçamento/OS)
