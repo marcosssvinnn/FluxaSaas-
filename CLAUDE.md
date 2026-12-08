@@ -799,6 +799,34 @@ Resumo da sessão 05/12: #1 (calculadora unificada), #2 (duplicados), #3 (PWA, j
 de scoping. Itens que só o Marcos testa seguem abertos: #4 áudio logado, #5 "Serviço
 feito" ponta a ponta, #6 fiscal NFS-e (.pfx + CPF tomador), #7 Opção A clique-teste.
 
+### OS executada = relatório + recibo (08/12/2026, sw v131, sem schema novo)
+
+Pedido do Marcos: a OS executada tem que valer como **relatório de serviço feito
+(diferencial)** E como **comprovante/recibo de pagamento**. Feito no documento que já
+existia (`#pdoc-relatorio-os` / `preencherRelatorioOS`), sem tabela/coluna nova:
+- **Valores e pagamento:** itens com valor do orçamento de origem (`_osItensValor`;
+  sem orçamento, serviços + total da OS), desconto, total. `ocultar_valores` esconde só
+  o preço por item — o total fica (recibo sem valor não comprova nada).
+- **Situação do pagamento** (`_osPagamentoInfo`): fonte 1 = `recebimentos` (gestor,
+  com forma e data da baixa); 2 = `orcamentos[].parcelas` do portal; 3 =
+  `valor_recebido` legado. Selo QUITADO / PARCIAL / EM ABERTO + parcelas. Vendas/técnico
+  (sem RLS em recebimentos) e sem fonte → status `desconhecido`: o documento não
+  afirma pago nem em aberto. `gerarRelatorioOS` carrega `loadRecebimentos()` antes.
+- **Recibo** (só quando há valor recebido): declaração com empresa + CNPJ
+  (`CFG.nfe_cnpj`), cliente + CNPJ/CPF da OS, valor + **por extenso** (`_valorExtenso`),
+  nº da OS, data de execução, forma/data do pagamento; "plena quitação" ou saldo em aberto.
+- **Aceite** + local/data + assinaturas do cliente (com documento) e do técnico/empresa.
+  Badge vira "Serviço Executado · Recibo" quando quitado. Datas com ano. PDF:
+  `OS-Executada_<cliente>_<n>`. Equipamento vinculado (`equipamento_id`) aparece no topo.
+- **Limites conhecidos:** no portal não há CNPJ da empresa nem forma/data do pagamento
+  (`portal_dados` não expõe — ampliar a allowlist é decisão do Marcos). Problema/serviço/
+  resultado POR equipamento (modelo do doc Infinity Coast) ainda vem da observação técnica
+  em texto livre; estruturar isso exige campo novo no modal Finalizar.
+- Verificado: `node --check`, 26 casos de valor por extenso, 7 cenários de pagamento
+  (quitado/parcial/aberto/portal/vendas/gestor sem parcela/legado) e PDF A4 renderizado
+  num harness isolado (styles.css real, sem banco) nos 3 estados. Falta o clique-teste
+  logado com uma OS real.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos

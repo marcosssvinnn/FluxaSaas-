@@ -1985,6 +1985,7 @@
       </div>
     </div>
     <div class="pd-vis-info-grid" id="pd-ros-info-grid"></div>
+    <div id="pd-ros-equip" style="display:none;margin:-4px 0 16px;font-size:12.5px;color:#374151"></div>
     <div class="pd-sl">O que foi executado</div>
     <div id="pd-ros-servicos" style="margin-bottom:16px"></div>
     <div id="pd-ros-mat-wrap" style="display:none">
@@ -2010,15 +2011,31 @@
       <div class="pd-sl" id="pd-ros-fotos-titulo">Registro fotográfico</div>
       <div id="pd-ros-fotos" style="margin-bottom:16px"></div>
     </div>
+    <!-- Valores, pagamento e recibo: a OS executada vale também como
+         comprovante de pagamento (preencherRelatorioOS → _osPagamentoInfo). -->
+    <div id="pd-ros-valores-wrap" style="display:none">
+      <div class="pd-sl">Valores e pagamento</div>
+      <div id="pd-ros-valores" style="margin-bottom:12px"></div>
+      <div id="pd-ros-pag" style="margin-bottom:16px"></div>
+    </div>
+    <div id="pd-ros-recibo-wrap" style="display:none">
+      <div class="pd-sl" id="pd-ros-recibo-titulo">Recibo</div>
+      <div id="pd-ros-recibo" style="margin-bottom:16px"></div>
+    </div>
+    <div style="break-inside:avoid;page-break-inside:avoid">
+    <div class="pd-sl">Aceite</div>
+    <div id="pd-ros-aceite" style="font-size:12.5px;color:#374151;line-height:1.5;margin-bottom:6px">Declaro que os serviços descritos neste documento foram executados e recebidos em conformidade.</div>
+    <div id="pd-ros-local-data" style="font-size:12px;color:#6b7280;margin-bottom:4px"></div>
     <div class="pd-sig-area">
       <div class="pd-sig-blk">
         <div class="pd-sig-line"></div>
-        <div class="pd-sig-name">Assinatura de quem recebeu</div>
+        <div class="pd-sig-name" id="pd-ros-sign-cli">Cliente / Responsável</div>
       </div>
       <div class="pd-sig-blk">
         <div class="pd-sig-line"></div>
         <div class="pd-sig-name" id="pd-ros-sign-tec">Técnico Responsável</div>
       </div>
+    </div>
     </div>
   </div>
   <div class="pd-foot" id="pd-foot-ros"></div>
