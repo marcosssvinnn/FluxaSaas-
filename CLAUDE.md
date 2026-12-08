@@ -4465,3 +4465,8 @@ orçamento". Contrato mensal continua marcando o relatório como enviado na hora
 - Com saldo em aberto, o relatório mostra "Como pagar": valor, vencimento, chave Pix (`CFG.pix_chave`; sem ela, o
   CNPJ da empresa), QR e copia e cola. Título "Serviço Executado · Cobrança". CNPJ da empresa no topo
   (`_empresaCnpj`: `CFG.nfe_cnpj`, senão `lojas.cnpj`). Na Fluxa: `nfe_cnpj` e `pix_chave` (CNPJ) gravados no config.
+
+### Check-in opcional (08/12/2026, sw v135)
+Check-in na OS é opcional (o card diz isso). O relatório da OS só mostra Chegada → Saída e Permanência quando a OS
+tem `checkin_time`; sem check-in mostra só técnico e data (antes a "saída" era a hora em que tocaram em Concluir e
+saía errada, ex. OS 1280 do João Reis). `checkout_time` continua sendo gravado como data de conclusão (trilha/SLA).
