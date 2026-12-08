@@ -4441,3 +4441,19 @@ próximo. `CFG.caixa_inicio` (padrão `2026-12`, editável na aba Fluxo de caixa
 `data` de cada item), repasses e despesas. Painel ganhou cartão "Caixa" (este mês/próximo: entra · sai · sobra) e
 "Parceiros". Orçamento ganhou "Responsável no condomínio" (grava no cadastro do cliente). Plano e o que falta:
 `docs/PROXIMOS-PASSOS-caixa-painel.md`.
+
+### OS acompanha o orçamento (08/12/2026, sw v132)
+A OS copiava cliente/local/CNPJ/CPF do orçamento só ao ser criada: editar o orçamento depois não chegava na OS
+(caso real: orçamento #13 trocado de Condomínio Beach House pra João Reis, OS #1280 continuou com o nome antigo —
+corrigida direto no banco). Agora, ao salvar a edição de um orçamento, `_osHerdarClienteLocal` atualiza as OS
+vinculadas (`orcamento_id`, menos as canceladas) no aparelho, e `_orcEdicaoEnviarAgora` chama
+`_osHerdarClienteNoBanco` junto com o envio da edição: se falhar, a edição fica pendente e as duas vão juntas na
+próxima tentativa. Campos: `_OS_CAMPOS_DO_ORC` (cliente, cliente_id, local_servico, cnpj, cpf_cliente).
+
+### Concluir serviço leva direto ao relatório + recibo (08/12/2026, sw v133)
+Marcos ficou confuso: "Concluir serviço" abria um painel de confirmação e terminava num aviso "relatório pendente de
+revisão". Agora o painel se chama "Concluir serviço", já vem tudo como feito (só muda se algo ficou pra depois) e o
+botão "Concluir e ver o relatório" fecha a OS e abre na hora o `abrirEnvioRelatorioOS` (WhatsApp / PDF relatório +
+recibo / responsável). Essa tela é a revisão: nada é enviado sozinho, só marca enviado quando ele toca num envio.
+Saiu do painel o checkbox "mandar no WhatsApp" (a tela seguinte faz isso). "OS + Orçamento" virou "Imprimir OS +
+orçamento". Contrato mensal continua marcando o relatório como enviado na hora.
