@@ -39,7 +39,7 @@ WIZ = f"""<div class="cw" id="calc-wiz">
           </div>
           <div class="cw-med cw-med2" id="c-volume" hidden>
             <div class="cw-in"><label for="c-litros">Volume</label><div class="cw-u"><input id="c-litros" type="text" inputmode="numeric" autocomplete="off" placeholder="44800"><span>litros</span></div></div>
-            <div class="cw-in"><label for="c-area">Área da superfície</label><div class="cw-u"><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"><span>m²</span></div></div>
+            <div class="cw-in"><label for="c-area">Área da superfície <span class="cw-opc">(opcional)</span></label><div class="cw-u"><input id="c-area" type="text" inputmode="decimal" autocomplete="off" placeholder="32"><span>m²</span></div></div>
           </div>
           <label class="calc-chk"><input type="checkbox" id="c-sabe"> Já sei o volume em litros</label>
           <p class="cw-lbl">A piscina tem <span class="cw-opc">(opcional, pode marcar mais de um)</span></p>
@@ -117,8 +117,8 @@ s = s.replace('O simulador do site dá uma estimativa para a sua piscina.', 'A c
 P = 'index.html'; s = rd(P)
 s = rep(s, 'data-ev="cta_simulador_card">Simular potência</a>', 'data-ev="cta_simulador_card">Calcular a potência</a>', P); wr(P, s)
 P = 'llms.txt'; s = rd(P)
-s = s.replace('calculadora de potência em BTU/h com indicação de modelos', 'calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp)')
-s = rep(s, 'aquecimento de piscina, simulador de potência, inverter x on/off', 'aquecimento de piscina, calculadora de potência em BTU/h (a Fluxa indica os modelos pelo WhatsApp), inverter x on/off', P); wr(P, s)
+s = s.replace('calculadora de potência em BTU/h com indicação de modelos', 'calculadora de potência em BTU/h (mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço)')
+s = rep(s, 'aquecimento de piscina, simulador de potência, inverter x on/off', 'aquecimento de piscina, calculadora de potência em BTU/h (mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço), inverter x on/off', P); wr(P, s)
 
 # 2. JS antigo do simulador sai do fluxa.js; evento novo conta como Lead no Meta
 P = 'assets/fluxa.js'; s = rd(P)
@@ -178,6 +178,23 @@ BLOCO = MARCA + '''
 .calc-lead p{margin:0;font-size:15.5px;color:#2E3135}
 .calc-lead .calc-lead-t{font-size:20px;font-weight:800;color:var(--mar);line-height:1.25}
 .calc-lead .btn{margin-top:6px}
+.calc-lead.calc-esp{margin-top:18px;border-color:#E9B98A;background:#FFF8F0}
+.maq-prev{position:relative;display:block;width:100%;margin:6px 0 2px;padding:0;border:0;background:none;font:inherit;cursor:pointer;text-align:left}
+.maq-prev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.maq-prev-c{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #E3DCCD;border-radius:14px;padding:10px}
+.maq-prev-img{display:grid;place-items:center;aspect-ratio:4/3;border-radius:10px;background:#F4F1EA;overflow:hidden;color:var(--mar)}
+.maq-prev-img img{width:100%;height:100%;object-fit:contain;filter:blur(10px);transform:scale(1.15)}
+.maq-prev-img img.maq-prev-gen{object-fit:cover}
+.maq-prev-img svg{width:44px;height:44px;opacity:.5;filter:blur(4px)}
+.maq-prev-txt{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+.maq-prev-sk{height:12px;border-radius:6px;background:#E6E1D6}
+.maq-prev-sk.curto{width:60%}
+.maq-prev-cap{font-size:13px;font-weight:800;color:#9A958A;letter-spacing:.04em}
+.maq-prev-selo{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--mar);color:#fff;font-size:13.5px;font-weight:800;padding:8px 14px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.maq-prev:hover .maq-prev-selo,.maq-prev:focus-visible .maq-prev-selo{background:var(--lar)}
+@media(max-width:520px){.maq-prev-grid{grid-template-columns:1fr}.maq-prev-c{flex-direction:row;align-items:center}.maq-prev-img{width:96px;flex:none}.maq-prev-c .maq-prev-txt{flex:1}}
+.calc-esp .fine{font-size:13.5px;color:#5B6066}
+@media(max-width:520px){.calc-lead.calc-esp .btn{white-space:normal;text-align:center;line-height:1.25;padding-top:12px;padding-bottom:12px}}
 .calc-nota{margin:12px 0 0;opacity:1!important;color:#5A6470}
 .calc-equipe{margin:0 0 10px;font-size:13px;font-weight:700;color:#8A4B00}
 @media(max-width:520px){.calc-lead .btn{width:100%;justify-content:center;font-size:14px;white-space:nowrap;padding-left:10px;padding-right:10px}}
