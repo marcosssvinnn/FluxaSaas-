@@ -4529,3 +4529,12 @@ saía errada, ex. OS 1280 do João Reis). `checkout_time` continua sendo gravado
 lote, agenda) e entra como responsável quando a OS fica sem técnico (salvar, concluir, criar do orçamento,
 relatório). Com 2+ técnicos nada muda. Na Fluxa: `lojas.tecs` estava vazio e `config.tecnicos` tinha os nomes da
 Fortemp; os dois viraram ["Marcos Vinicius"], e as OS sem técnico receberam "Marcos Vinicius".
+
+### /quanto-custa/ depois do Search Console (09/12/2026, `quanto-custa-dez.py`, roda por ÚLTIMO, depois de `fotos-servicos.py`)
+Página com posição 6 e 0,5% de cliques. Título: "Instalação de motobomba a partir de R$ 265, bomba de calor e filtro | Fluxa"
+(og/twitter iguais com " · Fluxa"); o R$ 265 fica colado na motobomba, não na bomba de calor (R$ 1.490). Topo: "Tabela de preços."
+no lugar do "Quanto custa?" repetido. Seção nova `#valor-total` "Quanto fica no total pra aquecer a piscina." (antes de
+`#o-que-muda`): máquina + instalação por tamanho, lida do quadro "Com capa térmica, o ano inteiro" das páginas de 20 a 60 mil
+litros (se os preços dessas páginas mudarem, rodar o script de novo). Pergunta nova no FAQ + JSON-LD. Sem CSS novo (usa `.aq-box`).
+Deploy `6b19296d38ef03a42fac61f8`. Combinado: esperar 3 a 4 semanas antes de mexer de novo, pra medir o efeito no CTR.
+Falta: preço de troca de areia e conserto de motobomba na tabela (o Marcos precisa passar os valores).
