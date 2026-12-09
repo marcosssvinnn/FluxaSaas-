@@ -799,6 +799,34 @@ Resumo da sessão 05/12: #1 (calculadora unificada), #2 (duplicados), #3 (PWA, j
 de scoping. Itens que só o Marcos testa seguem abertos: #4 áudio logado, #5 "Serviço
 feito" ponta a ponta, #6 fiscal NFS-e (.pfx + CPF tomador), #7 Opção A clique-teste.
 
+### OS executada = relatório + recibo (08/12/2026, sw v131, sem schema novo)
+
+Pedido do Marcos: a OS executada tem que valer como **relatório de serviço feito
+(diferencial)** E como **comprovante/recibo de pagamento**. Feito no documento que já
+existia (`#pdoc-relatorio-os` / `preencherRelatorioOS`), sem tabela/coluna nova:
+- **Valores e pagamento:** itens com valor do orçamento de origem (`_osItensValor`;
+  sem orçamento, serviços + total da OS), desconto, total. `ocultar_valores` esconde só
+  o preço por item — o total fica (recibo sem valor não comprova nada).
+- **Situação do pagamento** (`_osPagamentoInfo`): fonte 1 = `recebimentos` (gestor,
+  com forma e data da baixa); 2 = `orcamentos[].parcelas` do portal; 3 =
+  `valor_recebido` legado. Selo QUITADO / PARCIAL / EM ABERTO + parcelas. Vendas/técnico
+  (sem RLS em recebimentos) e sem fonte → status `desconhecido`: o documento não
+  afirma pago nem em aberto. `gerarRelatorioOS` carrega `loadRecebimentos()` antes.
+- **Recibo** (só quando há valor recebido): declaração com empresa + CNPJ
+  (`CFG.nfe_cnpj`), cliente + CNPJ/CPF da OS, valor + **por extenso** (`_valorExtenso`),
+  nº da OS, data de execução, forma/data do pagamento; "plena quitação" ou saldo em aberto.
+- **Aceite** + local/data + assinaturas do cliente (com documento) e do técnico/empresa.
+  Badge vira "Serviço Executado · Recibo" quando quitado. Datas com ano. PDF:
+  `OS-Executada_<cliente>_<n>`. Equipamento vinculado (`equipamento_id`) aparece no topo.
+- **Limites conhecidos:** no portal não há CNPJ da empresa nem forma/data do pagamento
+  (`portal_dados` não expõe — ampliar a allowlist é decisão do Marcos). Problema/serviço/
+  resultado POR equipamento (modelo do doc Infinity Coast) ainda vem da observação técnica
+  em texto livre; estruturar isso exige campo novo no modal Finalizar.
+- Verificado: `node --check`, 26 casos de valor por extenso, 7 cenários de pagamento
+  (quitado/parcial/aberto/portal/vendas/gestor sem parcela/legado) e PDF A4 renderizado
+  num harness isolado (styles.css real, sem banco) nos 3 estados. Falta o clique-teste
+  logado com uma OS real.
+
 ---
 
 ## Sessão 2026-09-04/05 — porte do Forthemp (v1) pro Fluxa: 10 recursos
@@ -4467,3 +4495,37 @@ retirada em "Parou de esquentar?", galeria com 4 fotos antes das cidades. Inser�
 confere que nenhuma foto se repete na página. Corrigido: em páginas com `main.reord` a galeria não tinha `data-o` e aparecia
 logo depois do topo no celular; agora herda o `data-o` da seção seguinte e o fundo é escolhido pela ordem do celular.
 `fluxa.css?v=1797638400`.
+### OS acompanha o orçamento (08/12/2026, sw v132)
+A OS copiava cliente/local/CNPJ/CPF do orçamento só ao ser criada: editar o orçamento depois não chegava na OS
+(caso real: orçamento #13 trocado de Condomínio Beach House pra João Reis, OS #1280 continuou com o nome antigo —
+corrigida direto no banco). Agora, ao salvar a edição de um orçamento, `_osHerdarClienteLocal` atualiza as OS
+vinculadas (`orcamento_id`, menos as canceladas) no aparelho, e `_orcEdicaoEnviarAgora` chama
+`_osHerdarClienteNoBanco` junto com o envio da edição: se falhar, a edição fica pendente e as duas vão juntas na
+próxima tentativa. Campos: `_OS_CAMPOS_DO_ORC` (cliente, cliente_id, local_servico, cnpj, cpf_cliente).
+
+### Concluir serviço leva direto ao relatório + recibo (08/12/2026, sw v133)
+Marcos ficou confuso: "Concluir serviço" abria um painel de confirmação e terminava num aviso "relatório pendente de
+revisão". Agora o painel se chama "Concluir serviço", já vem tudo como feito (só muda se algo ficou pra depois) e o
+botão "Concluir e ver o relatório" fecha a OS e abre na hora o `abrirEnvioRelatorioOS` (WhatsApp / PDF relatório +
+recibo / responsável). Essa tela é a revisão: nada é enviado sozinho, só marca enviado quando ele toca num envio.
+Saiu do painel o checkbox "mandar no WhatsApp" (a tela seguinte faz isso). "OS + Orçamento" virou "Imprimir OS +
+orçamento". Contrato mensal continua marcando o relatório como enviado na hora.
+
+### Relatório da OS vira cobrança com Pix + item repetido (08/12/2026, sw v134)
+- Cada tentativa de "Concluir" acrescentava os itens de serviço ao checklist de novo (OS 1280 saiu com o mesmo item
+  5x). `confirmarFinalizarOS` agora substitui os itens `servico:true`; o relatório também junta itens iguais.
+  OS 1280 limpa direto no banco.
+- Com saldo em aberto, o relatório mostra "Como pagar": valor, vencimento, chave Pix (`CFG.pix_chave`; sem ela, o
+  CNPJ da empresa), QR e copia e cola. Título "Serviço Executado · Cobrança". CNPJ da empresa no topo
+  (`_empresaCnpj`: `CFG.nfe_cnpj`, senão `lojas.cnpj`). Na Fluxa: `nfe_cnpj` e `pix_chave` (CNPJ) gravados no config.
+
+### Check-in opcional (08/12/2026, sw v135)
+Check-in na OS é opcional (o card diz isso). O relatório da OS só mostra Chegada → Saída e Permanência quando a OS
+tem `checkin_time`; sem check-in mostra só técnico e data (antes a "saída" era a hora em que tocaram em Concluir e
+saía errada, ex. OS 1280 do João Reis). `checkout_time` continua sendo gravado como data de conclusão (trilha/SLA).
+
+### Técnico único já escolhido (08/12/2026, sw v136)
+`_tecUnico()`: se a empresa tem um técnico só, ele já vem escolhido em todo seletor de técnico (OS, aprovação,
+lote, agenda) e entra como responsável quando a OS fica sem técnico (salvar, concluir, criar do orçamento,
+relatório). Com 2+ técnicos nada muda. Na Fluxa: `lojas.tecs` estava vazio e `config.tecnicos` tinha os nomes da
+Fortemp; os dois viraram ["Marcos Vinicius"], e as OS sem técnico receberam "Marcos Vinicius".
