@@ -319,6 +319,10 @@ function aplicarPermissoesPerfil(){
   if(typeof _fluxaAtualizarBadgeNotif==='function'){
     try{ _fluxaAtualizarBadgeNotif(); }catch(e){ console.warn('[notif-badge]', e?.message||e); }
   }
+  // ── Modo privacidade (olhinho): restaura o estado do aparelho e reaplica ──
+  if(typeof privAplicar==='function'){
+    try{ privAplicar(); }catch(e){ console.warn('[priv]', e?.message||e); }
+  }
 }
 
 // Atualiza badge de usuário no header
@@ -2475,6 +2479,159 @@ function toggleGear(){
   if(abrir && typeof closeNotificacoes==='function') closeNotificacoes();
   m.style.display=abrir?'block':'none';
 }
+
+// ──────────────────────────────────────────────────
+//  MODO PRIVACIDADE ("olhinho") — oculta valores e dados sensíveis na TELA
+//  para foto/vídeo. 100% client-side, não muda nada no banco. Preferência do
+//  APARELHO (localStorage cru, global — não namespaced por empresa).
+//
+//  Mecanismo: ao ligar, varre os text nodes visíveis (TreeWalker a partir de
+//  #main-content), envolve os trechos sensíveis num <span class="priv-mask">,
+//  e o CSS (body.priv-on .priv-mask{filter:blur}) embaça. Desligar = só tira a
+//  classe do body (instantâneo); os spans que sobram são inertes e somem no
+//  próximo redesenho. Um MutationObserver reaplica quando a tela redesenha.
+//
+//  O que oculta (decisão do Marcos — "tudo sensível"):
+//   - por PADRÃO: R$, telefone, CNPJ, CPF  (têm formato → regex)
+//   - por LISTA de clientes carregada: nome e endereço (não têm formato)
+// ──────────────────────────────────────────────────
+const LS_PRIV='fluxa_priv_tela';
+let _privObserver=null, _privScanTimer=null, _privScanning=false;
+
+function privAtivo(){ try{ return localStorage.getItem(LS_PRIV)==='1'; }catch(e){ return false; } }
+
+// Padrões com formato próprio (ordem importa p/ merge; CNPJ antes de CPF).
+const _PRIV_REGEXES=[
+  /R\$\s?\d[\d.]*(?:,\d{1,2})?/g,                         // R$ 1.234,56
+  /\b\d{2}\.?\d{3}\.?\d{3}\/\d{4}-?\d{2}\b/g,             // CNPJ
+  /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g,                       // CPF formatado
+  /\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g              // telefone BR (fixo/cel)
+];
+
+// Monta um regex único com os literais sensíveis (nome/endereço) dos clientes
+// em memória. Escapa metacaracteres; ignora literais curtos (<3) p/ não casar
+// lixo. Reconstruído a cada varredura (cliente novo entra sozinho).
+function _privLiteraisRegex(){
+  let lits=[];
+  try{
+    const cs=(typeof lsCliLer==='function'?lsCliLer():[])||[];
+    cs.forEach(c=>{
+      if(c && c.nome && (''+c.nome).trim().length>=3) lits.push((''+c.nome).trim());
+      if(c && c.endereco && (''+c.endereco).trim().length>=4) lits.push((''+c.endereco).trim());
+    });
+  }catch(e){ console.warn('[priv:literais]', e?.message||e); }
+  if(!lits.length) return null;
+  // únicos, maiores primeiro (casa o endereço inteiro antes de um pedaço).
+  lits=[...new Set(lits)].sort((a,b)=>b.length-a.length).slice(0,800);
+  const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  try{ return new RegExp(lits.map(esc).join('|'),'gi'); }
+  catch(e){ console.warn('[priv:regex]', e?.message||e); return null; }
+}
+
+// Núcleo PURO (testável): devolve os intervalos [ini,fim) a mascarar num texto.
+function _privRanges(txt, litRe){
+  if(!txt) return [];
+  const ranges=[];
+  const push=re=>{ if(!re) return; re.lastIndex=0; let m; while((m=re.exec(txt))){ if(m[0]) ranges.push([m.index, m.index+m[0].length]); if(m.index===re.lastIndex) re.lastIndex++; } };
+  _PRIV_REGEXES.forEach(push);
+  push(litRe);
+  if(!ranges.length) return [];
+  // merge de sobreposições/adjacências
+  ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const out=[ranges[0].slice()];
+  for(let i=1;i<ranges.length;i++){
+    const r=ranges[i], last=out[out.length-1];
+    if(r[0]<=last[1]) last[1]=Math.max(last[1], r[1]);
+    else out.push(r.slice());
+  }
+  return out;
+}
+
+// Substitui um text node pelos pedaços, com os trechos sensíveis em <span.priv-mask>.
+function _privMascararNode(node, litRe){
+  const txt=node.nodeValue;
+  const ranges=_privRanges(txt, litRe);
+  if(!ranges.length) return false;
+  const frag=document.createDocumentFragment();
+  let pos=0;
+  ranges.forEach(([ini,fim])=>{
+    if(ini>pos) frag.appendChild(document.createTextNode(txt.slice(pos,ini)));
+    const sp=document.createElement('span');
+    sp.className='priv-mask';
+    sp.textContent=txt.slice(ini,fim);
+    frag.appendChild(sp);
+    pos=fim;
+  });
+  if(pos<txt.length) frag.appendChild(document.createTextNode(txt.slice(pos)));
+  node.parentNode.replaceChild(frag, node);
+  return true;
+}
+
+// Não mascarar dentro destes (inputs, templates de PDF, o próprio botão, etc.)
+function _privPular(el){
+  if(!el) return true;
+  const tag=el.nodeName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='SCRIPT'||tag==='STYLE'||tag==='CANVAS'||tag==='OPTION') return true;
+  if(el.isContentEditable) return true;
+  if(el.closest && el.closest('.pdoc, .priv-skip')) return true;
+  return false;
+}
+
+function _privVarrer(root){
+  if(_privScanning) return;
+  _privScanning=true;
+  try{
+    const litRe=_privLiteraisRegex();
+    // body (não só #main-content): modais são anexados ao body (histórico do
+    // cliente, detalhe de orçamento, assinatura) e também têm dado sensível.
+    (root&&root.length?root:[root||document.body]).forEach(r=>{
+      if(!r || r.nodeType!==1) return;
+      const walker=document.createTreeWalker(r, NodeFilter.SHOW_TEXT, {
+        acceptNode(n){
+          if(!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          if(n.parentNode && (n.parentNode.classList&&n.parentNode.classList.contains('priv-mask'))) return NodeFilter.FILTER_REJECT;
+          if(_privPular(n.parentElement)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const alvos=[]; let n; while((n=walker.nextNode())) alvos.push(n);
+      alvos.forEach(nd=>{ try{ _privMascararNode(nd, litRe); }catch(e){} });
+    });
+  }catch(e){ console.warn('[priv:varrer]', e?.message||e); }
+  _privScanning=false;
+}
+
+function _privAgendarVarredura(){
+  clearTimeout(_privScanTimer);
+  _privScanTimer=setTimeout(()=>{ if(privAtivo()) _privVarrer(); }, 200);
+}
+
+function privAplicar(){
+  const on=privAtivo();
+  const btn=document.getElementById('priv-toggle');
+  if(btn){ btn.textContent=on?'🙈':'👁️'; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on?'true':'false'); }
+  if(on){
+    document.body.classList.add('priv-on');
+    _privVarrer();
+    const alvo=document.body;
+    if(alvo && !_privObserver && typeof MutationObserver!=='undefined'){
+      _privObserver=new MutationObserver(muts=>{ if(_privScanning) return; _privAgendarVarredura(); });
+      _privObserver.observe(alvo, {childList:true, subtree:true, characterData:true});
+    }
+  } else {
+    document.body.classList.remove('priv-on');
+    if(_privObserver){ _privObserver.disconnect(); _privObserver=null; }
+    clearTimeout(_privScanTimer);
+  }
+}
+
+function privToggle(){
+  const novo=!privAtivo();
+  try{ localStorage.setItem(LS_PRIV, novo?'1':'0'); }catch(e){}
+  privAplicar();
+  if(typeof toast==='function') toast(novo?'🙈 Modo privacidade ligado — valores ocultos':'👁️ Modo privacidade desligado');
+}
+
 function closeGear(){ document.getElementById('gear-menu').style.display='none'; }
 // Fechar gear ao clicar fora
 document.addEventListener('click',e=>{ if(!e.target.closest('.gear-wrap')) closeGear(); });
