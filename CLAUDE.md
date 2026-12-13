@@ -766,6 +766,35 @@ na Fluxa `1b2b5a31-…`; default off = portal das outras empresas inalterado).
   visual logado:** o cliente-piloto da Fluxa no portal tem 0 OS/agenda/equipamento hoje,
   então as seções aparecem vazias até haver dado real; a estrutura/segurança está validada.
 
+### Modo privacidade — "olhinho" oculta dados sensíveis na tela p/ foto/vídeo (13/12, sw v131)
+
+Pedido do Marcos: um olhinho (igual banco) que oculta os valores da tela quando ele vai
+filmar/fotografar o sistema. Decisão dele: ocultar **tudo sensível** (R$ + nome/telefone
+de cliente + CNPJ/CPF + endereço). 100% client-side, **não muda nada no banco**.
+
+- **Botão `#priv-toggle`** no header (`.hdr-right`, antes do 🔄; emoji 👁️↔🙈). Preferência
+  do APARELHO (localStorage cru `fluxa_priv_tela`, global — não namespaced). Restaurado em
+  `aplicarPermissoesPerfil` (login/reload/troca de loja).
+- **Mecanismo (`priv*` em app.js, logo após `toggleGear`):** ao ligar, `_privVarrer()`
+  faz um TreeWalker a partir de `document.body` (não só `#main-content` — modais são
+  anexados ao body) e envolve os trechos sensíveis em `<span class="priv-mask">`; o CSS
+  `body.priv-on .priv-mask{filter:blur(.42em)}` embaça. **Desligar = só tira `body.priv-on`
+  (instantâneo);** os spans que sobram são inertes e somem no próximo redesenho. Um
+  `MutationObserver` (debounce 200ms, só quando ligado, com guarda `_privScanning` anti-loop
+  — idempotente porque re-scan ignora o que já está em `.priv-mask`) reaplica a cada render.
+- **O que casa:** R$/CNPJ/CPF/telefone por **regex** (`_PRIV_REGEXES`); nome e endereço
+  (sem formato) pela **lista de clientes em memória** (`lsCliLer()` → regex de literais,
+  reconstruído a cada varredura, cliente novo entra sozinho). Núcleo puro `_privRanges`
+  (merge de sobreposições) testado em node (15 casos: R$ com milhar, CNPJ/CPF/telefone,
+  nome+endereço por literal, case-insensitive, texto limpo intacto, litRe nulo).
+- **Exclusões (`_privPular`):** INPUT/TEXTAREA/SELECT/SCRIPT/STYLE/CANVAS/OPTION,
+  `[contenteditable]`, `.pdoc` (templates de PDF) e `.priv-skip` (o próprio botão).
+  `pointer-events:none` no span deixa o clique passar pro botão embaixo.
+- **Ainda sem clique-teste visual** (sem login/servidor local nesta sessão): lógica
+  testada + sintaxe. Possível custo: com muitos clientes + tela movimentada, o re-scan do
+  body a cada 200ms pode dar leve jank enquanto LIGADO (só durante a filmagem). Se incomodar,
+  cachear o regex de literais / escopar o observer resolve.
+
 ---
 
 #### (histórico) Antes de implementar, #9 estava pendente de scoping pelos dois riscos:
