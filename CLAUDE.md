@@ -4538,3 +4538,30 @@ no lugar do "Quanto custa?" repetido. Seção nova `#valor-total` "Quanto fica n
 litros (se os preços dessas páginas mudarem, rodar o script de novo). Pergunta nova no FAQ + JSON-LD. Sem CSS novo (usa `.aq-box`).
 Deploy `6b19296d38ef03a42fac61f8`. Combinado: esperar 3 a 4 semanas antes de mexer de novo, pra medir o efeito no CTR.
 Falta: preço de troca de areia e conserto de motobomba na tabela (o Marcos precisa passar os valores).
+
+### ⚠️ Site agora vive no repositório `fluxa-base` (13–17/12/2026)
+**A fonte do site no ar é `marcosssvinnn/fluxa-base`, branch `main`, pasta `03_site/site_no_ar/`** (revisões 6 e 7 de
+layout foram feitas lá). A pasta `site-fluxa/` deste repo e os scripts de `docs/site-cidades/` ficaram DESATUALIZADOS:
+**não publicar `site-fluxa/` nem rodar a cadeia de scripts por cima do site**, senão volta o layout antigo.
+- Na sessão: `add_repo` de `marcosssvinnn/fluxa-base` + `git clone --depth 1`. A `main` está em `e88f9f2` (= site no ar
+  em 17/12); as branches antigas (`claude/project-thread-gzxr0e`, `correcao-quanto-custa`, `revisao-6-layout-site`) foram
+  apagadas pelo Marcos. O proxy da sessão NÃO deixa apagar branch nesse repo (403 no git e na API).
+- **Como publicar sem token do Netlify:** `deploy-site` do conector Netlify dá um proxy que só aceita a publicação da pasta
+  inteira (`npx -y @netlify/mcp@latest --site-id … --proxy-path …`, com `NODE_USE_ENV_PROXY=1`); a API de envio de
+  arquivo por arquivo dá 403 por esse proxy. Então: copiar `03_site/site_no_ar` pra uma pasta temporária, apagar
+  `.netlify/` (o CLI cria um `state.json` lá), publicar, e depois comparar arquivo por arquivo com o site no ar.
+  Antes de publicar, conferir que a pasta tem tudo o que está no ar (as 38 URLs do sitemap, fotos, calculadora,
+  catálogos, `netlify.toml`). Redirecionamentos e cabeçalhos ficam SÓ no `netlify.toml` (5 regras de redirecionamento +
+  2 de cabeçalho; não há `_redirects`/`_headers`).
+- **Publicações:** `6b1e999f` (13/12: foto do topo do /quanto-custa/ = hidráulica, fundo do trocador = `agua_hero.webp`),
+  `6b225987` (16/12: areia "de 14 kg a 240 kg", o Sodramar FM-75E sai da conta por ser filtro comercial — linha continua
+  na tabela), `6b225a84` (16/12: voltaram `/privacidade` (`privacidade.html`), `/indicacao/` e a chave do IndexNow
+  `18bd3cef23b0d5bab15871825f97e08f.txt`, que tinham sumido no deploy da revisão 7; privacidade sem a frase "não coletamos
+  nome/telefone" que contradizia a calculadora; aviso de cookies do celular "A gente usa cookies." nas 39 páginas).
+- **IndexNow:** `api.indexnow.org` liberado na rede do ambiente. Avisar com POST em `https://api.indexnow.org/indexnow`
+  (`host`, `key`, `keyLocation`, `urlList`); 200 = aceito. Não avisar `/indicacao/` (noindex). O Google não usa IndexNow:
+  pedir indexação no Search Console é com o Marcos/outro agente (esta sessão não tem acesso ao Search Console da Fluxa).
+- **Ainda falta:** pôr no /quanto-custa/ os preços que o Marcos passou — troca de areia do filtro a partir de R$ 250
+  (filtros menores; depende do tamanho) e conserto de motobomba a partir de R$ 350 — e alinhar as páginas que dizem
+  "sob orçamento" (conserto-de-bomba-de-piscina, troca-de-areia-do-filtro, areia-para-filtro-de-piscina). Fazer no
+  `fluxa-base`.
