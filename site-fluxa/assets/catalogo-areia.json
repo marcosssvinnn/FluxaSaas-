@@ -1,0 +1,332 @@
+{
+ "marcas": {
+  "Dancor": {
+   "tipo": "O manual não informa a granulometria e recomenda usar a areia fornecida pela Dancor.",
+   "fonte": "https://dancor.com.br/wp-content/uploads/2026/06/filtro-dfr_manual.pdf",
+   "horas": [
+    6,
+    8,
+    10,
+    12
+   ]
+  },
+  "Sodramar": {
+   "tipo": "Areia de 0,5 a 0,8 mm, com cascalho de 1 a 2 mm até cobrir as crepinas.",
+   "fonte": "Ficha de revenda da Sodramar (o manual não foi encontrado)."
+  },
+  "Nautilus": {
+   "tipo": "O fabricante não informa a granulometria. Alguns modelos aceitam zeólita no lugar da areia.",
+   "fonte": "Página de cada modelo em nautilusbr.com",
+   "horas": [
+    6,
+    8,
+    10
+   ]
+  }
+ },
+ "filtros": [
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-11",
+   "vazao": 2.2,
+   "areiaKg": 14,
+   "cap": [
+    13.2,
+    17.6,
+    22.0,
+    26.4
+   ],
+   "cap8": 17.6,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-12",
+   "vazao": 2.7,
+   "areiaKg": 28,
+   "cap": [
+    16.2,
+    21.6,
+    27.0,
+    32.4
+   ],
+   "cap8": 21.6,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-12-4",
+   "vazao": 3.8,
+   "areiaKg": 28,
+   "cap": [
+    22.8,
+    30.4,
+    38.0,
+    45.6
+   ],
+   "cap8": 30.4,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-15",
+   "vazao": 4.0,
+   "areiaKg": 45,
+   "cap": [
+    24,
+    32,
+    40,
+    48
+   ],
+   "cap8": 32,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-15-7",
+   "vazao": 7.0,
+   "areiaKg": 45,
+   "cap": [
+    42,
+    56,
+    70,
+    84
+   ],
+   "cap8": 56,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-19",
+   "vazao": 7.0,
+   "areiaKg": 100,
+   "cap": [
+    42,
+    56,
+    70,
+    84
+   ],
+   "cap8": 56,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-19-10",
+   "vazao": 9.8,
+   "areiaKg": 100,
+   "cap": [
+    58.8,
+    78.4,
+    98,
+    117.6
+   ],
+   "cap8": 78.4,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-22",
+   "vazao": 10.0,
+   "areiaKg": 140,
+   "cap": [
+    58.8,
+    78.4,
+    98,
+    117.6
+   ],
+   "cap8": 78.4,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-24",
+   "vazao": 11.0,
+   "areiaKg": 160,
+   "cap": [
+    66,
+    88,
+    110,
+    132
+   ],
+   "cap8": 88,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Dancor",
+   "modelo": "DFR-30",
+   "vazao": 16.9,
+   "areiaKg": 240,
+   "cap": [
+    101.4,
+    135.2,
+    169,
+    202.8
+   ],
+   "cap8": 135.2,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "FM-36",
+   "vazao": 5,
+   "areiaKg": 40,
+   "cap": null,
+   "cap8": null,
+   "piscinaL": 40000,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "FM-40",
+   "vazao": 6.2,
+   "areiaKg": 65,
+   "cap": null,
+   "cap8": null,
+   "piscinaL": 50000,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "FM-50",
+   "vazao": 9.8,
+   "areiaKg": 125,
+   "cap": null,
+   "cap8": null,
+   "piscinaL": 78000,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "FM-60",
+   "vazao": 14.1,
+   "areiaKg": 200,
+   "cap": null,
+   "cap8": null,
+   "piscinaL": 113000,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Sodramar",
+   "modelo": "FM-75E",
+   "vazao": 22,
+   "areiaKg": 300,
+   "cap": null,
+   "cap8": 176,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "F300P",
+   "vazao": 2.0,
+   "areiaKg": 16,
+   "cap": [
+    12,
+    16,
+    20
+   ],
+   "cap8": 16,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "F280P",
+   "vazao": 2.4,
+   "areiaKg": 25,
+   "cap": [
+    14,
+    19,
+    24
+   ],
+   "cap8": 19,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "F350P",
+   "vazao": 3.6,
+   "areiaKg": 45,
+   "cap": [
+    22,
+    29,
+    36
+   ],
+   "cap8": 29,
+   "piscinaL": null,
+   "zeoliaKg": null
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "F450P",
+   "vazao": 6.5,
+   "areiaKg": 75,
+   "cap": [
+    39,
+    52,
+    65
+   ],
+   "cap8": 52,
+   "piscinaL": null,
+   "zeoliaKg": 50
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "F550P",
+   "vazao": 9.5,
+   "areiaKg": 125,
+   "cap": [
+    57,
+    76,
+    95
+   ],
+   "cap8": 76,
+   "piscinaL": null,
+   "zeoliaKg": 75
+  },
+  {
+   "marca": "Nautilus",
+   "modelo": "F650P",
+   "vazao": 12.5,
+   "areiaKg": 175,
+   "cap": [
+    75,
+    100,
+    125
+   ],
+   "cap8": 100,
+   "piscinaL": null,
+   "zeoliaKg": 125
+  }
+ ],
+ "saco": {
+  "kg": 25,
+  "produtos": [
+   {
+    "marca": "Jacuzzi",
+    "modelo": "Areia para filtro 25 kg",
+    "link": "https://meli.la/1g5Gd6j",
+    "precoVisto": 65,
+    "precoData": "dez/2026"
+   },
+   {
+    "marca": "Nautilus",
+    "modelo": "Areia especial 25 kg",
+    "link": null,
+    "precoVisto": 55,
+    "precoData": "dez/2026"
+   }
+  ]
+ }
+}
