@@ -4587,3 +4587,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
 - Fotos reais de bomba de calor (20/12, deploy `6b286241`, `r11_fotos_bomba.py`): seção `#instalacoes-bomba` (fundo areia,
   4 cards `.x-port.x-4`: Rheem, Tholz, Fromtherm, Komeco) antes de "Serviços feitos" no trocador e no instalador. Cidades (deploy `6b286375`): Rheem Itajaí,
   Tholz Jaraguá do Sul, Fromtherm Itapema, Komeco Balneário Camboriú.
+- **Registro próprio de eventos do site (20/12, `setup-v2-delta63.sql` APLICADO, deploy `6b28665c`):** tabela `site_eventos`
+  (só gestor/master lê) + RPC anon `registrar_evento_site` (lista fechada de eventos, flag `eventos_site` só na Fluxa,
+  limite 30/aba em 10 min e 3000/h) + view `vw_site_eventos_dia`. O `fluxa.js` manda `pagina_vista` e os cliques de contato
+  (WhatsApp, telefone, Mercado Livre, calculadora, seletores) sem cookie nem dado pessoal; não conta `?interno=1` nem fora do
+  domínio. Serve de reserva porque o GA4 da Fluxa (G-HDZHPWEKEK) NÃO está no Supermetrics/Windsor desta conta (só Forthemp).
+  Consulta: `select dia, evento, pagina, sum(total) from vw_site_eventos_dia group by 1,2,3 order by 1 desc`.
+  Achado: desde 10/12 a calculadora mostra as máquinas sem cadastro, então `leads_site` quase não enche (0 lead real).
