@@ -4585,4 +4585,5 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   quem atende → instalações recentes → avaliações → vídeo → já tem o equipamento → como funciona → preços → dúvidas → CTA.
   No celular as 3 entradas ficam abaixo da foto (sem sobrepor); no computador continuam sobre a foto.
 - Fotos reais de bomba de calor (20/12, deploy `6b286241`, `r11_fotos_bomba.py`): seção `#instalacoes-bomba` (fundo areia,
-  4 cards `.x-port.x-4`: Rheem, Tholz, Fromtherm, Komeco) antes de "Serviços feitos" no trocador e no instalador. Sem cidade.
+  4 cards `.x-port.x-4`: Rheem, Tholz, Fromtherm, Komeco) antes de "Serviços feitos" no trocador e no instalador. Cidades (deploy `6b286375`): Rheem Itajaí,
+  Tholz Jaraguá do Sul, Fromtherm Itapema, Komeco Balneário Camboriú.
