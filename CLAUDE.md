@@ -4578,5 +4578,6 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
 - Vídeos: lugares prontos (`data-video="nome.mp4"`, foto atual de capa); só tocam com `data-src`. Enquanto não há
   vídeo: título "Serviços feitos pela Fluxa", sem play nem etiqueta "Foto" (voltar ao chegar os vídeos).
 - Preços novos: troca de areia a partir de R$ 250, conserto de motobomba a partir de R$ 350.
-- Ainda esperando dado do Marcos: 3 avaliações reais do Google (bloco comentado na home) e vídeos/antes e depois
-  dos outros serviços.
+- Avaliações do Google na home (20/12, deploy `6b285d81`): Yago A., Solange A. · Itapema e Gabriel B., texto exato
+  do Perfil (5,0 · 12 avaliações). Sem schema de avaliação (Google não aceita avaliação da própria empresa no site).
+  Estrelas usam `.x-estr` (`.x-st` é o passo do "Como funciona"). Ainda esperando: vídeos/antes e depois dos outros serviços.
