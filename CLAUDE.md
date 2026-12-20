@@ -4565,3 +4565,18 @@ layout foram feitas lá). A pasta `site-fluxa/` deste repo e os scripts de `docs
   (filtros menores; depende do tamanho) e conserto de motobomba a partir de R$ 350 — e alinhar as páginas que dizem
   "sob orçamento" (conserto-de-bomba-de-piscina, troca-de-areia-do-filtro, areia-para-filtro-de-piscina). Fazer no
   `fluxa-base`.
+
+### Revisões 6, 7 e 8 do site (20/12/2026) — visual novo no `fluxa-base`
+Feitas no `fluxa-base` (main `5dce177`, deploy `6b285a23`). Scripts em `03_site/ferramentas/`, nesta ordem:
+`r7_material.py` (tira menções a material de instalação) → `r6_home.py` (home) → `r7_paginas.py` (37 páginas
+internas; pula página que já tem `v2` no body, então pra refazer é preciso voltar o HTML antigo) → `r9_extras.py`
+→ `r678.py <pasta> <versão>` (cola `r678.css` no fim do `fluxa.css` entre marcadores, sobe `?v=` e põe `v2.js`).
+`r7_checa.py <antiga> <nova>` compara o texto das páginas pra achar conteúdo perdido.
+- Camada nova = `body.v2` + classes `x-*`. Regras antigas de celular usam `!important`; sobrescrever no bloco
+  `@media(max-width:700px)` do fim do `r678.css`.
+- ⚠️ Regex com `.*?` e `re.S` atravessa seções: já cortou 8 seções do instalador. Use `(?:(?!</li>).)*?`.
+- Vídeos: lugares prontos (`data-video="nome.mp4"`, foto atual de capa); só tocam com `data-src`. Enquanto não há
+  vídeo: título "Serviços feitos pela Fluxa", sem play nem etiqueta "Foto" (voltar ao chegar os vídeos).
+- Preços novos: troca de areia a partir de R$ 250, conserto de motobomba a partir de R$ 350.
+- Ainda esperando dado do Marcos: 3 avaliações reais do Google (bloco comentado na home) e vídeos/antes e depois
+  dos outros serviços.
