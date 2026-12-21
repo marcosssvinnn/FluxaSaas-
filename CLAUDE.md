@@ -4659,3 +4659,11 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   rodada em `site_busca_sync` (mensagem explica o que falta). Rodar na mão: `select gsc_sincronizar(null, 480)` (até 16
   meses); cron diário `search_console` puxa os últimos 5 dias. Testado: header errado = 401; sem a chave = 503 + mensagem.
   Falta: criar a conta de serviço no Google, dar acesso "Restrito" a ela no Search Console e salvar o JSON no segredo.
+- **Search Console: chave ligada (21/12/2026).** Conta de serviço `fluxa-search-console@fluxa-dados.iam.gserviceaccount.com`
+  (projeto Google Cloud `fluxa-dados`), JSON salvo no segredo `GOOGLE_SA_FLUXA`. A edge `search-console` (fonte agora em
+  `supabase/functions/search-console/index.ts`, v3) aceita a chave colada de vários jeitos (`lerChave`). Google já aceita a
+  chave; falta só adicionar a conta de serviço como usuária (Restrito) da propriedade `fluxapiscinas.com.br` — o Search Console
+  dava "e-mail não encontrado" (falha do Google com conta de serviço nova; tentar de novo). O cron `search_console` puxa 480
+  dias enquanto `site_busca` estiver vazia e 5 dias depois, então o histórico entra sozinho no 1º dia com acesso.
+- **Regra do Marcos (21/12/2026): mudanças no Supabase (migração, função, edge function, cron) o Claude aplica sozinho, sem
+  pedir autorização.** Continua valendo testar e conferir o resultado depois.
