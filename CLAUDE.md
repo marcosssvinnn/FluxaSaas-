@@ -4647,8 +4647,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   visível (`quandoVisivel`), pra cortar as sessões "gêmeas" de 1 s de pré-carregamento. Home: "Quem atende" com o texto
   do Marcos (1ª pessoa) e conserto do grid de "Quem atende" e do vídeo (uma regra antiga `main .sec>.wrap{display:block!important}`
   desmontava; especificidade maior em r678.css). Medir de novo em 1–2 semanas (Clarity + `site_eventos`).
-- **Números do site no Painel (21/12/2026, sw v137):** cartão "Site · últimos 7 dias" (`#painel-site-card`, `renderPainelSite`)
+- **Números do site no Painel (21/12/2026, sw v138):** cartão "Site · últimos 7 dias" (`#painel-site-card`, `renderPainelSite`)
   lê `vw_site_eventos_dia` (só gestor + flag `eventos_site`): visitas, contatos (whatsapp_click + phone_click +
   calculadora_whatsapp + caso especial + simulador) com taxa, calculadora/seletor, Mercado Livre, origem e as 5 páginas
   que mais trazem contato, comparando com os 7 dias anteriores. "Visitas" soma sessões por página/dia (a mesma pessoa em
-  2 páginas conta 2). Nomes das páginas em `_SITE_PAG_NOME`. Na `dev`, ainda não promovido pra `main`.
+  2 páginas conta 2). Nomes das páginas em `_SITE_PAG_NOME`. Publicado na `main` em 21/12.
