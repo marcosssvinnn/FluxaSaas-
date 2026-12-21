@@ -4605,3 +4605,16 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   network secret (o proxy injeta; não pôr cabeçalho). `GET https://www.clarity.ms/export-data/api/v1/project-live-insights?numOfDays=1..3&dimension1=URL|Device|Channel|Source&dimension2=…`.
   Limite: 10 chamadas/dia, só os últimos 1 a 3 dias, sem gravações nem mapa (isso só no painel). 1ª leitura (19–21/12):
   celular rola em média 23%; /areia… celular: 10% de rolagem e ~1 s ativo; /trocador-de-calor/ celular ~17%.
+- **Conversão pelo Clarity (21/12, deploy `6b28e856`, fluxa-base main `437a5a3`, `?v=1798771200`):** análise de 30 dias
+  (173 sessões de celular, 22 gravações) feita por outro agente no painel do Clarity. Scripts novos em `03_site/ferramentas/`:
+  `r12_conversao.py` (faixa `.x-conf` no topo: ★ 5,0 no Google · 90 dias de garantia · preço "a partir de" da página;
+  WhatsApp antes do Mercado Livre na calculadora e nos seletores, ML virou link `.maq-ml-link`; "Quero que instale" aparece
+  sem cidade, menos "Fora de SC"; títulos de areia e liga-e-desliga) e `r13_meio.py` (chamada `.x-meio` pro WhatsApp no
+  meio do quanto-custa, da areia e das 13 cidades; dica e linhas tocáveis na tabela de areia). Rodar depois do r11 e antes
+  do `r678.py`. **Maior achado:** o `v2.js` escondia a barra fixa do WhatsApp enquanto o aviso de cookies estava na tela
+  (só 4 de 173 tocaram em "Aceitar"), ou seja, quase ninguém via a barra. Agora a barra fica sempre e o aviso sobe pra cima
+  dela (`body.cbar-on`); o "Ok" do aviso é branco. Calculadora: "Calcular" sem cidade marca o campo (`.cw-falta`) e rola
+  até ele. Seletor de areia calcula ao escolher o modelo. `fluxa.js` só inicia Clarity e `pagina_vista` com a página
+  visível (`quandoVisivel`), pra cortar as sessões "gêmeas" de 1 s de pré-carregamento. Home: "Quem atende" com o texto
+  do Marcos (1ª pessoa) e conserto do grid de "Quem atende" e do vídeo (uma regra antiga `main .sec>.wrap{display:block!important}`
+  desmontava; especificidade maior em r678.css). Medir de novo em 1–2 semanas (Clarity + `site_eventos`).
