@@ -2366,6 +2366,7 @@ function go(p){
     setTimeout(renderOnboarding,180);
     setTimeout(renderPainelCRM,250);
     setTimeout(renderPainelCaixa,260);
+    setTimeout(renderPainelSite,280);
     setTimeout(renderPainelFilaHoje,250); // task #45 — junta funil+estoque; roda de novo abaixo se a cadência ligar depois
     setTimeout(_notifAtualizarBadge,300); // sino reflete os mesmos alertas, alcançáveis de qualquer tela
     // Cadência de recompra — atrás de flag (ver comentário em renderPainelCadencia).
@@ -9183,6 +9184,50 @@ function renderPainelParceiros(){
     <div class="pf-linha"><span class="pf-lbl">Aprovadas (desde ${esc(_cxMesNome(_cxInicio()).toLowerCase())})</span><span class="pf-val">${aprov.length} · ${brl(aprov.reduce((a,o)=>a+(+o.total||0),0))}</span></div>
     <div class="pf-linha"><span class="pf-lbl">Bonificação a pagar</span><span class="pf-val" style="${aPagar.length?'color:var(--warn)':''}">${brl(aPagar.reduce((a,x)=>a+x.v,0))}</span></div>
     ${Object.keys(porParc).map(n=>`<div class="pf-linha"><span class="pf-lbl" style="padding-left:10px">${esc(n)}</span><span class="pf-val">${brl(porParc[n])}</span></div>`).join('')}`;
+}
+// Painel: números do site (tabela site_eventos, gravada pelo fluxa.js do site).
+// Últimos 7 dias × 7 anteriores. Só gestor e só com a flag eventos_site.
+const _SITE_PAG_NOME={home:'Início',bc:'Bomba de calor',trocador:'Trocador de calor',bomba:'Motobomba e filtro','cloro-led':'Cloro e LED',sauna:'Sauna',instalador:'Instalador de bomba de calor',calculadora:'Calculadora','quanto-custa':'Quanto custa',parceiros:'Parceiros',indicacao:'Indicação (link enviado)','areia-para-filtro-de-piscina':'Areia do filtro','troca-de-areia-do-filtro':'Troca de areia','motor-de-piscina-queimou':'Motor queimou','bomba-de-calor-nao-esquenta':'Bomba de calor não esquenta','bomba-de-calor-liga-e-desliga':'Liga e desliga','codigo-de-erro-bomba-de-calor':'Código de erro','conserto-de-bomba-de-piscina':'Conserto de motobomba','melhor-trocador-de-calor-para-piscina':'Qual aquecedor comprar','balneario-picarras':'Piçarras','governador-celso-ramos':'Gov. Celso Ramos',itajai:'Itajaí',camboriu:'Camboriú',automacao:'Automação'};
+function _sitePagNome(k){ k=String(k||''); if(_SITE_PAG_NOME[k]) return _SITE_PAG_NOME[k]; const m=k.match(/^aquecedor-para-piscina-(\d+)-mil-litros$/); if(m) return 'Aquecedor '+m[1]+' mil litros'; const t=k.replace(/-/g,' '); return t.charAt(0).toUpperCase()+t.slice(1); }
+const _SITE_CONTATO=['whatsapp_click','phone_click','calculadora_whatsapp','calculadora_caso_especial_whatsapp','simulador_whatsapp'];
+let _painelSiteTentou=0;
+async function renderPainelSite(){
+  const el=document.getElementById('painel-site-card'); if(!el) return;
+  if(!eGestor()||!flagAtiva('eventos_site')){ el.style.display='none'; return; }
+  if(!(dbOk&&db)){ if(_painelSiteTentou++<3) setTimeout(renderPainelSite,3000); return; }
+  _painelSiteTentou=0;
+  const hoje=_hojeLocal(), ini7=_gestaoDataOffset(-6), ini14=_gestaoDataOffset(-13);
+  let rows=[];
+  try{
+    const {data,error}=await db.from('vw_site_eventos_dia').select('dia,evento,pagina,origem,total,visitas').eq('empresa_id',EMPRESA_ID).gte('dia',ini14).limit(5000);
+    if(error) throw error; rows=data||[];
+  }catch(e){ console.warn('[painelSite]', e?.message||e); el.style.display='none'; return; }
+  const cur=rows.filter(r=>r.dia>=ini7&&r.dia<=hoje), ant=rows.filter(r=>r.dia<ini7);
+  const visitas=l=>l.filter(r=>r.evento==='pagina_vista').reduce((a,r)=>a+(+r.visitas||0),0);
+  const vistas=l=>l.filter(r=>r.evento==='pagina_vista').reduce((a,r)=>a+(+r.total||0),0);
+  const contatos=l=>l.filter(r=>_SITE_CONTATO.includes(r.evento)).reduce((a,r)=>a+(+r.total||0),0);
+  const ml=l=>l.filter(r=>/mercadolivre$/.test(r.evento)).reduce((a,r)=>a+(+r.total||0),0);
+  const calc=l=>l.filter(r=>r.evento==='calculadora_calculou'||r.evento==='seletor_usado').reduce((a,r)=>a+(+r.total||0),0);
+  const v=visitas(cur), va=visitas(ant), c=contatos(cur), ca=contatos(ant);
+  const taxa=v?Math.round(c/v*1000)/10:0;
+  const comp=(a,b)=>!b?(a?'novo':''):(a===b?'igual à semana anterior':(a>b?'↑ ':'↓ ')+Math.abs(Math.round((a-b)/b*100))+'% vs semana anterior');
+  el.style.display='';
+  const hdr=`<div class="painel-bloco-hdr"><span class="painel-bloco-tit">Site · últimos 7 dias</span><a class="painel-bloco-link" href="https://www.fluxapiscinas.com.br/?interno=1" target="_blank" rel="noopener">Abrir site →</a></div>`;
+  if(!rows.length){ el.innerHTML=hdr+'<div class="painel-vazio">Ainda sem visitas registradas. A contagem começou em 20/12.</div>'; return; }
+  const porPag={}; cur.forEach(r=>{ const k=r.pagina||'?'; const o=porPag[k]||(porPag[k]={v:0,c:0}); if(r.evento==='pagina_vista') o.v+=(+r.visitas||0); if(_SITE_CONTATO.includes(r.evento)) o.c+=(+r.total||0); });
+  const top=Object.entries(porPag).filter(([,o])=>o.v||o.c).sort((a,b)=>(b[1].c-a[1].c)||(b[1].v-a[1].v)).slice(0,5);
+  const porOrig={}; cur.filter(r=>r.evento==='pagina_vista').forEach(r=>{ const k=r.origem||'direto'; porOrig[k]=(porOrig[k]||0)+(+r.visitas||0); });
+  const origNome={google:'Google',direto:'Direto',instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',bing:'Bing',outro:'Outros sites'};
+  const orig=Object.entries(porOrig).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(origNome[k]||k)} ${n}`).join(' · ');
+  el.innerHTML=hdr+`
+    <div class="pf-linha"><span class="pf-lbl">Visitas <small>(${vistas(cur)} páginas vistas)</small></span><span class="pf-val">${v}</span></div>
+    ${comp(v,va)?`<div class="painel-vazio" style="padding:0 0 4px">${esc(comp(v,va))}</div>`:''}
+    <div class="pf-linha"><span class="pf-lbl">Chamaram no WhatsApp/telefone</span><span class="pf-val" style="${c?'color:var(--ok)':''}">${c}${v?` <small>(${String(taxa).replace('.',',')}%)</small>`:''}</span></div>
+    ${comp(c,ca)?`<div class="painel-vazio" style="padding:0 0 4px">${esc(comp(c,ca))}</div>`:''}
+    <div class="pf-linha"><span class="pf-lbl">Usaram a calculadora/seletor</span><span class="pf-val">${calc(cur)}</span></div>
+    <div class="pf-linha"><span class="pf-lbl">Foram ver preço no Mercado Livre</span><span class="pf-val">${ml(cur)}</span></div>
+    ${orig?`<div class="pf-linha"><span class="pf-lbl">De onde vieram</span><span class="pf-val" style="font-weight:500;text-align:right">${orig}</span></div>`:''}
+    ${top.length?`<div class="pr-sep">Páginas que mais trazem contato</div>`+top.map(([k,o])=>`<div class="pf-linha"><span class="pf-lbl">${esc(_sitePagNome(k))}</span><span class="pf-val">${o.v} visita${o.v!==1?'s':''}${o.c?` · <span style="color:var(--ok)">${o.c} contato${o.c!==1?'s':''}</span>`:''}</span></div>`).join(''):''}`;
 }
 // Painel: os 3 números do dia a dia (entrou / vai entrar no mês / em
 // negociação) + o cartão "Próximos recebimentos".
