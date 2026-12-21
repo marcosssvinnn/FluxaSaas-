@@ -4673,3 +4673,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   fluxapiscinas.com.br, guarda o refresh token no Vault e já puxa 480 dias. Precisa dos segredos `GOOGLE_OAUTH_CLIENT_ID` e
   `GOOGLE_OAUTH_CLIENT_SECRET` (cliente OAuth "Aplicativo da Web" no projeto fluxa-dados, redirect = a URL acima, app
   publicado "Em produção" senão o token vence em 7 dias). `search-console` usa o token primeiro e a conta de serviço depois.
+- **Search Console LIGADO (21/12/2026):** autorizado pela conta fluxasolucoes@gmail.com via `gsc-oauth` (ID/chave do cliente
+  OAuth no Vault: `gsc_oauth_client_id`/`gsc_oauth_client_secret`, lidos por `gsc_oauth_cliente()`, delta66). 1ª carga:
+  propriedade `sc-domain:fluxapiscinas.com.br`, 06/11 a 20/12/2026 (45 dias: é todo o histórico que existe), 42 cliques,
+  4.044 impressões, 200 linhas de busca+página em `site_busca`. Cron diário segue puxando os últimos 5 dias.
+  A conta de serviço/`GOOGLE_SA_FLUXA` ficou sem uso (pode apagar).
