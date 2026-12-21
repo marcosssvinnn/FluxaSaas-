@@ -1,0 +1,7 @@
+-- delta64 (21/12/2026) — Google Search Console no banco. APLICADO via conector Supabase.
+-- Tabelas site_busca (por dia; consulta=''/pagina='' = total do dia) e site_busca_sync (último resultado),
+-- leitura só gestor/master. Segredo interno gsc_internal_secret no Vault (gerado no banco, nunca sai).
+-- gsc_segredo_confere(p) (só service_role) é usado pela edge function search-console pra conferir o header.
+-- gsc_sincronizar(empresa, dias) chama a edge via pg_net; cron "search_console" 09:17 UTC puxa os últimos 5 dias.
+-- A chave do Google fica no segredo GOOGLE_SA_FLUXA das Edge Functions (JSON da conta de serviço).
+-- Ver o texto aplicado com: select pg_get_functiondef('public.gsc_sincronizar(uuid,int)'::regprocedure);

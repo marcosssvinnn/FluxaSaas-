@@ -4652,3 +4652,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   calculadora_whatsapp + caso especial + simulador) com taxa, calculadora/seletor, Mercado Livre, origem e as 5 páginas
   que mais trazem contato, comparando com os 7 dias anteriores. "Visitas" soma sessões por página/dia (a mesma pessoa em
   2 páginas conta 2). Nomes das páginas em `_SITE_PAG_NOME`. Publicado na `main` em 21/12.
+- **Search Console no banco (21/12/2026, `setup-v2-delta64.sql` APLICADO):** edge function `search-console` (verify_jwt off;
+  aceita só o header `x-gsc-secret`, conferido no Vault por `gsc_segredo_confere`) gera token com a conta de serviço do
+  segredo `GOOGLE_SA_FLUXA`, acha a propriedade `fluxapiscinas.com.br` (prefere `sc-domain:`) e grava cliques/impressões/
+  posição por dia e por busca+página em `site_busca` (`consulta=''` e `pagina=''` = total do dia). Resultado da última
+  rodada em `site_busca_sync` (mensagem explica o que falta). Rodar na mão: `select gsc_sincronizar(null, 480)` (até 16
+  meses); cron diário `search_console` puxa os últimos 5 dias. Testado: header errado = 401; sem a chave = 503 + mensagem.
+  Falta: criar a conta de serviço no Google, dar acesso "Restrito" a ela no Search Console e salvar o JSON no segredo.
