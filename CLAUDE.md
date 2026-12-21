@@ -4678,3 +4678,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   propriedade `sc-domain:fluxapiscinas.com.br`, 06/11 a 20/12/2026 (45 dias: é todo o histórico que existe), 42 cliques,
   4.044 impressões, 200 linhas de busca+página em `site_busca`. Cron diário segue puxando os últimos 5 dias.
   A conta de serviço/`GOOGLE_SA_FLUXA` ficou sem uso (pode apagar).
+- **Google no Painel (21/12/2026, sw v139, na main):** o cartão "Site" do Painel (`_painelSiteGoogle`) lê `site_busca`
+  dos últimos 28 dias (termina no dia mais recente que tem dado): cliques, vezes que o site apareceu e posição média,
+  comparando com os 28 dias anteriores; "Páginas que o Google mais mostra" (linhas `consulta=''` e `pagina<>''`; a
+  mesma página com e sem `?utm` conta como uma só) e "Buscas em que o site mais aparece" (ordenadas por aparições,
+  porque o Google esconde a maioria das buscas de site pequeno). A edge `search-console` (v7) grava também a dimensão
+  [date,page] e junta a mesma página com e sem www antes do upsert (com `sc-domain` as duas viriam com a mesma chave).
