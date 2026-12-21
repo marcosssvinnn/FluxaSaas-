@@ -4594,3 +4594,7 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   domínio. Serve de reserva porque o GA4 da Fluxa (G-HDZHPWEKEK) NÃO está no Supermetrics/Windsor desta conta (só Forthemp).
   Consulta: `select dia, evento, pagina, sum(total) from vw_site_eventos_dia group by 1,2,3 order by 1 desc`.
   Achado: desde 10/12 a calculadora mostra as máquinas sem cadastro, então `leads_site` quase não enche (0 lead real).
+- Teste real em 20/12 20:45 (celular do Marcos): visita + clique no WhatsApp gravados em `site_eventos`. 21/12 (deploy
+  `6b286f15`): a mensagem do WhatsApp não leva mais a etiqueta `[site · página · local · origem]` (a origem fica só no
+  registro próprio). GA4/Search Console da Fluxa: NÃO usar contas/e-mails da Fortemp; plano é conta de serviço do Google
+  com secret `GOOGLE_SA_FLUXA` no Supabase (prompt entregue ao agente do Marcos, aguardando).
