@@ -3,3 +3,6 @@
 -- (refresh token no Vault, nome 'gsc_refresh_token', só service_role). Edge gsc-oauth faz o login;
 -- search-console usa esse token primeiro e cai na conta de serviço GOOGLE_SA_FLUXA se não houver.
 -- Definições completas: select pg_get_functiondef('public.gsc_token_salvar(text)'::regprocedure);
+-- delta66 (APLICADO 21/12/2026): ID e chave secreta do cliente OAuth gravados no Vault
+-- (gsc_oauth_client_id / gsc_oauth_client_secret) + gsc_oauth_cliente() só para service_role.
+-- Os valores NÃO estão neste repositório (o registro da migração foi limpo).

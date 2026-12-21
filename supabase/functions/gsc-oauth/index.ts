@@ -2,7 +2,7 @@
 // 1) Abrir https://<projeto>.supabase.co/functions/v1/gsc-oauth → vai pro Google pedir só leitura do Search Console.
 // 2) O Google volta aqui com ?code=…; troca por refresh token, confere que a conta enxerga fluxapiscinas.com.br,
 //    guarda no Vault (gsc_token_salvar) e já dispara a 1ª sincronização (480 dias).
-// Precisa dos segredos GOOGLE_OAUTH_CLIENT_ID e GOOGLE_OAUTH_CLIENT_SECRET (cliente OAuth "Aplicativo da Web").
+// ID e chave do cliente OAuth ("Aplicativo da Web"): Vault (gsc_oauth_cliente()) ou segredos GOOGLE_OAUTH_CLIENT_ID/SECRET.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -11,8 +11,9 @@ const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const t = (m: string, s = 200) => new Response(m, { status: s, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 Deno.serve(async (req) => {
-  const cid = Deno.env.get("GOOGLE_OAUTH_CLIENT_ID"), csec = Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET");
-  if (!cid || !csec) return t("Falta GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET nos segredos das Edge Functions.", 503);
+  const { data: cli } = await admin.rpc("gsc_oauth_cliente");
+  const cid = Deno.env.get("GOOGLE_OAUTH_CLIENT_ID") || cli?.id, csec = Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET") || cli?.secret;
+  if (!cid || !csec) return t("Falta o ID/chave do cliente OAuth (Vault gsc_oauth_client_id/secret).", 503);
   const u = new URL(req.url);
   const code = u.searchParams.get("code"), state = u.searchParams.get("state"), erro = u.searchParams.get("error");
   if (erro) return t("O Google não autorizou: " + erro + ". Pode fechar esta aba e tentar de novo.", 400);

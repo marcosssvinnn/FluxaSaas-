@@ -82,7 +82,8 @@ Deno.serve(async (req) => {
     // 1º: autorização da conta Google da Fluxa (gsc-oauth). 2º: conta de serviço GOOGLE_SA_FLUXA.
     let tok = "", quem = "";
     const { data: rt } = await admin.rpc("gsc_token_ler");
-    const cid = Deno.env.get("GOOGLE_OAUTH_CLIENT_ID"), csec = Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET");
+    const { data: cli } = await admin.rpc("gsc_oauth_cliente");
+    const cid = Deno.env.get("GOOGLE_OAUTH_CLIENT_ID") || cli?.id, csec = Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET") || cli?.secret;
     if (rt && cid && csec) {
       const r = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
