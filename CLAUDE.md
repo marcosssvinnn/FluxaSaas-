@@ -4667,3 +4667,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   dias enquanto `site_busca` estiver vazia e 5 dias depois, então o histórico entra sozinho no 1º dia com acesso.
 - **Regra do Marcos (21/12/2026): mudanças no Supabase (migração, função, edge function, cron) o Claude aplica sozinho, sem
   pedir autorização.** Continua valendo testar e conferir o resultado depois.
+- **Search Console pela conta Google da Fluxa (21/12/2026, delta65):** como o Search Console recusava a conta de serviço,
+  a edge `gsc-oauth` (verify_jwt off) faz o login com a conta da Fluxa: abrir
+  `https://auoklaiffalbdgazrbdu.supabase.co/functions/v1/gsc-oauth`, autorizar só leitura; ela confere que a conta vê
+  fluxapiscinas.com.br, guarda o refresh token no Vault e já puxa 480 dias. Precisa dos segredos `GOOGLE_OAUTH_CLIENT_ID` e
+  `GOOGLE_OAUTH_CLIENT_SECRET` (cliente OAuth "Aplicativo da Web" no projeto fluxa-dados, redirect = a URL acima, app
+  publicado "Em produção" senão o token vence em 7 dias). `search-console` usa o token primeiro e a conta de serviço depois.

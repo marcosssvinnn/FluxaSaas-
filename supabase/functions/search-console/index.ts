@@ -79,15 +79,29 @@ Deno.serve(async (req) => {
     await admin.from("site_busca_sync").upsert({ empresa_id: emp, ultima_em: new Date().toISOString(), ok: okv, mensagem: msg.slice(0, 500), propriedade: prop ?? null });
   };
   try {
-    const raw = Deno.env.get("GOOGLE_SA_FLUXA");
-    if (!raw) { await marca(false, "Falta a chave GOOGLE_SA_FLUXA nos segredos das Edge Functions."); return j({ erro: "sem chave" }, 503); }
-    const sa = lerChave(raw);
-    const tok = await tokenGoogle(sa);
+    // 1º: autorização da conta Google da Fluxa (gsc-oauth). 2º: conta de serviço GOOGLE_SA_FLUXA.
+    let tok = "", quem = "";
+    const { data: rt } = await admin.rpc("gsc_token_ler");
+    const cid = Deno.env.get("GOOGLE_OAUTH_CLIENT_ID"), csec = Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET");
+    if (rt && cid && csec) {
+      const r = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ refresh_token: rt as string, client_id: cid, client_secret: csec, grant_type: "refresh_token" }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.access_token) throw new Error("A autorização da conta Google venceu ou foi revogada (" + (d.error || r.status) + "). Abra o link do gsc-oauth de novo.");
+      tok = d.access_token; quem = "conta Google da Fluxa";
+    } else {
+      const raw = Deno.env.get("GOOGLE_SA_FLUXA");
+      if (!raw) { await marca(false, "Falta ligar o Search Console (link gsc-oauth) ou a chave GOOGLE_SA_FLUXA."); return j({ erro: "sem chave" }, 503); }
+      const sa = lerChave(raw);
+      tok = await tokenGoogle(sa); quem = sa.client_email;
+    }
     const sr = await fetch("https://www.googleapis.com/webmasters/v3/sites", { headers: { Authorization: "Bearer " + tok } });
     const sd = await sr.json();
     const sites = (sd.siteEntry || []).map((s: any) => s.siteUrl as string).filter((u: string) => /fluxapiscinas\.com\.br/.test(u));
     const site = sites.find((u: string) => u.startsWith("sc-domain:")) || sites[0];
-    if (!site) { await marca(false, `Chave OK (${sa.client_email}), mas a conta de serviço ainda não foi adicionada como usuária da propriedade fluxapiscinas.com.br no Search Console.`); return j({ erro: "sem propriedade" }, 403); }
+    if (!site) { await marca(false, `Chave OK (${quem}), mas essa conta ainda não foi adicionada como usuária da propriedade fluxapiscinas.com.br no Search Console.`); return j({ erro: "sem propriedade" }, 403); }
     const fim = new Date(Date.now() - 86400000), ini = new Date(Date.now() - dias * 86400000);
     const [tot, det] = await Promise.all([
       consulta(tok, site, ymd(ini), ymd(fim), ["date"]),

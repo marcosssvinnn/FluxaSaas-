@@ -1,0 +1,5 @@
+-- delta65 (APLICADO em 21/12/2026 via conector Supabase): Search Console pela conta Google da Fluxa (OAuth).
+-- Tabela gsc_oauth_estado (state do login, só service_role) + gsc_token_salvar(text)/gsc_token_ler()
+-- (refresh token no Vault, nome 'gsc_refresh_token', só service_role). Edge gsc-oauth faz o login;
+-- search-console usa esse token primeiro e cai na conta de serviço GOOGLE_SA_FLUXA se não houver.
+-- Definições completas: select pg_get_functiondef('public.gsc_token_salvar(text)'::regprocedure);
