@@ -104,21 +104,37 @@ Deno.serve(async (req) => {
     const site = sites.find((u: string) => u.startsWith("sc-domain:")) || sites[0];
     if (!site) { await marca(false, `Chave OK (${quem}), mas essa conta ainda não foi adicionada como usuária da propriedade fluxapiscinas.com.br no Search Console.`); return j({ erro: "sem propriedade" }, 403); }
     const fim = new Date(Date.now() - 86400000), ini = new Date(Date.now() - dias * 86400000);
-    const [tot, det] = await Promise.all([
+    // Totais por dia, por página (o Google não esconde) e por busca+página (o Google esconde as buscas raras).
+    const [tot, pag, det] = await Promise.all([
       consulta(tok, site, ymd(ini), ymd(fim), ["date"]),
+      consulta(tok, site, ymd(ini), ymd(fim), ["date", "page"]),
       consulta(tok, site, ymd(ini), ymd(fim), ["date", "query", "page"]),
     ]);
     const agora = new Date().toISOString();
     const reg = [
       ...tot.map((r) => ({ empresa_id: emp, dia: r.keys[0], consulta: "", pagina: "", cliques: r.clicks, impressoes: r.impressions, posicao: +(+r.position).toFixed(2), atualizado_em: agora })),
+      ...pag.map((r) => ({ empresa_id: emp, dia: r.keys[0], consulta: "", pagina: String(r.keys[1] || "").replace(/^https?:\/\/[^/]+/, "").slice(0, 300) || "/", cliques: r.clicks, impressoes: r.impressions, posicao: +(+r.position).toFixed(2), atualizado_em: agora })),
       ...det.map((r) => ({ empresa_id: emp, dia: r.keys[0], consulta: String(r.keys[1] || "").slice(0, 300), pagina: String(r.keys[2] || "").replace(/^https?:\/\/[^/]+/, "").slice(0, 300) || "/", cliques: r.clicks, impressoes: r.impressions, posicao: +(+r.position).toFixed(2), atualizado_em: agora })),
     ];
+    // Com propriedade de domínio, a mesma página vem com e sem www: junta antes de gravar.
+    const junto = new Map<string, any>();
+    for (const r of reg) {
+      const k = r.dia + "\u0001" + r.consulta + "\u0001" + r.pagina;
+      const a = junto.get(k);
+      if (!a) { junto.set(k, { ...r, _pp: r.posicao * r.impressoes }); continue; }
+      a.cliques += r.cliques; a.impressoes += r.impressoes; a._pp += r.posicao * r.impressoes;
+    }
+    reg.length = 0;
+    for (const a of junto.values()) {
+      if (a.impressoes > 0) a.posicao = +(a._pp / a.impressoes).toFixed(2);
+      delete a._pp; reg.push(a);
+    }
     for (let i = 0; i < reg.length; i += 1000) {
       const { error } = await admin.from("site_busca").upsert(reg.slice(i, i + 1000), { onConflict: "empresa_id,dia,consulta,pagina" });
       if (error) throw new Error("gravar: " + error.message);
     }
-    await marca(true, `${tot.length} dias, ${det.length} linhas de busca`, site);
-    return j({ ok: true, propriedade: site, dias: tot.length, linhas: det.length });
+    await marca(true, `${tot.length} dias, ${pag.length} linhas por página, ${det.length} linhas de busca`, site);
+    return j({ ok: true, propriedade: site, dias: tot.length, paginas: pag.length, linhas: det.length });
   } catch (e) {
     const m = (e as Error)?.message || String(e);
     await marca(false, m);

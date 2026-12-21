@@ -9370,7 +9370,8 @@ async function renderPainelSite(){
   const comp=(a,b)=>!b?(a?'novo':''):(a===b?'igual à semana anterior':(a>b?'↑ ':'↓ ')+Math.abs(Math.round((a-b)/b*100))+'% vs semana anterior');
   el.style.display='';
   const hdr=`<div class="painel-bloco-hdr"><span class="painel-bloco-tit">Site · últimos 7 dias</span><a class="painel-bloco-link" href="https://www.fluxapiscinas.com.br/?interno=1" target="_blank" rel="noopener">Abrir site →</a></div>`;
-  if(!rows.length){ el.innerHTML=hdr+'<div class="painel-vazio">Ainda sem visitas registradas. A contagem começou em 20/12.</div>'; return; }
+  const google=await _painelSiteGoogle();
+  if(!rows.length){ el.innerHTML=hdr+'<div class="painel-vazio">Ainda sem visitas registradas. A contagem começou em 20/12.</div>'+google; return; }
   const porPag={}; cur.forEach(r=>{ const k=r.pagina||'?'; const o=porPag[k]||(porPag[k]={v:0,c:0}); if(r.evento==='pagina_vista') o.v+=(+r.visitas||0); if(_SITE_CONTATO.includes(r.evento)) o.c+=(+r.total||0); });
   const top=Object.entries(porPag).filter(([,o])=>o.v||o.c).sort((a,b)=>(b[1].c-a[1].c)||(b[1].v-a[1].v)).slice(0,5);
   const porOrig={}; cur.filter(r=>r.evento==='pagina_vista').forEach(r=>{ const k=r.origem||'direto'; porOrig[k]=(porOrig[k]||0)+(+r.visitas||0); });
@@ -9384,7 +9385,42 @@ async function renderPainelSite(){
     <div class="pf-linha"><span class="pf-lbl">Usaram a calculadora/seletor</span><span class="pf-val">${calc(cur)}</span></div>
     <div class="pf-linha"><span class="pf-lbl">Foram ver preço no Mercado Livre</span><span class="pf-val">${ml(cur)}</span></div>
     ${orig?`<div class="pf-linha"><span class="pf-lbl">De onde vieram</span><span class="pf-val" style="font-weight:500;text-align:right">${orig}</span></div>`:''}
-    ${top.length?`<div class="pr-sep">Páginas que mais trazem contato</div>`+top.map(([k,o])=>`<div class="pf-linha"><span class="pf-lbl">${esc(_sitePagNome(k))}</span><span class="pf-val">${o.v} visita${o.v!==1?'s':''}${o.c?` · <span style="color:var(--ok)">${o.c} contato${o.c!==1?'s':''}</span>`:''}</span></div>`).join(''):''}`;
+    ${top.length?`<div class="pr-sep">Páginas que mais trazem contato</div>`+top.map(([k,o])=>`<div class="pf-linha"><span class="pf-lbl">${esc(_sitePagNome(k))}</span><span class="pf-val">${o.v} visita${o.v!==1?'s':''}${o.c?` · <span style="color:var(--ok)">${o.c} contato${o.c!==1?'s':''}</span>`:''}</span></div>`).join(''):''}`+google;
+}
+// Google (Search Console, tabela site_busca, preenchida 1x/dia pela edge search-console).
+// O Google entrega os dados com 2 a 3 dias de atraso: a janela de 28 dias termina no último
+// dia que já chegou, e compara com os 28 dias antes dela. Posição = média pesada pelas aparições.
+async function _painelSiteGoogle(){
+  let rows=[];
+  try{
+    const {data,error}=await db.from('site_busca').select('dia,consulta,pagina,cliques,impressoes,posicao').eq('empresa_id',EMPRESA_ID).gte('dia',_gestaoDataOffset(-70)).limit(20000);
+    if(error) throw error; rows=data||[];
+  }catch(e){ console.warn('[painelSiteGoogle]', e?.message||e); return ''; }
+  const tot=rows.filter(r=>r.consulta===''&&r.pagina==='');
+  if(!tot.length) return '';
+  const fim=tot.reduce((m,r)=>r.dia>m?r.dia:m,'');
+  const desloca=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+  const ini=desloca(fim,-27), iniAnt=desloca(fim,-55);
+  const soma=l=>{ let c=0,i=0,p=0; l.forEach(r=>{ const im=+r.impressoes||0; c+=+r.cliques||0; i+=im; p+=(+r.posicao||0)*im; }); return {c,i,pos:i?p/i:0}; };
+  const cur=soma(tot.filter(r=>r.dia>=ini)), ant=soma(tot.filter(r=>r.dia>=iniAnt&&r.dia<ini));
+  const temAnt=tot.some(r=>r.dia<ini);
+  const pct=(a,b)=>!temAnt?'':(!b?(a?' <small>(novo)</small>':''):` <small>(${a>=b?'↑':'↓'} ${Math.abs(Math.round((a-b)/b*100))}%)</small>`);
+  const num=n=>Math.round(n).toLocaleString('pt-BR'), pos=n=>n?n.toFixed(1).replace('.',','):'–';
+  const det=rows.filter(r=>r.dia>=ini&&r.consulta!=='');
+  const porBusca={}; det.forEach(r=>{ const o=porBusca[r.consulta]||(porBusca[r.consulta]=[]); o.push(r); });
+  // O Google esconde a maioria das buscas de site pequeno: ordena pelas que mais aparecem.
+  const buscas=Object.entries(porBusca).map(([k,l])=>[k,soma(l)]).sort((a,b)=>(b[1].i-a[1].i)||(b[1].c-a[1].c)).slice(0,5);
+  // Páginas: linhas por página (essas o Google não esconde). Junta a mesma página com e sem ?utm.
+  const porPag={}; rows.filter(r=>r.dia>=ini&&r.consulta===''&&r.pagina!=='').forEach(r=>{ const k=String(r.pagina).split('?')[0]||'/'; (porPag[k]||(porPag[k]=[])).push(r); });
+  const pags=Object.entries(porPag).map(([k,l])=>[k,soma(l)]).sort((a,b)=>(b[1].c-a[1].c)||(b[1].i-a[1].i)).slice(0,5);
+  const pagNome=p=>{ const k=String(p).replace(/^\/|\/$/g,'').replace(/\.html$/,''); return k?_sitePagNome(k):'Início'; };
+  const dm=d=>d.slice(8,10)+'/'+d.slice(5,7);
+  return `<div class="pr-sep">Google · ${dm(ini)} a ${dm(fim)}</div>
+    <div class="pf-linha"><span class="pf-lbl">Cliques vindos do Google</span><span class="pf-val">${num(cur.c)}${pct(cur.c,ant.c)}</span></div>
+    <div class="pf-linha"><span class="pf-lbl">Vezes que o site apareceu</span><span class="pf-val">${num(cur.i)}${pct(cur.i,ant.i)}</span></div>
+    <div class="pf-linha"><span class="pf-lbl">Posição média <small>(quanto menor, melhor)</small></span><span class="pf-val">${pos(cur.pos)}</span></div>
+    ${pags.length?`<div class="pr-sep">Páginas que o Google mais mostra</div>`+pags.map(([k,s])=>`<div class="pf-linha"><span class="pf-lbl">${esc(pagNome(k))}</span><span class="pf-val" style="font-weight:500;text-align:right;white-space:nowrap">${s.c?s.c+' clique'+(s.c!==1?'s':'')+' · ':''}${num(s.i)}× · pos. ${pos(s.pos)}</span></div>`).join(''):''}
+    ${buscas.length?`<div class="pr-sep">Buscas em que o site mais aparece</div>`+buscas.map(([k,s])=>`<div class="pf-linha"><span class="pf-lbl">${esc(k)}</span><span class="pf-val" style="font-weight:500;text-align:right;white-space:nowrap">${s.c?s.c+' clique'+(s.c!==1?'s':'')+' · ':''}${num(s.i)}× · pos. ${pos(s.pos)}</span></div>`).join(''):''}`;
 }
 // Painel: os 3 números do dia a dia (entrou / vai entrar no mês / em
 // negociação) + o cartão "Próximos recebimentos".
