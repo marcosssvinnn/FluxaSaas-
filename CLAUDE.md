@@ -4601,3 +4601,7 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
 - 21/12: Windsor (conta pessoal do Marcos, plano grátis = 1 conta) agora lê o GA4 "Fluxa Site" (propriedade
   `563146870`). Os itens da Fortemp foram tirados de lá. Search Console funcionou nele também, mas saiu pra dar a vaga ao GA4.
   A propriedade GA4 "avalaliacao" (`419948817`) está vazia, sem nenhum dado em 2 anos: não usar.
+- 21/12: **Clarity (mapa de calor) legível daqui:** `www.clarity.ms` liberado no ambiente + token de exportação salvo como
+  network secret (o proxy injeta; não pôr cabeçalho). `GET https://www.clarity.ms/export-data/api/v1/project-live-insights?numOfDays=1..3&dimension1=URL|Device|Channel|Source&dimension2=…`.
+  Limite: 10 chamadas/dia, só os últimos 1 a 3 dias, sem gravações nem mapa (isso só no painel). 1ª leitura (19–21/12):
+  celular rola em média 23%; /areia… celular: 10% de rolagem e ~1 s ativo; /trocador-de-calor/ celular ~17%.
