@@ -4598,3 +4598,6 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   `6b286f15`): a mensagem do WhatsApp não leva mais a etiqueta `[site · página · local · origem]` (a origem fica só no
   registro próprio). GA4/Search Console da Fluxa: NÃO usar contas/e-mails da Fortemp; plano é conta de serviço do Google
   com secret `GOOGLE_SA_FLUXA` no Supabase (prompt entregue ao agente do Marcos, aguardando).
+- 21/12: Windsor (conta pessoal do Marcos, plano grátis = 1 conta) agora lê o GA4 "Fluxa Site" (propriedade
+  `563146870`). Os itens da Fortemp foram tirados de lá. Search Console funcionou nele também, mas saiu pra dar a vaga ao GA4.
+  A propriedade GA4 "avalaliacao" (`419948817`) está vazia, sem nenhum dado em 2 anos: não usar.
