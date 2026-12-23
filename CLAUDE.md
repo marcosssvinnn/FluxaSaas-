@@ -4684,3 +4684,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   mesma página com e sem `?utm` conta como uma só) e "Buscas em que o site mais aparece" (ordenadas por aparições,
   porque o Google esconde a maioria das buscas de site pequeno). A edge `search-console` (v7) grava também a dimensão
   [date,page] e junta a mesma página com e sem www antes do upsert (com `sc-domain` as duas viriam com a mesma chave).
+- **Motobomba só em 4 cidades (23/12/2026, fluxa-base `166c2b9`, deploy `6b2ba58f`, `r14_motobomba_area.py`, roda depois
+  do r13):** pedido do Marcos — chegava pedido de manutenção de motobomba de longe. Motobomba e filtro só em Itapema,
+  Balneário Camboriú, Porto Belo e Bombinhas. Nas outras 8 cidades saíram motobomba/filtro do topo, título, descrição,
+  dúvidas (HTML + JSON-LD), faixa de preço (virou "Instalação de bomba de calor a partir de R$ 1.490"), botão do WhatsApp
+  e o cartão (virou "Comprou o equipamento?" → /instalador/); entrou a pergunta "Vocês trocam motobomba em X? Não…".
+  /bomba-e-filtro/ (título, área com só 4 cidades, areaServed), motor queimou, troca de areia, conserto, areia, quanto
+  custa, home e llms.txt dizem essa área. O rodapé global (link "Conserto de motobomba") ficou igual.
