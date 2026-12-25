@@ -4743,3 +4743,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   sem "e região" na descrição; /itapema/ com título "Bomba de calor, motobomba e filtro em Itapema". phone_click está ligado
   em todos os botões de ligar (ninguém clicou). GA4: Balneário Camboriú com 42% dos eventos sugere visita da própria equipe
   sem `?interno=1`. Perfil ainda oferecia conserto de motor e motobomba sem limite de cidade (textos novos entregues no chat).
+- **Perfil do Google atualizado pelo agente do Marcos (25/12/2026):** descrição nova (motobomba/filtro só nas 4 cidades,
+  "orçamento sem custo"), serviço "Conserto e instalação de bombas d'água" removido, preços "a partir de" (instalação de
+  aquecedor 1.490, manutenção de trocador 495, troca de motor e instalação de bomba 265, filtro/areia 250), descrições novas
+  nos serviços de reparo, horário especial 31/12 (8–12) e 01/01 (fechado), respostas a Luana, Anderson e Eber. Search Console:
+  indexação pedida pras 4 páginas novas + /itapema/, /motor-de-piscina-queimou/ e home; sitemap reenviado (41 URLs). Ficou de
+  fora: a publicação de 05/12 ("Comprou o equipamento pela internet?") ainda oferece motobomba sem limite de cidade.
