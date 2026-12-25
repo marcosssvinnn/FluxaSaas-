@@ -4794,3 +4794,7 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   do serviço. Casca copiada de /quanto-custa/. Links: home (Instalações recentes; saiu "Cada serviço sai com relatório de
   fotos") e galeria da bomba de calor; sitemap e llms.txt. Pra novos casos: o Marcos manda fotos + o que tinha, o que fez,
   cidade; acrescentar em `CASOS` no r25.
+- **Casos reais pelo relato do Marcos (25/12/2026, fluxa-base `af2386e`, deploy `6b2ec9b0`):** troca de bomba de calor =
+  Itapema (antiga não ligava, estrutura desgastada e obsoleta; cliente quis evoluir o aquecimento; a gente trocou, refez e
+  organizou o quadro, pintou e trocou a motobomba). Caso da motobomba saiu da página (fotos não mostravam a troca); ficou
+  guardado em `MOTOBOMBA` no r25 pra voltar quando vierem prints de antes/depois. Prints de vídeo servem como foto.
