@@ -4765,3 +4765,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Fluxa hoje = piscineiros e assistências técnicas** (lojistas ainda não); argumento: "a gente só mexe no equipamento, o
   cliente continua sendo seu". PDF de 1 página A4 (+ JPG pro WhatsApp) em `02_marketing/pecas/parceiros-piscineiros.html`
   → `fluxa-parceiros.pdf`/`.jpg`, QR real (WhatsApp com mensagem "Vi o material da Fluxa pra parceiros…").
+- **r22 (25/12/2026, fluxa-base `089606c`, deploy `6b2ea2d5`):** /parceiros/ agora abre pra piscineiros e assistências
+  técnicas ("Você indica. A gente cuida do equipamento do seu cliente."), com o bloco `#piscineiros` logo depois do topo;
+  lojas ficam como 2º público ("Para lojas e revendas"). Título "Parceiros: piscineiros, assistências técnicas e lojas".
+  **Regra do Marcos: bonificação por indicação NUNCA aparece no site nem no material** (soa mal pro cliente final que
+  pesquisa); é combinada pessoalmente com o parceiro. A única "comissão" no site é o aviso de link de afiliado do ML.
