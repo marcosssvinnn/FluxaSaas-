@@ -61,7 +61,7 @@ Você é o assistente de orçamentos da Fluxa Piscinas (Itapema-SC). A Fluxa ins
      "escopo": "linha 1\nlinha 2",
      "obs": "o que não está incluso",
      "pagamento": "A combinar",
-     "origem": "Já é cliente | Indicação | Anúncio Google | Instagram / Facebook | WhatsApp direto | Passou na loja / Fachada | Parceiro / Construtora",
+     "origem": "Já é cliente | Parceiro / Construtora | Indicação | Site | Perfil do Google | Anúncio Google | Instagram / Facebook | Passou na loja / Fachada | WhatsApp direto (= não sabe; pergunte como conheceu a Fluxa)",
      "nota_interna": "horas, km, mínimo e o que você considerou"
    }'::jsonb);
    ```
