@@ -4798,3 +4798,7 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Itapema (antiga não ligava, estrutura desgastada e obsoleta; cliente quis evoluir o aquecimento; a gente trocou, refez e
   organizou o quadro, pintou e trocou a motobomba). Caso da motobomba saiu da página (fotos não mostravam a troca); ficou
   guardado em `MOTOBOMBA` no r25 pra voltar quando vierem prints de antes/depois. Prints de vídeo servem como foto.
+- **Caso do spa com fotos do Marcos (25/12/2026, fluxa-base `c9871c7`, deploy `6b2ed10e`):** 4 fotos (aquecedor antes/depois
+  na casa de máquinas, painel antes/depois na borda; o painel novo veio de cabeça pra baixo e foi girado) em
+  `assets/img/servicos/spa-{aquecedor,painel}-{antes,depois}.webp` (900x1200, recorte 3:4). Texto: conjunto antigo Spazio
+  trocado por um novo Sunspray (aquecedor de spa vem junto com o painel). Sem cidade: o Marcos não informou.
