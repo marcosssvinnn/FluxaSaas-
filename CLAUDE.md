@@ -4786,3 +4786,11 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Fluxa?", com Site, Perfil do Google e parceiro (piscineiro, assistência, construtora); "WhatsApp direto" agora se
   chama "Não sei (chamou no WhatsApp)" (mesmo valor no banco) e há dica pra perguntar. Em 25/12: Parceiro 9 (8 aprov.),
   Já é cliente 8 (6), WhatsApp direto 4 (3), Site 1 (1).
+- **Página /servicos-feitos/ (25/12/2026, fluxa-base `dae42b0`, deploy `6b2ead24`, `r25_servicos_feitos.py`, roda
+  depois do r24):** casos reais no formato "o que tinha / o que a gente fez / como ficou", só com o que as fotos e as
+  legendas já confirmam (sem cidade nem defeito inventados): troca de bomba de calor na cobertura (antes e depois),
+  instalações por marca (Rheem Itajaí, Tholz Jaraguá do Sul, Fromtherm Itapema, Komeco BC), gerador de cloro e ozônio,
+  troca de motobomba (só nas 4 cidades), manutenção de spa. Cada caso tem WhatsApp próprio (`caso_*`) e link pra página
+  do serviço. Casca copiada de /quanto-custa/. Links: home (Instalações recentes; saiu "Cada serviço sai com relatório de
+  fotos") e galeria da bomba de calor; sitemap e llms.txt. Pra novos casos: o Marcos manda fotos + o que tinha, o que fez,
+  cidade; acrescentar em `CASOS` no r25.
