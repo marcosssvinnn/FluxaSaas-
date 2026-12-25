@@ -4720,3 +4720,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   chamada `consentv2 denied` do fluxa.js (sem o painel desligado, tirar a chamada faria o Clarity gravar cookie sem aceite).
   Guardado pra 04/01: atalhos na página da bomba de calor ("Quero trocar a minha" precisa de bloco próprio), botão
   "Quero que troque pra mim" abaixo dos kg na areia, aviso de cookies menor, revisão do caminho problema → serviço → orçamento e das cidades.
+- **Clarity sem cookies (25/12/2026 11:57 BRT):** o agente do Marcos desligou "Cookies" no painel do Clarity (projeto
+  "Fluxa Site" → Settings → Configuração → Configurações avançadas). Em seguida o fluxa.js parou de chamar
+  `consentv2 denied` ao carregar (fluxa-base `8fc75b6`, deploy `6b2e84ba`, `fluxa.js?v=1799034000`); o `granted` no
+  "Aceitar" e o `denied` no "Recusar" continuam. Data de corte pra comparar o Clarity: 25/12 11:57. Agora visita de várias
+  páginas aparece como várias sessões (sem cookie não liga as páginas). Conferir em 04/01 se a cópia de 1 s sumiu.
