@@ -4756,3 +4756,12 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   filtro só nas 4 cidades), botão "Saiba mais" → /instalador-de-equipamentos-de-piscina/ com `utm_campaign=perfil_post`,
   foto do técnico com a bomba Komeco no telhado. Resposta ao Anderson publicada. Os 10 serviços estão com texto e preço
   novos no painel; falta confirmar pelo celular se já aparecem pro cliente ("Troca de motor de piscina" = R$ 265).
+- **r20 + r21 + material de parceiros (25/12/2026, fluxa-base `719d56a`, deploy `6b2e9fd1`):** `r20_internet.py` (depois do r19):
+  "comprou pela internet? a gente instala" explícito no topo da home (texto e cartão "Comprou pela internet?") e da
+  /trocador-de-calor/, descrições novas do trocador e do instalador (preço R$ 1.490; motobomba/filtro nas 4 cidades),
+  /bomba-de-calor-liga-e-desliga/ com título "Bomba de calor da piscina liga e desliga? 5 causas comuns" e descrição
+  nova (546 aparições/2 cliques); "R$&nbsp;1.490" na faixa `.x-conf` de todas as páginas. `r21_piscineiros.py <site> <pdf>`:
+  bloco `#piscineiros` em /parceiros/ (antes de "Serviços feitos") + `/assets/fluxa-parceiros.pdf`. **Maiores parceiros da
+  Fluxa hoje = piscineiros e assistências técnicas** (lojistas ainda não); argumento: "a gente só mexe no equipamento, o
+  cliente continua sendo seu". PDF de 1 página A4 (+ JPG pro WhatsApp) em `02_marketing/pecas/parceiros-piscineiros.html`
+  → `fluxa-parceiros.pdf`/`.jpg`, QR real (WhatsApp com mensagem "Vi o material da Fluxa pra parceiros…").
