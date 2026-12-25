@@ -4691,3 +4691,12 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   e o cartão (virou "Comprou o equipamento?" → /instalador/); entrou a pergunta "Vocês trocam motobomba em X? Não…".
   /bomba-e-filtro/ (título, área com só 4 cidades, areaServed), motor queimou, troca de areia, conserto, areia, quanto
   custa, home e llms.txt dizem essa área. O rodapé global (link "Conserto de motobomba") ficou igual.
+- **Motobomba = troca, sem conserto + sinônimos de bomba de calor (25/12/2026, fluxa-base `a19c850`, deploy `6b2e742f`,
+  `r15_foco_troca.py`, roda depois do r14):** pedido do Marcos, conserto de motobomba só trazia cliente com pressa.
+  /conserto-de-bomba-de-piscina/ apagada (301 → /motor-de-piscina-queimou/ no netlify.toml), saiu do sitemap, llms.txt,
+  rodapé e da tabela do /quanto-custa/ (linha "Troca de motobomba" R$ 265). Motor queimou, bomba-e-filtro e home falam só
+  em troca. Bomba de calor também como "trocador de calor" e "aquecedor de piscina" (títulos, descrições, frase no topo das
+  páginas de problema, FAQ nova na home e no trocador). Chamada `.x-meio` pro WhatsApp no meio de trocador, não esquenta,
+  liga e desliga, código de erro, gerador de cloro (2 páginas) e motor queimou. Diagnóstico: o site trouxe 1 orçamento
+  (origem "Site"); a maioria vem de parceiros, WhatsApp direto e clientes antigos; os de motobomba de longe vêm do Perfil
+  do Google (textos pro Perfil entregues no chat, o Marcos cola).
