@@ -4749,3 +4749,5 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   nos serviços de reparo, horário especial 31/12 (8–12) e 01/01 (fechado), respostas a Luana, Anderson e Eber. Search Console:
   indexação pedida pras 4 páginas novas + /itapema/, /motor-de-piscina-queimou/ e home; sitemap reenviado (41 URLs). Ficou de
   fora: a publicação de 05/12 ("Comprou o equipamento pela internet?") ainda oferece motobomba sem limite de cidade.
+- **Regra nova do Marcos (25/12/2026):** pode falar de forma explícita "comprou pela internet? a gente instala" (substitui a
+  regra antiga de não ser explícito demais com compra online).
