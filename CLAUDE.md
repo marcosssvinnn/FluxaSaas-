@@ -4802,3 +4802,7 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   na casa de máquinas, painel antes/depois na borda; o painel novo veio de cabeça pra baixo e foi girado) em
   `assets/img/servicos/spa-{aquecedor,painel}-{antes,depois}.webp` (900x1200, recorte 3:4). Texto: conjunto antigo Spazio
   trocado por um novo Sunspray (aquecedor de spa vem junto com o painel). Sem cidade: o Marcos não informou.
+- **Caso do gerador de cloro com fotos do Marcos (25/12/2026, fluxa-base `9ea4783`, deploy `6b2ed282`):** o caso
+  "cloro e ozônio" virou "Gerador de cloro no cavalete" (âncora `#gerador-de-cloro`), com antes (casa de máquinas sem
+  gerador) e depois (gerador num cavalete com registros, acima do filtro): `gerador-de-cloro-{antes,depois}.webp`. Título,
+  descrição, subnav e llms.txt sem "ozônio". As fotos antigas de cloro e ozônio seguem nas outras páginas. Sem cidade.
