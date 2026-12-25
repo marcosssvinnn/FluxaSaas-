@@ -4770,3 +4770,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   lojas ficam como 2º público ("Para lojas e revendas"). Título "Parceiros: piscineiros, assistências técnicas e lojas".
   **Regra do Marcos: bonificação por indicação NUNCA aparece no site nem no material** (soa mal pro cliente final que
   pesquisa); é combinada pessoalmente com o parceiro. A única "comissão" no site é o aviso de link de afiliado do ML.
+- **r23 areia (25/12/2026, fluxa-base `6cdc8d9`, deploy `6b2ea5bb`, `r23_areia.py`, roda depois do r22):** a página da
+  areia aparecia ~200x/dia no Google em 6º lugar, com ~1% de clique; buscas = "quantos kg de areia vai no filtro" e por
+  modelo (Dancor DFR-19/22/30, Sodramar FM-60/36, Nautilus). Título "Quantos kg de areia vai no filtro da piscina? Dancor,
+  Sodramar, Nautilus", descrição com DFR-19 100 kg / FM-60 200 kg / F450P 75 kg, H1 "Quantos kg de areia vão no filtro da
+  piscina", topo com a resposta em kg e sacos. Tabela: coluna Areia passou pra 3ª (no celular ficava fora da tela), com
+  "N sacos" embaixo; zeólita virou nota com *. 3 perguntas novas por marca (HTML + JSON-LD). Números lidos de
+  `catalogo-areia.json`. Medir o clique em 2–3 semanas (`site_busca`, página areia).
