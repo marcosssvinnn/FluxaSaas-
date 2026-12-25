@@ -4725,3 +4725,14 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   `consentv2 denied` ao carregar (fluxa-base `8fc75b6`, deploy `6b2e84ba`, `fluxa.js?v=1799034000`); o `granted` no
   "Aceitar" e o `denied` no "Recusar" continuam. Data de corte pra comparar o Clarity: 25/12 11:57. Agora visita de várias
   páginas aparece como várias sessões (sem cookie não liga as páginas). Conferir em 04/01 se a cópia de 1 s sumiu.
+- **r18 (25/12/2026, fluxa-base `f3142ee`, deploy `6b2e86f8`, `fluxa.css`/`v2.js`/`seletores.js` `?v=1799037600`,
+  `r18_rotas.py` roda depois do r17):** /trocador-de-calor/ ganhou atalhos por intenção (`#o-que-voce-precisa`:
+  Vou comprar → #simulador, Já comprei → #instalacao, Quero trocar a minha → #trocar, Parou de esquentar → #manutencao),
+  bloco novo `#trocar` (avalia a atual, indica a nova, retira e instala; instalação da nova a partir de R$ 1.490,
+  retirada no orçamento) e links pras 3 páginas de causa na manutenção; as 3 páginas de problema da bomba de calor
+  apontam pra `#trocar`. /quanto-custa/: cartões do celular iguais à tabela (troca de motobomba, troca de areia R$ 250),
+  motobomba/filtro/areia com "Em Itapema, Balneário Camboriú, Porto Belo e Bombinhas", nome do serviço com link.
+  Home: faixa do topo com "Instalação de bomba de calor a partir de R$ 1.490". Areia: linha "A gente troca, a partir de
+  R$ 250" logo abaixo dos kg; cidade fora das 4 = sem botão (`AREA_FILTRO` no seletores.js). Aviso de cookies menor no
+  celular e some depois de ~1,5 tela de rolagem, sem voltar na visita (`fluxa_ck_visto` em sessionStorage; sem resposta
+  = sem cookie). Cidades revisadas: as 8 fora da área dizem que não trocam motobomba e não linkam /bomba-e-filtro/.
