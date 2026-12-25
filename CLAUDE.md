@@ -4736,3 +4736,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   R$ 250" logo abaixo dos kg; cidade fora das 4 = sem botão (`AREA_FILTRO` no seletores.js). Aviso de cookies menor no
   celular e some depois de ~1,5 tela de rolagem, sem voltar na visita (`fluxa_ck_visto` em sessionStorage; sem resposta
   = sem cookie). Cidades revisadas: as 8 fora da área dizem que não trocam motobomba e não linkam /bomba-e-filtro/.
+- **Relatório do Google + r19 (25/12/2026, fluxa-base `3cae83b`, deploy `6b2e8f0e`, `r19_google.py`, roda depois do r18):**
+  Search Console 28 dias: 45 cliques / 5,12 mil impressões (antes 10 / 251), mais da metade das impressões vem de /areia…;
+  Perfil: 136 visualizações em dezembro, 7 interações; 17 avaliações, todas 5,0. Home: avaliações trocadas por Luana A.
+  (síndica profissional), Eric P. (bomba de calor) e Patricia T. (banheira), "17 avaliações". /motor-de-piscina-queimou/
+  sem "e região" na descrição; /itapema/ com título "Bomba de calor, motobomba e filtro em Itapema". phone_click está ligado
+  em todos os botões de ligar (ninguém clicou). GA4: Balneário Camboriú com 42% dos eventos sugere visita da própria equipe
+  sem `?interno=1`. Perfil ainda oferecia conserto de motor e motobomba sem limite de cidade (textos novos entregues no chat).
