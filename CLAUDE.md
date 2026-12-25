@@ -4777,3 +4777,12 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   piscina", topo com a resposta em kg e sacos. Tabela: coluna Areia passou pra 3ª (no celular ficava fora da tela), com
   "N sacos" embaixo; zeólita virou nota com *. 3 perguntas novas por marca (HTML + JSON-LD). Números lidos de
   `catalogo-areia.json`. Medir o clique em 2–3 semanas (`site_busca`, página areia).
+- **Caminho visita → orçamento (25/12/2026, análise de outro agente):** a maior parte já existia (mensagem de WhatsApp
+  por página e por atalho, calculadora com WhatsApp e "Quero que instale", aviso de cookies menor). Feito agora:
+  `r24_wa_triagem.py` (fluxa-base `f8b0697`, deploy `6b2eab2e`, roda depois do r23): a barra fixa do celular de
+  cloro/ozônio/sauna/spa mandava "Minha bomba de calor não está esquentando" (herança do r16) — agora manda a mensagem
+  do topo; mensagens de serviço terminam com uma linha "Cidade: " (páginas de cidade já dizem "Sou de X"; dúvidas,
+  menu e parceiros ficam como estão). Sistema (PR #26 na main, sw v140): campo do orçamento virou "Como conheceu a
+  Fluxa?", com Site, Perfil do Google e parceiro (piscineiro, assistência, construtora); "WhatsApp direto" agora se
+  chama "Não sei (chamou no WhatsApp)" (mesmo valor no banco) e há dica pra perguntar. Em 25/12: Parceiro 9 (8 aprov.),
+  Já é cliente 8 (6), WhatsApp direto 4 (3), Site 1 (1).
