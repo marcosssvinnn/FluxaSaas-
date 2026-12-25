@@ -4806,3 +4806,5 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   "cloro e ozônio" virou "Gerador de cloro no cavalete" (âncora `#gerador-de-cloro`), com antes (casa de máquinas sem
   gerador) e depois (gerador num cavalete com registros, acima do filtro): `gerador-de-cloro-{antes,depois}.webp`. Título,
   descrição, subnav e llms.txt sem "ozônio". As fotos antigas de cloro e ozônio seguem nas outras páginas. Sem cidade.
+  Correção do Marcos (fluxa-base `88fec55`, deploy `6b2ed2e6`): o cavalete é um **bypass** (deixa tirar o gerador pra
+  manutenção) e o gerador NÃO fica fixo na parede. Título virou "Gerador de cloro com bypass."
