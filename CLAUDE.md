@@ -4751,3 +4751,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   fora: a publicação de 05/12 ("Comprou o equipamento pela internet?") ainda oferece motobomba sem limite de cidade.
 - **Regra nova do Marcos (25/12/2026):** pode falar de forma explícita "comprou pela internet? a gente instala" (substitui a
   regra antiga de não ser explícito demais com compra online).
+- **Publicação nova no Perfil (25/12/2026):** apagada a de 05/12 "Comprou o equipamento pela internet?" (as outras 3
+  ficaram) e publicada a nova "Comprou a bomba de calor pela internet…" (instalação a partir de R$ 1.490; motobomba e
+  filtro só nas 4 cidades), botão "Saiba mais" → /instalador-de-equipamentos-de-piscina/ com `utm_campaign=perfil_post`,
+  foto do técnico com a bomba Komeco no telhado. Resposta ao Anderson publicada. Os 10 serviços estão com texto e preço
+  novos no painel; falta confirmar pelo celular se já aparecem pro cliente ("Troca de motor de piscina" = R$ 265).
