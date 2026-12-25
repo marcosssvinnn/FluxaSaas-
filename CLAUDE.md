@@ -4707,3 +4707,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Marcos disse que mais dão retorno. Entraram no rodapé "Problemas comuns" de todas as páginas, sitemap e llms.txt.
   /bomba-de-calor-nao-esquenta/ ganhou "aquecedor" no título/H1 e FAQ do aquecedor elétrico; /sauna-e-spa/ com título,
   descrição e cartões de manutenção nesses problemas; links nas páginas de cloro e ozônio.
+- **Revisão geral do site (25/12/2026, fluxa-base `83cdab8`, deploy `6b2e79ad`, `r17_ajustes.py` roda por último;
+  `fluxa.css?v=1798944000`):** 43 páginas conferidas (links, imagens, títulos/descrições, canonical, sitemap, JSON-LD,
+  FAQ = JSON-LD, palavras proibidas) + layout em 360/390/1440 px sem rolagem lateral nem erro. Corrigido: pontuação logo
+  depois de `</b>` (12 páginas), descrição da calculadora (170 → ≤155), botão do cartão de serviço (`.act-card`) e
+  "Quero que instale pra mim" (`.maq`) que quebravam em 2 linhas no celular (regras no fim do `r678.css`).
