@@ -957,18 +957,21 @@
       </div>
       <div class="row">
         <div class="fl">
-          <label class="req">De onde veio este cliente?</label>
+          <label class="req">Como conheceu a Fluxa?</label>
           <select id="origem-cli" onchange="updOrigemCli();upd()">
             <option value="">— Selecione —</option>
             <option value="Já é cliente">✅ Já é cliente nosso</option>
+            <option value="Parceiro / Construtora">🤝 Parceiro (piscineiro, assistência, construtora)</option>
             <option value="Indicação">🗣️ Indicação de cliente</option>
+            <option value="Site">🌐 Site (achou no Google)</option>
+            <option value="Perfil do Google">📍 Perfil do Google / Maps</option>
             <option value="Anúncio Google">🔎 Anúncio do Google</option>
             <option value="Instagram / Facebook">📱 Instagram / Facebook</option>
-            <option value="WhatsApp direto">💬 WhatsApp direto</option>
-            <option value="Passou na loja / Fachada">🏪 Passou na loja / Fachada</option>
-            <option value="Parceiro / Construtora">🤝 Parceiro / Construtora</option>
+            <option value="Passou na loja / Fachada">🏪 Viu o carro / fachada</option>
+            <option value="WhatsApp direto">💬 Não sei (chamou no WhatsApp)</option>
             <option value="outro">✏️ Outro (digitar)</option>
           </select>
+          <div style="font-size:12px;color:var(--gray);margin-top:4px">Se não souber, pergunte: "Como você chegou na gente?"</div>
         </div>
         <div class="fl" id="origem-cli-outro-wrap" style="display:none">
           <label>Qual a origem?</label>

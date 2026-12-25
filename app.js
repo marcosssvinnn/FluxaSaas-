@@ -1006,7 +1006,7 @@ function getLojaBadge(id){
   return `<span class="loja-badge ${l.cor}">${l.nome}</span>`;
 }
 // Emoji por origem do lead (captação)
-const ORIGEM_EMOJI={'Já é cliente':'✅','Indicação':'🗣️','Anúncio Google':'🔎','Instagram / Facebook':'📱','WhatsApp direto':'💬','Passou na loja / Fachada':'🏪','Parceiro / Construtora':'🤝'};
+const ORIGEM_EMOJI={'Já é cliente':'✅','Indicação':'🗣️','Anúncio Google':'🔎','Instagram / Facebook':'📱','WhatsApp direto':'💬','Passou na loja / Fachada':'🏪','Parceiro / Construtora':'🤝','Site':'🌐','Perfil do Google':'📍'};
 function getOrigemBadge(origem){
   if(!origem) return '';
   const emoji=ORIGEM_EMOJI[origem]||'✏️';
