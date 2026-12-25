@@ -4712,3 +4712,11 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   FAQ = JSON-LD, palavras proibidas) + layout em 360/390/1440 px sem rolagem lateral nem erro. Corrigido: pontuação logo
   depois de `</b>` (12 páginas), descrição da calculadora (170 → ≤155), botão do cartão de serviço (`.act-card`) e
   "Quero que instale pra mim" (`.maq`) que quebravam em 2 linhas no celular (regras no fim do `r678.css`).
+- **Medição do site (25/12/2026, fluxa-base `8b0d829`, deploy `6b2e83e3`, `fluxa.js?v=1799030400`):** a origem da visita
+  não marca mais o link da bio do Instagram como anúncio (UTM vem antes do fbclid; fbclid sem UTM = instagram/facebook;
+  referrer l.instagram.com = instagram). Clarity (leitura de 25/12): cada visita gera uma cópia de 1 s sem etiqueta; o
+  registro próprio não duplica. Suspeita: o `clarity('consentv2', denied)` logo depois de carregar reinicia a sessão.
+  Plano: o Marcos desliga os cookies no painel do Clarity (Configurações → Configuração → Cookies); depois tirar a
+  chamada `consentv2 denied` do fluxa.js (sem o painel desligado, tirar a chamada faria o Clarity gravar cookie sem aceite).
+  Guardado pra 04/01: atalhos na página da bomba de calor ("Quero trocar a minha" precisa de bloco próprio), botão
+  "Quero que troque pra mim" abaixo dos kg na areia, aviso de cookies menor, revisão do caminho problema → serviço → orçamento e das cidades.
