@@ -4700,3 +4700,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   liga e desliga, código de erro, gerador de cloro (2 páginas) e motor queimou. Diagnóstico: o site trouxe 1 orçamento
   (origem "Site"); a maioria vem de parceiros, WhatsApp direto e clientes antigos; os de motobomba de longe vêm do Perfil
   do Google (textos pro Perfil entregues no chat, o Marcos cola).
+- **Páginas de problema de cloro, ozônio, sauna e spa (25/12/2026, fluxa-base `861ed68`, deploy `6b2e76bf`, `r16_problemas.py`,
+  roda depois do r15):** 4 páginas novas no modelo de "bomba de calor não esquenta" (geradas a partir dela):
+  /gerador-de-cloro-nao-gera-cloro/, /gerador-de-ozonio-nao-gera-ozonio/, /sauna-nao-esquenta/ (não liga, desarma o
+  disjuntor, não esquenta) e /spa-nao-aquece/ (painel não liga, não aquece, bomba de calor do spa) — os problemas que o
+  Marcos disse que mais dão retorno. Entraram no rodapé "Problemas comuns" de todas as páginas, sitemap e llms.txt.
+  /bomba-de-calor-nao-esquenta/ ganhou "aquecedor" no título/H1 e FAQ do aquecedor elétrico; /sauna-e-spa/ com título,
+  descrição e cartões de manutenção nesses problemas; links nas páginas de cloro e ozônio.
