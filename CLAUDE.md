@@ -4856,3 +4856,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   ou das dúvidas em 12 páginas: bomba de calor da cobertura (não esquenta, liga e desliga, código de erro, instalador,
   melhor trocador), motobomba (motor queimou, bomba e filtro), spa (spa não aquece, sauna e spa), gerador de cloro
   (3 páginas de cloro). Link "Ver mais serviços feitos" pra âncora do caso. Medir de novo em 2–3 semanas.
+- **Água a 30 °C na calculadora (27/12/2026, fluxa-base `2fd43c9`, deploy `6b305335`, `r32_temp30.py <site> <aquecedor-paginas.py>`,
+  roda depois do r31; `?v=1799553600` em fluxa.css e calculadora.js):** pedido do Marcos ("ninguém usa piscina a 28 °C aqui").
+  Calculadora completa começa em 30 °C; calculadora curta usa 30 °C. Páginas de 20 a 60 mil litros, "qual comprar", tabela e
+  dúvidas da calculadora e o total do /quanto-custa/ refeitos pela própria calculadora (ex.: 30 mil com capa 38.100 → 39.000
+  BTU/h, sem capa 43.600 → 45.100; 1º aquecimento ~35 h). Os textos dessas páginas tinham sido editados depois do gerador
+  antigo, então o r32 troca número por número e refaz só as frases com máquina/horas; o gerador antigo é usado só pra conta.
