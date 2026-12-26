@@ -4825,3 +4825,5 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   `instagram_click` com `local` e `video` (o handler `[data-ev]` do fluxa.js agora manda esses dois). Nome do
   condomínio (Dom Carlos) NÃO vai no site até o Marcos liberar. Reels: Komeco Dg5ynELv1xn, Fromtherm DhYwurPN5u_,
   Rheem DhK-8wLRi1b.
+  Atualização (fluxa-base `ce0f80a`): o Marcos liberou o nome; card = "Itapema · Fromtherm / Condomínio Dom Carlos".
+  Carrossel das motobombas reordenado (4, 3, 2, 5, 1), com a troca 4 de capa (pedido do Marcos).
