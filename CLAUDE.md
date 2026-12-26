@@ -4862,3 +4862,11 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   dúvidas da calculadora e o total do /quanto-custa/ refeitos pela própria calculadora (ex.: 30 mil com capa 38.100 → 39.000
   BTU/h, sem capa 43.600 → 45.100; 1º aquecimento ~35 h). Os textos dessas páginas tinham sido editados depois do gerador
   antigo, então o r32 troca número por número e refaz só as frases com máquina/horas; o gerador antigo é usado só pra conta.
+- **Calculadora que se explica (27/12/2026, fluxa-base `c844168`, deploy `6b3054c8`, `r33_calc_explica.py` roda depois do r32;
+  `?v=1799640000` em fluxa.css, fluxa.js e calculadora.js):** no resultado da calculadora completa: "De onde vem esse número"
+  (aquecer a água × repor o que perde, com barras), "Quer gastar menos na máquina?" (a combinação mais barata entre capa, fora do
+  inverno e −2 °C, só se economiza ≥ R$ 500, com o que muda), "E se…" (capa, época, ±2 °C a partir de 30; o toque refaz a conta,
+  evento `calculadora_ese`, liberado no registro próprio pela delta67). Junto das máquinas (também na compacta e na /indicacao/):
+  total máquina + instalação a partir de R$ 1.490 com o que a instalação inclui, e o quadro "A máquina do anúncio diz pra N mil
+  litros" (conta na condição de anúncio: verão, capa, 28 °C). Etapa 2 com dicas ao vivo em BTU/h (vento, capa, época, grau a mais).
+  Faixa de temperatura: "30 a 32 °C é o que mais se usa por aqui". Capa corta uns 40% das perdas (fCapa 0,6), não "metade".
