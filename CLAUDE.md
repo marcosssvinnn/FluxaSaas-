@@ -4816,3 +4816,12 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   /servicos-feitos/ (entre cloro e spa) com 5 trocas reais (fotos do Marcos, `motobomba-{1..5}-{antes,depois}.webp`,
   lista `TROCAS` no r25), num carrossel `.x-ads` com setas (CSS/JS só nessa página). Sem cidade (pedido do Marcos:
   são várias); só a frase da área (4 cidades). Adesivo de outra empresa desfocado na foto 4-antes.
+- **Instalações de bomba de calor com vídeo no Instagram (26/12/2026, fluxa-base `cbcd507`, deploy `6b2f21be`,
+  `r27_videos_instagram.py`, roda depois do r26; `fluxa.css`/`fluxa.js` `?v=1799121600`):** 4 cards (Komeco Itapema,
+  Fromtherm condomínio Itapema, Rheem Itajaí com reels; Tholz Jaraguá do Sul só foto). O card inteiro é link pro reel
+  (nova aba), com play e "▶ Ver o vídeo". Seção subida: home logo depois dos serviços (substituiu as "Instalações
+  recentes" mistas), bomba de calor logo depois dos atalhos, instalador logo depois de `#antes`; também em serviços
+  feitos. Komeco era marcada como Balneário Camboriú por engano: é Itapema (= a troca na cobertura). Clique =
+  `instagram_click` com `local` e `video` (o handler `[data-ev]` do fluxa.js agora manda esses dois). Nome do
+  condomínio (Dom Carlos) NÃO vai no site até o Marcos liberar. Reels: Komeco Dg5ynELv1xn, Fromtherm DhYwurPN5u_,
+  Rheem DhK-8wLRi1b.
