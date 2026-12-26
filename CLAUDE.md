@@ -4838,3 +4838,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   `<video data-auto data-src-m=…>` dentro do `.x-media`: a página abre com a foto; o `v2.js` só baixa o vídeo 600 ms
   depois do `load` (`quandoAberta`) e não baixa com economia de dados, internet 2g/3g ou movimento reduzido. No
   computador não baixa (só tem `data-src-m`). Testado: celular pede o vídeo depois do load e toca; computador não pede.
+- **Vídeo do topo também no computador + espaço menor (26/12/2026, fluxa-base `09c41f6`, deploy `6b304756`):** versão
+  `home-servicos-computador.mp4` (corte quadrado central 1080→900x900, 24 fps, sem som, ~6,1 MB) em `data-src`; celular
+  segue em `data-src-m`. A 1ª cena (0–3,6 s, camiseta com nome de outro negócio) foi cortada nos dois arquivos (55 s);
+  links com `?v=2` pra não pegar o vídeo antigo do cache. Espaço entre as marcas e "Instalações recentes" reduzido
+  (bloco r30 no `r678.css`, `fluxa.css?v=1799380800`): 96 px no computador, 68 px no celular.
