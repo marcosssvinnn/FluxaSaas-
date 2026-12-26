@@ -4808,3 +4808,4 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   descrição, subnav e llms.txt sem "ozônio". As fotos antigas de cloro e ozônio seguem nas outras páginas. Sem cidade.
   Correção do Marcos (fluxa-base `88fec55`, deploy `6b2ed2e6`): o cavalete é um **bypass** (deixa tirar o gerador pra
   manutenção) e o gerador NÃO fica fixo na parede. Título virou "Gerador de cloro com bypass."
+- **Cidades dos casos (26/12/2026, fluxa-base `d653446`):** gerador de cloro e spa são de Porto Belo (no eyebrow dos dois).
