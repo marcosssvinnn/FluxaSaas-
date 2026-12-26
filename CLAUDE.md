@@ -4827,3 +4827,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Rheem DhK-8wLRi1b.
   Atualização (fluxa-base `ce0f80a`): o Marcos liberou o nome; card = "Itapema · Fromtherm / Condomínio Dom Carlos".
   Carrossel das motobombas reordenado (4, 3, 2, 5, 1), com a troca 4 de capa (pedido do Marcos).
+- **Topo da home no celular (26/12/2026, fluxa-base `fb8ff55`, deploy `6b3013af`, `r28_hero_celular.py`, roda depois do
+  r27; `fluxa.css?v=1799208000`):** no celular a foto do topo mostrava só o meio (costas do técnico, escuro). Agora um
+  `<picture>` usa `organizacao-…-celular.webp` (recorte 600x822 com o técnico e a bomba de calor) abaixo de 700 px, com
+  camada escura mais leve em cima e sombra no título. Computador igual. Próximo passo: vídeo vertical de 6–10 s, sem som,
+  ~1–2 MB, no lugar da foto no celular (o `.x-media` já aceita `<video>`), quando o Marcos mandar.
