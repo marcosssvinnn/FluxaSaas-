@@ -4843,3 +4843,16 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   segue em `data-src-m`. A 1ª cena (0–3,6 s, camiseta com nome de outro negócio) foi cortada nos dois arquivos (55 s);
   links com `?v=2` pra não pegar o vídeo antigo do cache. Espaço entre as marcas e "Instalações recentes" reduzido
   (bloco r30 no `r678.css`, `fluxa.css?v=1799380800`): 96 px no computador, 68 px no celular.
+- **5 melhorias de conversão (26/12/2026, fluxa-base `54d2efc`, deploy `6b304dc2`, `r31_conversao2.py`, roda depois do
+  r30; `fluxa.css`/`v2.js`/`seletores.js` `?v=1799467200`):** base = 14 dias de `site_eventos` (133 páginas vistas,
+  6 WhatsApp, quase todos da home). (1) Motor queimou: botão do topo "Mandar a foto da plaqueta", 3 passos numerados
+  (`.x-passos3`) e foto do topo = motobomba nova (troca 4). (2) Areia: aviso da troca a partir de R$ 250 logo abaixo
+  dos kg (`.x-troca-areia`), botão "Quero que troque pra mim" no topo e no resultado do seletor (`.sel-kg-btn`).
+  (3) Quanto custa: "Pedir →" (`.qc-pedir`, evento `tabela_<serviço>`) em cada serviço da tabela e dos cartões do
+  celular, com o serviço escrito na mensagem. (4) Bomba de calor: vídeo de 19 s só com instalação de bomba de calor
+  (`assets/video/bomba-de-calor-topo.mp4`, 600x600, 1,5 MB, cortado de 8–13,5 s e 20–33,5 s do vídeo original) no
+  topo, e a frase "Comprou a bomba de calor pela internet? A gente instala…" numa linha própria (`.x-dest`), visível
+  também no celular. (5) Bloco "Antes e depois" (`#antes-e-depois`, evento `antes_depois`) antes de "Serviços feitos"
+  ou das dúvidas em 12 páginas: bomba de calor da cobertura (não esquenta, liga e desliga, código de erro, instalador,
+  melhor trocador), motobomba (motor queimou, bomba e filtro), spa (spa não aquece, sauna e spa), gerador de cloro
+  (3 páginas de cloro). Link "Ver mais serviços feitos" pra âncora do caso. Medir de novo em 2–3 semanas.
