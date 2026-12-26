@@ -4809,3 +4809,6 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Correção do Marcos (fluxa-base `88fec55`, deploy `6b2ed2e6`): o cavalete é um **bypass** (deixa tirar o gerador pra
   manutenção) e o gerador NÃO fica fixo na parede. Título virou "Gerador de cloro com bypass."
 - **Cidades dos casos (26/12/2026, fluxa-base `d653446`):** gerador de cloro e spa são de Porto Belo (no eyebrow dos dois).
+- **Preço no cartão da bomba de calor (26/12/2026, fluxa-base `c45c5b3`, `r26_preco_bomba.py`, roda depois do r25):** o
+  cartão da home dizia "Instalação e manutenção… a partir de R$ 495" e parecia o preço da instalação. Agora: "A partir de:
+  Instalação R$ 1.490 / Manutenção R$ 495" (com &nbsp; pra o R$ não quebrar longe do número no celular).
