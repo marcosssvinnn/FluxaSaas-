@@ -4832,3 +4832,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   `<picture>` usa `organizacao-…-celular.webp` (recorte 600x822 com o técnico e a bomba de calor) abaixo de 700 px, com
   camada escura mais leve em cima e sombra no título. Computador igual. Próximo passo: vídeo vertical de 6–10 s, sem som,
   ~1–2 MB, no lugar da foto no celular (o `.x-media` já aceita `<video>`), quando o Marcos mandar.
+- **Vídeo de fundo no topo da home, só no celular (26/12/2026, fluxa-base `dc37bc5`, deploy `6b302f22`,
+  `r29_video_topo.py`, roda depois do r28; `v2.js?v=1799294400`):** vídeo do Marcos (59 s de instalações, original
+  84 MB) comprimido pra 540x960, 24 fps, sem som, 3,5 MB em `/assets/video/home-servicos-celular.mp4`.
+  `<video data-auto data-src-m=…>` dentro do `.x-media`: a página abre com a foto; o `v2.js` só baixa o vídeo 600 ms
+  depois do `load` (`quandoAberta`) e não baixa com economia de dados, internet 2g/3g ou movimento reduzido. No
+  computador não baixa (só tem `data-src-m`). Testado: celular pede o vídeo depois do load e toca; computador não pede.
