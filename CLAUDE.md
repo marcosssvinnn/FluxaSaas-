@@ -4812,3 +4812,7 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
 - **Preço no cartão da bomba de calor (26/12/2026, fluxa-base `c45c5b3`, `r26_preco_bomba.py`, roda depois do r25):** o
   cartão da home dizia "Instalação e manutenção… a partir de R$ 495" e parecia o preço da instalação. Agora: "A partir de:
   Instalação R$ 1.490 / Manutenção R$ 495" (com &nbsp; pra o R$ não quebrar longe do número no celular).
+- **Trocas de motobomba em carrossel (26/12/2026, fluxa-base `f474083`):** o caso `MOTOBOMBA` voltou pra
+  /servicos-feitos/ (entre cloro e spa) com 5 trocas reais (fotos do Marcos, `motobomba-{1..5}-{antes,depois}.webp`,
+  lista `TROCAS` no r25), num carrossel `.x-ads` com setas (CSS/JS só nessa página). Sem cidade (pedido do Marcos:
+  são várias); só a frase da área (4 cidades). Adesivo de outra empresa desfocado na foto 4-antes.
