@@ -4901,3 +4901,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   água não chega a 30 °C"). Genesis 20/25 Pro com 60/75 m³: a Fluidra não publica a linha Pro, então vale o menor volume que ela
   publica pro Genesis comum de mesma produção (tabela do site, 8 h/dia). Genesis 25 Pro segue sem link (único anúncio recusado
   pelo programa de afiliados).
+- **Épocas da calculadora (27/12/2026, fluxa-base `5c39326`, deploy `6b306ca3`, `r41_epocas.py`, roda depois do r40;
+  `calculadora.js?v=1799985600`):** o Marcos disse que os clientes mais pedem "só no verão" e "o ano inteiro (inverno e verão)".
+  Botões na ordem O ano inteiro (inverno e verão) · Só no verão (de dezembro a março) · Fora do inverno (de setembro a maio);
+  dicas e "E se…" na mesma ordem. Verão: água de partida 20 → 24 °C (média do ar de dez a mar no litoral); só muda as horas do
+  1º aquecimento (30 mil L com capa: 30 h → 18 h). Horas acima de 48 aparecem em dias. BTU/h e máquinas iguais (5.376 casos).
+  Verão segue comparando com a capacidade nominal (ar a 26 °C), como Komeco: a conta usa ar de 19 °C e não conta o sol.
