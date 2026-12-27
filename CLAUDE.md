@@ -4914,3 +4914,8 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   25 A ou só trifásico), sem capa no inverno (1º aquecimento > 3 dias) e vento forte. Aviso "Atenção: … Veja o que muda" logo
   abaixo do BTU/h, com link pro bloco (`#calc-esp`). No caso com detalhe o bloco substitui o "Quer uma indicação feita pra sua
   casa?"; botão "Pedir acompanhamento" (mensagem pede acompanhamento + motivos + código). BTU/h e máquinas iguais (5.376 casos).
+- **Sitemap com data real (27/12/2026, fluxa-base `658c1fb`, deploy `6b306f13`, `r43_lastmod.py`, rodar de dentro de
+  `03_site/site_no_ar` sempre que publicar mudança de texto):** o lastmod estava em 10/12 em quase tudo; agora é a data do último
+  commit que mudou o texto da página (ignora só troca de `?v=`). IndexNow avisado das 42 URLs. Search Console (até 25/12, 28 dias):
+  49 cliques / 5.794 impressões (antes 12 / 317), posição 7,8; areia 3.101 imp/16 cliques; quanto custa 692/6; liga e desliga 595/2;
+  motor queimou 199/0 (posição 10,5); gerador de cloro posição 47,8. As 4 páginas de problema de 25/12 já aparecem; /servicos-feitos/ ainda não.
