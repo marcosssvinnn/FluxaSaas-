@@ -4919,3 +4919,14 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   commit que mudou o texto da página (ignora só troca de `?v=`). IndexNow avisado das 42 URLs. Search Console (até 25/12, 28 dias):
   49 cliques / 5.794 impressões (antes 12 / 317), posição 7,8; areia 3.101 imp/16 cliques; quanto custa 692/6; liga e desliga 595/2;
   motor queimou 199/0 (posição 10,5); gerador de cloro posição 47,8. As 4 páginas de problema de 25/12 já aparecem; /servicos-feitos/ ainda não.
+- **Gerador de cloro e ozônio separado de automação e LED (27/12/2026, fluxa-base `e733f1d`/`b1e8ebe`, deploy `6b30730f`,
+  `r44_cloro_ozonio.py` roda depois do r43; `fluxa.css`/`calculadora.js` `?v=1800158400`):** pedido do Marcos (gerador de cloro
+  traz resultado, principalmente instalação; LED pouco; LED junto da automação). Nova `/gerador-de-cloro-e-ozonio/` com foco em
+  instalação: bloco de cloro e de ozônio (texto + foto + cartão "Sob orçamento"), "Qual faz sentido" com vitrine de fotos de modelos
+  (`.x-prod`, Genesis, Komeco, Blue Star, Dual; CSS bloco r44 no `r678.css`), passos da instalação (bypass, elétrica junto da
+  motobomba), antes e depois, manutenção (links pras páginas de problema), 9 dúvidas = JSON-LD. `/gerador-de-cloro-e-led/` apagada,
+  301 no netlify.toml. `/automacao-de-piscina/` virou "Automação e LED" (seção `#led`, 2 dúvidas de LED). Menu e rodapé: "Gerador
+  de cloro e ozônio" + "Automação e LED"; cartões das cidades (falavam de LED/timer/comando) apontam pra automação com foto do
+  painel. Pedido do Marcos: páginas com mais fotos, sobretudo no celular.
+- Search Console (resultado do agente, 26/12): os 8 pedidos de indexação aceitos, sitemap lido com 42 páginas; /servicos-feitos/
+  "detectada, mas não indexada" (normal pra página nova). Olhar de novo em 1–2 semanas.
