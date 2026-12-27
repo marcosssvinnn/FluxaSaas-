@@ -4907,3 +4907,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   dicas e "E se…" na mesma ordem. Verão: água de partida 20 → 24 °C (média do ar de dez a mar no litoral); só muda as horas do
   1º aquecimento (30 mil L com capa: 30 h → 18 h). Horas acima de 48 aparecem em dias. BTU/h e máquinas iguais (5.376 casos).
   Verão segue comparando com a capacidade nominal (ar a 26 °C), como Komeco: a conta usa ar de 19 °C e não conta o sol.
+- **Caso fora do padrão explicado (27/12/2026, fluxa-base `e9e31a3`, deploy `6b306e4d`, `r42_caso_especial.py`, roda depois do
+  r41; CSS no `r678.css` (bloco r42), `?v=1800072000` em fluxa.css/calculadora.js):** pedido do Marcos: caso fora do padrão tem que
+  ser bem explicado e chamar pra acompanhamento. Cada motivo tem título + por que foge do padrão + "O que a gente confere" (fora de
+  SC: "Confira com o instalador"), e todos aparecem (antes só 2). Motivos novos: elétrica (todas as máquinas indicadas pedem mais de
+  25 A ou só trifásico), sem capa no inverno (1º aquecimento > 3 dias) e vento forte. Aviso "Atenção: … Veja o que muda" logo
+  abaixo do BTU/h, com link pro bloco (`#calc-esp`). No caso com detalhe o bloco substitui o "Quer uma indicação feita pra sua
+  casa?"; botão "Pedir acompanhamento" (mensagem pede acompanhamento + motivos + código). BTU/h e máquinas iguais (5.376 casos).
