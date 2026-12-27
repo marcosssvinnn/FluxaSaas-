@@ -4930,3 +4930,17 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   painel. Pedido do Marcos: páginas com mais fotos, sobretudo no celular.
 - Search Console (resultado do agente, 26/12): os 8 pedidos de indexação aceitos, sitemap lido com 42 páginas; /servicos-feitos/
   "detectada, mas não indexada" (normal pra página nova). Olhar de novo em 1–2 semanas.
+- **Bomba de calor: "a gente ajuda a escolher e instala" (27/12/2026, fluxa-base `ff6e317`, `r45_escolha_instala.py`, roda
+  depois do r44; `?v=1800244800` em fluxa.css/fluxa.js/calculadora.js/v2.js):** decisão do Marcos depois de um estudo do preço
+  (docs/estudo-preco-instalacao-bomba-de-calor.md) e de revisão por outra IA. Público principal da /trocador-de-calor/ = quem ainda
+  vai comprar. Topo: "Vai comprar uma bomba de calor? A gente ajuda a escolher e instala." + 2 cartões (Ainda vai comprar? →
+  calculadora, evento `caminho_vai_comprar`, link "manda o link que a gente confere"; Já comprou? → instalação a partir de R$ 1.490,
+  `caminho_ja_comprou`). Ordem: topo → calculadora → `#conferencia` (bloco novo "Manda o modelo antes de fechar a compra": análise
+  inicial sem custo pelo WhatsApp, confirmação final no local) → instalações → inverter → instalação (caixa `.x-pinst` com preço e o
+  que está incluso) → trocar → manutenção. Calculadora (aqui e na /calculadora-bomba-de-calor/): cidade na etapa 1, extras dentro de
+  "Tem hidromassagem, cascata ou borda infinita?", botão "Ver a potência →" calcula com os padrões e a etapa 2 virou opcional; card
+  "Conferir este modelo comigo" e bloco final "Gostou de algum modelo? Antes de comprar, manda pra gente" (`conferir_resultado`).
+  Faixa `.x-conf` de todas as páginas: o "Instalação de bomba de calor a partir de R$ 1.490" virou "Instalação de qualquer marca".
+  Correções: R$ 11.248 → 10.826 no quanto-custa, sem "menor parte da conta", instalador sem "costuma valer pelo preço".
+  delta68: eventos novos aceitos. Medir 3–4 semanas (caminhos, calculadora_usada/calculou, conversas "vou comprar, confere pra mim",
+  orçamentos aprovados) antes da fase 3 (home, quanto-custa com o total primeiro, página do instalador).

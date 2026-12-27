@@ -1,0 +1,9 @@
+-- delta68 (27/12/2026, APLICADO via conector Supabase): registro próprio do site aceita
+-- calculadora_usada (começou a calculadora), caminho_vai_comprar e caminho_ja_comprou
+-- (os dois caminhos do topo da página da bomba de calor, r45). Resto igual ao delta67.
+-- Função completa: ver pg_get_functiondef('registrar_evento_site'::regproc); a lista de eventos agora é:
+-- pagina_vista, whatsapp_click, phone_click, instagram_click, calculadora_calculou, calculadora_ver_maquinas,
+-- calculadora_whatsapp, calculadora_mercadolivre, calculadora_lead, calculadora_caso_especial_whatsapp,
+-- calculadora_compacta, calculadora_ese, calculadora_usada, caminho_vai_comprar, caminho_ja_comprou,
+-- seletor_usado, seletor_whatsapp, seletor_mercadolivre, simulador_whatsapp, teste_whatsapp,
+-- indicacao_vista, avaliacoes_google.
