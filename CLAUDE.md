@@ -4955,3 +4955,16 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   trocou "Troca de filtro" por "Troca de bomba de calor". /quanto-custa/: linha, cartão, bloco "Entra no valor" e FAQ da troca.
   App: piso "Troca de bomba de calor" R$ 999 em `config.precificacao.pisos`. Search Console (35 dias): buscas de compra de bomba
   de calor quase não aparecem (trocador 91 imp., "melhor trocador" posição 55–70); orgânico de compra é lento → tráfego pago.
+- **Google Ads da Fluxa (conta 497-359-7266, lida e ajustada pelo Windsor em 27/12/2026):** Windsor (conta pessoal do Marcos,
+  plano grátis = 1 conta) agora tem o Google Ads da Fluxa no lugar do Search Console (o SC segue no banco via `gsc-oauth`).
+  4 campanhas de pesquisa, todas PAUSADAS e sem nenhum gasto: Aquecimento (R$ 8,88/dia, 7 cidades), Bomba/filtro/cloro,
+  Sauna e spa, Alto valor região ampliada (Tijucas, Penha, Piçarras, Brusque, GCR). Lances = maximizar cliques. ~80 negativas
+  por campanha. Feito: 5 anúncios reescritos (ajuda a escolher, confere o modelo, troca R$ 999, sem "material incluso"); grupo
+  novo "Troca de bomba de calor" (203001563693, 8 palavras, anúncio, tudo pausado → #trocar); grupo Instalação aponta pra
+  /trocador-de-calor/#instalacao; 17 negativas novas (sentido industrial/carro/solar/informativo); callouts "Material Incluso",
+  "Valor Fechado pela Foto", "Relatório com fotos" trocados; sitelinks "Troca a Partir de R$ 999" e "Confere Antes de Comprar";
+  grupos de motobomba e sauna da região ampliada pausados. Conversão = GA4 `whatsapp_click` (primária). r47 (fluxa-base `9e8b1d5`,
+  deploy `6b319e7a`, `calculadora.js?v=1800417600`): clique no WhatsApp da calculadora também manda `whatsapp_click` pro GA4
+  (`gaWa`, só GA4, pra não contar dobrado no registro próprio). Ativar campanha/grupo/palavra e mudar orçamento pede ok do Marcos
+  (o Windsor exige confirmação). Risco: GA4 só conta conversão com cookie aceito (poucos aceitam); o número real de contatos do
+  anúncio fica no registro próprio (`site_eventos`, origem `google-ads`).
