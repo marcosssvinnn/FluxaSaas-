@@ -4870,3 +4870,13 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   total máquina + instalação a partir de R$ 1.490 com o que a instalação inclui, e o quadro "A máquina do anúncio diz pra N mil
   litros" (conta na condição de anúncio: verão, capa, 28 °C). Etapa 2 com dicas ao vivo em BTU/h (vento, capa, época, grau a mais).
   Faixa de temperatura: "30 a 32 °C é o que mais se usa por aqui". Capa corta uns 40% das perdas (fCapa 0,6), não "metade".
+- **Calculadora corrigida pela revisão do método (27/12/2026, fluxa-base `5eac998`, deploy `6b305d62`, `r34_calc_perdas.py` e
+  `r35_paginas_perdas.py <site> <aquecedor-paginas.py> <pasta com os assets de antes>`, rodam depois do r33; `calculadora.js?v=1799726400`):**
+  base = relatório "Calculadora de bomba de calor da Fluxa: revisão do método e dos números" (26/12). U voltou pra 10/14/18/24 e a
+  capa (aberta) pra 0,5 (a calibração de 10/12 deixava a perda sem capa 2 a 3 vezes baixa); fora do inverno compara com a cap15
+  (ar a 15 °C); piso pra piscina aberta sem capa: 1,1 × área × UR × (água − (ar de projeto + 6,5)), UR 35/43/52/60 (`config.piso`);
+  primeiro aquecimento sem capa usa essa perda real (card avisa "sem capa e sem contar o sol"); água parte de 17 °C no ano inteiro
+  (`epoca.<x>.tAguaInicial`, `FluxaCalc.tAgua`). 30 mil L: com capa 39.000 → 40.000, sem capa 45.100 → 50.300 (Sodramar TIV 75, igual
+  ao simulador da marca). Páginas de 20 a 60 mil, tabela/dúvidas da calculadora, central e quanto-custa refeitas. Não feito: Jaraguá
+  do Sul (não está na lista de cidades). Links mortos da planilha de 26/12 (Titanium 4/7, TIV 45, FTi-55, Dual 10/15, Home 85, Top
+  Turbo 6/9) continuam no catálogo até o Marcos preencher os links novos.
