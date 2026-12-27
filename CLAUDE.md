@@ -4895,3 +4895,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   em todas as páginas; ao vivo em 360/1440 px: 8x4x1,4 Itapema = 59.800 (44.500 + 15.300), dicas aparecem, sem erro nem rolagem
   lateral. `r39_paginas_catalogo.py` substitui o r37 para refazer páginas de volume e a central quando o catálogo mudar.
   Pendentes: preço da Brustec BR-40 (anúncio R$ 8.049 × catálogo R$ 7.599) e incluir "só no verão" no "Quer gastar menos".
+- **"Só no verão" no "Quer gastar menos" + Genesis Pro (27/12/2026, fluxa-base `76c7efc`, deploy `6b306a4b`, `r40_eco_verao.py`,
+  roda depois do r39; `calculadora.js?v=1799899200`):** quando capa, fora do inverno e −2 °C não economizam ≥ R$ 500, a caixa
+  testa "só no verão" (ex.: 45 mil L com capa, ano inteiro → só no verão, uns R$ 6.500 a menos; o cuidado diz "fora do verão a
+  água não chega a 30 °C"). Genesis 20/25 Pro com 60/75 m³: a Fluidra não publica a linha Pro, então vale o menor volume que ela
+  publica pro Genesis comum de mesma produção (tabela do site, 8 h/dia). Genesis 25 Pro segue sem link (único anúncio recusado
+  pelo programa de afiliados).
