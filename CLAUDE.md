@@ -4887,3 +4887,11 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   refaz a tabela de preço do cloro e a lista do ozônio. Genesis 25 Pro sem link (o programa de afiliados recusou o anúncio).
   `r37_refaz_maquinas.py` = r35 sem a trava de "já feito": refaz quadros, máquinas e preços das páginas de 20 a 60 mil litros
   e do /quanto-custa/ com o catálogo atual (rodar de novo sempre que o catálogo de bombas mudar).
+- **Testes da calculadora por outro agente (27/12/2026, fluxa-base `c4eb984`, deploy `6b3066c2`, `r38_calc_testes.py` e
+  `r39_paginas_catalogo.py`, rodam depois do r37; `?v=1799812800` em fluxa.css e calculadora.js):** 20 correções de tela e de
+  texto: partes de "De onde vem esse número" somam o total; o código do cálculo não perde decimais; avisos de medida absurda;
+  "44.800 litros" aceito; título visível; botões em 1 linha; dicas sem repetição; "capa corta pela metade" (era 40%). Conferido
+  daqui: a conta não mudou (5.376 casos iguais em BTU/h e máquinas); os 15 arquivos no ar são iguais ao repositório; FAQ = JSON-LD
+  em todas as páginas; ao vivo em 360/1440 px: 8x4x1,4 Itapema = 59.800 (44.500 + 15.300), dicas aparecem, sem erro nem rolagem
+  lateral. `r39_paginas_catalogo.py` substitui o r37 para refazer páginas de volume e a central quando o catálogo mudar.
+  Pendentes: preço da Brustec BR-40 (anúncio R$ 8.049 × catálogo R$ 7.599) e incluir "só no verão" no "Quer gastar menos".
