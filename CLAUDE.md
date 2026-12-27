@@ -4944,3 +4944,14 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Correções: R$ 11.248 → 10.826 no quanto-custa, sem "menor parte da conta", instalador sem "costuma valer pelo preço".
   delta68: eventos novos aceitos. Medir 3–4 semanas (caminhos, calculadora_usada/calculou, conversas "vou comprar, confere pra mim",
   orçamentos aprovados) antes da fase 3 (home, quanto-custa com o total primeiro, página do instalador).
+- **Troca de bomba de calor a partir de R$ 999 + "o que está incluso" (27/12/2026, fluxa-base `1fa6eb5`, deploy `6b319a8b`,
+  `r46_troca_incluso.py` roda depois do r45; `?v=1800331200` em fluxa.css/fluxa.js/calculadora.js/v2.js):** decisão do Marcos:
+  troca a partir de R$ 999 (hidráulica e elétrica normalmente já existem; ajuste vira orçamento) com **6 meses de garantia na mão
+  de obra** (o resto segue 90 dias). /trocador-de-calor/: bloco `#trocar` virou oferta (`.x-oferta`, cartão laranja `.x-of-card`
+  com selo "Oferta pra troca"), atalho do topo "Troca a partir de R$ 999" (`caminho_troca`), FAQ nova, título "Bomba de calor
+  para piscina em Itapema: instalação e troca | Fluxa"; caixa de instalação com 6 itens com argumento (conferência, by-pass,
+  circuito exclusivo, lugar certo, programada com a motobomba, conforme o manual = garantia de fábrica). Home: card da bomba de
+  calor = "Vai comprar? A gente calcula… / Ajuda pra escolher sem custo · Troca R$ 999 · Instalação R$ 1.490"; faixa de preços
+  trocou "Troca de filtro" por "Troca de bomba de calor". /quanto-custa/: linha, cartão, bloco "Entra no valor" e FAQ da troca.
+  App: piso "Troca de bomba de calor" R$ 999 em `config.precificacao.pisos`. Search Console (35 dias): buscas de compra de bomba
+  de calor quase não aparecem (trocador 91 imp., "melhor trocador" posição 55–70); orgânico de compra é lento → tráfego pago.
