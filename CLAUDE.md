@@ -4880,3 +4880,10 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   ao simulador da marca). Páginas de 20 a 60 mil, tabela/dúvidas da calculadora, central e quanto-custa refeitas. Não feito: Jaraguá
   do Sul (não está na lista de cidades). Links mortos da planilha de 26/12 (Titanium 4/7, TIV 45, FTi-55, Dual 10/15, Home 85, Top
   Turbo 6/9) continuam no catálogo até o Marcos preencher os links novos.
+- **Links de afiliado novos (27/12/2026, fluxa-base `55df036`, deploy `6b3060c0`):** o agente do Marcos gerou 14 dos 15 links
+  pendentes na conta MARCOSSVINN. `r36_links.py` aplica link + preço de 27/12 (bomba: Titanium 4 e 7, TIV 45, KOBC-L 025QC e
+  055QC, FTi-55, KOBC 17QC; ozônio: Dual 10/15, Home 85/200; vapor: Top Turbo 6/9; cloro: Genesis 20 Pro), dá aos Genesis
+  20/25 Pro 20/25 g/h e 68/85 m³ (o anúncio do ML e o manual do Genesis comum batem; a Fluidra não publica a linha Pro) e
+  refaz a tabela de preço do cloro e a lista do ozônio. Genesis 25 Pro sem link (o programa de afiliados recusou o anúncio).
+  `r37_refaz_maquinas.py` = r35 sem a trava de "já feito": refaz quadros, máquinas e preços das páginas de 20 a 60 mil litros
+  e do /quanto-custa/ com o catálogo atual (rodar de novo sempre que o catálogo de bombas mudar).
