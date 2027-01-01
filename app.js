@@ -319,6 +319,10 @@ function aplicarPermissoesPerfil(){
   if(typeof _fluxaAtualizarBadgeNotif==='function'){
     try{ _fluxaAtualizarBadgeNotif(); }catch(e){ console.warn('[notif-badge]', e?.message||e); }
   }
+  // ── Modo privacidade (olhinho): restaura o estado do aparelho e reaplica ──
+  if(typeof privAplicar==='function'){
+    try{ privAplicar(); }catch(e){ console.warn('[priv]', e?.message||e); }
+  }
 }
 
 // Atualiza badge de usuário no header
@@ -2366,6 +2370,7 @@ function go(p){
     setTimeout(renderOnboarding,180);
     setTimeout(renderPainelCRM,250);
     setTimeout(renderPainelCaixa,260);
+    setTimeout(renderPainelSite,280);
     setTimeout(renderPainelFilaHoje,250); // task #45 — junta funil+estoque; roda de novo abaixo se a cadência ligar depois
     setTimeout(_notifAtualizarBadge,300); // sino reflete os mesmos alertas, alcançáveis de qualquer tela
     // Cadência de recompra — atrás de flag (ver comentário em renderPainelCadencia).
@@ -2476,6 +2481,159 @@ function toggleGear(){
   if(abrir && typeof closeNotificacoes==='function') closeNotificacoes();
   m.style.display=abrir?'block':'none';
 }
+
+// ──────────────────────────────────────────────────
+//  MODO PRIVACIDADE ("olhinho") — oculta valores e dados sensíveis na TELA
+//  para foto/vídeo. 100% client-side, não muda nada no banco. Preferência do
+//  APARELHO (localStorage cru, global — não namespaced por empresa).
+//
+//  Mecanismo: ao ligar, varre os text nodes visíveis (TreeWalker a partir de
+//  #main-content), envolve os trechos sensíveis num <span class="priv-mask">,
+//  e o CSS (body.priv-on .priv-mask{filter:blur}) embaça. Desligar = só tira a
+//  classe do body (instantâneo); os spans que sobram são inertes e somem no
+//  próximo redesenho. Um MutationObserver reaplica quando a tela redesenha.
+//
+//  O que oculta (decisão do Marcos — "tudo sensível"):
+//   - por PADRÃO: R$, telefone, CNPJ, CPF  (têm formato → regex)
+//   - por LISTA de clientes carregada: nome e endereço (não têm formato)
+// ──────────────────────────────────────────────────
+const LS_PRIV='fluxa_priv_tela';
+let _privObserver=null, _privScanTimer=null, _privScanning=false;
+
+function privAtivo(){ try{ return localStorage.getItem(LS_PRIV)==='1'; }catch(e){ return false; } }
+
+// Padrões com formato próprio (ordem importa p/ merge; CNPJ antes de CPF).
+const _PRIV_REGEXES=[
+  /R\$\s?\d[\d.]*(?:,\d{1,2})?/g,                         // R$ 1.234,56
+  /\b\d{2}\.?\d{3}\.?\d{3}\/\d{4}-?\d{2}\b/g,             // CNPJ
+  /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g,                       // CPF formatado
+  /\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g              // telefone BR (fixo/cel)
+];
+
+// Monta um regex único com os literais sensíveis (nome/endereço) dos clientes
+// em memória. Escapa metacaracteres; ignora literais curtos (<3) p/ não casar
+// lixo. Reconstruído a cada varredura (cliente novo entra sozinho).
+function _privLiteraisRegex(){
+  let lits=[];
+  try{
+    const cs=(typeof lsCliLer==='function'?lsCliLer():[])||[];
+    cs.forEach(c=>{
+      if(c && c.nome && (''+c.nome).trim().length>=3) lits.push((''+c.nome).trim());
+      if(c && c.endereco && (''+c.endereco).trim().length>=4) lits.push((''+c.endereco).trim());
+    });
+  }catch(e){ console.warn('[priv:literais]', e?.message||e); }
+  if(!lits.length) return null;
+  // únicos, maiores primeiro (casa o endereço inteiro antes de um pedaço).
+  lits=[...new Set(lits)].sort((a,b)=>b.length-a.length).slice(0,800);
+  const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  try{ return new RegExp(lits.map(esc).join('|'),'gi'); }
+  catch(e){ console.warn('[priv:regex]', e?.message||e); return null; }
+}
+
+// Núcleo PURO (testável): devolve os intervalos [ini,fim) a mascarar num texto.
+function _privRanges(txt, litRe){
+  if(!txt) return [];
+  const ranges=[];
+  const push=re=>{ if(!re) return; re.lastIndex=0; let m; while((m=re.exec(txt))){ if(m[0]) ranges.push([m.index, m.index+m[0].length]); if(m.index===re.lastIndex) re.lastIndex++; } };
+  _PRIV_REGEXES.forEach(push);
+  push(litRe);
+  if(!ranges.length) return [];
+  // merge de sobreposições/adjacências
+  ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const out=[ranges[0].slice()];
+  for(let i=1;i<ranges.length;i++){
+    const r=ranges[i], last=out[out.length-1];
+    if(r[0]<=last[1]) last[1]=Math.max(last[1], r[1]);
+    else out.push(r.slice());
+  }
+  return out;
+}
+
+// Substitui um text node pelos pedaços, com os trechos sensíveis em <span.priv-mask>.
+function _privMascararNode(node, litRe){
+  const txt=node.nodeValue;
+  const ranges=_privRanges(txt, litRe);
+  if(!ranges.length) return false;
+  const frag=document.createDocumentFragment();
+  let pos=0;
+  ranges.forEach(([ini,fim])=>{
+    if(ini>pos) frag.appendChild(document.createTextNode(txt.slice(pos,ini)));
+    const sp=document.createElement('span');
+    sp.className='priv-mask';
+    sp.textContent=txt.slice(ini,fim);
+    frag.appendChild(sp);
+    pos=fim;
+  });
+  if(pos<txt.length) frag.appendChild(document.createTextNode(txt.slice(pos)));
+  node.parentNode.replaceChild(frag, node);
+  return true;
+}
+
+// Não mascarar dentro destes (inputs, templates de PDF, o próprio botão, etc.)
+function _privPular(el){
+  if(!el) return true;
+  const tag=el.nodeName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='SCRIPT'||tag==='STYLE'||tag==='CANVAS'||tag==='OPTION') return true;
+  if(el.isContentEditable) return true;
+  if(el.closest && el.closest('.pdoc, .priv-skip')) return true;
+  return false;
+}
+
+function _privVarrer(root){
+  if(_privScanning) return;
+  _privScanning=true;
+  try{
+    const litRe=_privLiteraisRegex();
+    // body (não só #main-content): modais são anexados ao body (histórico do
+    // cliente, detalhe de orçamento, assinatura) e também têm dado sensível.
+    (root&&root.length?root:[root||document.body]).forEach(r=>{
+      if(!r || r.nodeType!==1) return;
+      const walker=document.createTreeWalker(r, NodeFilter.SHOW_TEXT, {
+        acceptNode(n){
+          if(!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          if(n.parentNode && (n.parentNode.classList&&n.parentNode.classList.contains('priv-mask'))) return NodeFilter.FILTER_REJECT;
+          if(_privPular(n.parentElement)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const alvos=[]; let n; while((n=walker.nextNode())) alvos.push(n);
+      alvos.forEach(nd=>{ try{ _privMascararNode(nd, litRe); }catch(e){} });
+    });
+  }catch(e){ console.warn('[priv:varrer]', e?.message||e); }
+  _privScanning=false;
+}
+
+function _privAgendarVarredura(){
+  clearTimeout(_privScanTimer);
+  _privScanTimer=setTimeout(()=>{ if(privAtivo()) _privVarrer(); }, 200);
+}
+
+function privAplicar(){
+  const on=privAtivo();
+  const btn=document.getElementById('priv-toggle');
+  if(btn){ btn.textContent=on?'🙈':'👁️'; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on?'true':'false'); }
+  if(on){
+    document.body.classList.add('priv-on');
+    _privVarrer();
+    const alvo=document.body;
+    if(alvo && !_privObserver && typeof MutationObserver!=='undefined'){
+      _privObserver=new MutationObserver(muts=>{ if(_privScanning) return; _privAgendarVarredura(); });
+      _privObserver.observe(alvo, {childList:true, subtree:true, characterData:true});
+    }
+  } else {
+    document.body.classList.remove('priv-on');
+    if(_privObserver){ _privObserver.disconnect(); _privObserver=null; }
+    clearTimeout(_privScanTimer);
+  }
+}
+
+function privToggle(){
+  const novo=!privAtivo();
+  try{ localStorage.setItem(LS_PRIV, novo?'1':'0'); }catch(e){}
+  privAplicar();
+  if(typeof toast==='function') toast(novo?'🙈 Modo privacidade ligado — valores ocultos':'👁️ Modo privacidade desligado');
+}
+
 function closeGear(){ document.getElementById('gear-menu').style.display='none'; }
 // Fechar gear ao clicar fora
 document.addEventListener('click',e=>{ if(!e.target.closest('.gear-wrap')) closeGear(); });
@@ -9183,6 +9341,86 @@ function renderPainelParceiros(){
     <div class="pf-linha"><span class="pf-lbl">Aprovadas (desde ${esc(_cxMesNome(_cxInicio()).toLowerCase())})</span><span class="pf-val">${aprov.length} · ${brl(aprov.reduce((a,o)=>a+(+o.total||0),0))}</span></div>
     <div class="pf-linha"><span class="pf-lbl">Bonificação a pagar</span><span class="pf-val" style="${aPagar.length?'color:var(--warn)':''}">${brl(aPagar.reduce((a,x)=>a+x.v,0))}</span></div>
     ${Object.keys(porParc).map(n=>`<div class="pf-linha"><span class="pf-lbl" style="padding-left:10px">${esc(n)}</span><span class="pf-val">${brl(porParc[n])}</span></div>`).join('')}`;
+}
+// Painel: números do site (tabela site_eventos, gravada pelo fluxa.js do site).
+// Últimos 7 dias × 7 anteriores. Só gestor e só com a flag eventos_site.
+const _SITE_PAG_NOME={home:'Início',bc:'Bomba de calor',trocador:'Trocador de calor',bomba:'Motobomba e filtro','cloro-led':'Cloro e LED',sauna:'Sauna',instalador:'Instalador de bomba de calor',calculadora:'Calculadora','quanto-custa':'Quanto custa',parceiros:'Parceiros',indicacao:'Indicação (link enviado)','areia-para-filtro-de-piscina':'Areia do filtro','troca-de-areia-do-filtro':'Troca de areia','motor-de-piscina-queimou':'Motor queimou','bomba-de-calor-nao-esquenta':'Bomba de calor não esquenta','bomba-de-calor-liga-e-desliga':'Liga e desliga','codigo-de-erro-bomba-de-calor':'Código de erro','conserto-de-bomba-de-piscina':'Conserto de motobomba','melhor-trocador-de-calor-para-piscina':'Qual aquecedor comprar','balneario-picarras':'Piçarras','governador-celso-ramos':'Gov. Celso Ramos',itajai:'Itajaí',camboriu:'Camboriú',automacao:'Automação'};
+function _sitePagNome(k){ k=String(k||''); if(_SITE_PAG_NOME[k]) return _SITE_PAG_NOME[k]; const m=k.match(/^aquecedor-para-piscina-(\d+)-mil-litros$/); if(m) return 'Aquecedor '+m[1]+' mil litros'; const t=k.replace(/-/g,' '); return t.charAt(0).toUpperCase()+t.slice(1); }
+const _SITE_CONTATO=['whatsapp_click','phone_click','calculadora_whatsapp','calculadora_caso_especial_whatsapp','simulador_whatsapp'];
+let _painelSiteTentou=0;
+async function renderPainelSite(){
+  const el=document.getElementById('painel-site-card'); if(!el) return;
+  if(!eGestor()||!flagAtiva('eventos_site')){ el.style.display='none'; return; }
+  if(!(dbOk&&db)){ if(_painelSiteTentou++<3) setTimeout(renderPainelSite,3000); return; }
+  _painelSiteTentou=0;
+  const hoje=_hojeLocal(), ini7=_gestaoDataOffset(-6), ini14=_gestaoDataOffset(-13);
+  let rows=[];
+  try{
+    const {data,error}=await db.from('vw_site_eventos_dia').select('dia,evento,pagina,origem,total,visitas').eq('empresa_id',EMPRESA_ID).gte('dia',ini14).limit(5000);
+    if(error) throw error; rows=data||[];
+  }catch(e){ console.warn('[painelSite]', e?.message||e); el.style.display='none'; return; }
+  const cur=rows.filter(r=>r.dia>=ini7&&r.dia<=hoje), ant=rows.filter(r=>r.dia<ini7);
+  const visitas=l=>l.filter(r=>r.evento==='pagina_vista').reduce((a,r)=>a+(+r.visitas||0),0);
+  const vistas=l=>l.filter(r=>r.evento==='pagina_vista').reduce((a,r)=>a+(+r.total||0),0);
+  const contatos=l=>l.filter(r=>_SITE_CONTATO.includes(r.evento)).reduce((a,r)=>a+(+r.total||0),0);
+  const ml=l=>l.filter(r=>/mercadolivre$/.test(r.evento)).reduce((a,r)=>a+(+r.total||0),0);
+  const calc=l=>l.filter(r=>r.evento==='calculadora_calculou'||r.evento==='seletor_usado').reduce((a,r)=>a+(+r.total||0),0);
+  const v=visitas(cur), va=visitas(ant), c=contatos(cur), ca=contatos(ant);
+  const taxa=v?Math.round(c/v*1000)/10:0;
+  const comp=(a,b)=>!b?(a?'novo':''):(a===b?'igual à semana anterior':(a>b?'↑ ':'↓ ')+Math.abs(Math.round((a-b)/b*100))+'% vs semana anterior');
+  el.style.display='';
+  const hdr=`<div class="painel-bloco-hdr"><span class="painel-bloco-tit">Site · últimos 7 dias</span><a class="painel-bloco-link" href="https://www.fluxapiscinas.com.br/?interno=1" target="_blank" rel="noopener">Abrir site →</a></div>`;
+  const google=await _painelSiteGoogle();
+  if(!rows.length){ el.innerHTML=hdr+'<div class="painel-vazio">Ainda sem visitas registradas. A contagem começou em 20/12.</div>'+google; return; }
+  const porPag={}; cur.forEach(r=>{ const k=r.pagina||'?'; const o=porPag[k]||(porPag[k]={v:0,c:0}); if(r.evento==='pagina_vista') o.v+=(+r.visitas||0); if(_SITE_CONTATO.includes(r.evento)) o.c+=(+r.total||0); });
+  const top=Object.entries(porPag).filter(([,o])=>o.v||o.c).sort((a,b)=>(b[1].c-a[1].c)||(b[1].v-a[1].v)).slice(0,5);
+  const porOrig={}; cur.filter(r=>r.evento==='pagina_vista').forEach(r=>{ const k=r.origem||'direto'; porOrig[k]=(porOrig[k]||0)+(+r.visitas||0); });
+  const origNome={google:'Google',direto:'Direto',instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',bing:'Bing',outro:'Outros sites'};
+  const orig=Object.entries(porOrig).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(origNome[k]||k)} ${n}`).join(' · ');
+  el.innerHTML=hdr+`
+    <div class="pf-linha"><span class="pf-lbl">Visitas <small>(${vistas(cur)} páginas vistas)</small></span><span class="pf-val">${v}</span></div>
+    ${comp(v,va)?`<div class="painel-vazio" style="padding:0 0 4px">${esc(comp(v,va))}</div>`:''}
+    <div class="pf-linha"><span class="pf-lbl">Chamaram no WhatsApp/telefone</span><span class="pf-val" style="${c?'color:var(--ok)':''}">${c}${v?` <small>(${String(taxa).replace('.',',')}%)</small>`:''}</span></div>
+    ${comp(c,ca)?`<div class="painel-vazio" style="padding:0 0 4px">${esc(comp(c,ca))}</div>`:''}
+    <div class="pf-linha"><span class="pf-lbl">Usaram a calculadora/seletor</span><span class="pf-val">${calc(cur)}</span></div>
+    <div class="pf-linha"><span class="pf-lbl">Foram ver preço no Mercado Livre</span><span class="pf-val">${ml(cur)}</span></div>
+    ${orig?`<div class="pf-linha"><span class="pf-lbl">De onde vieram</span><span class="pf-val" style="font-weight:500;text-align:right">${orig}</span></div>`:''}
+    ${top.length?`<div class="pr-sep">Páginas que mais trazem contato</div>`+top.map(([k,o])=>`<div class="pf-linha"><span class="pf-lbl">${esc(_sitePagNome(k))}</span><span class="pf-val">${o.v} visita${o.v!==1?'s':''}${o.c?` · <span style="color:var(--ok)">${o.c} contato${o.c!==1?'s':''}</span>`:''}</span></div>`).join(''):''}`+google;
+}
+// Google (Search Console, tabela site_busca, preenchida 1x/dia pela edge search-console).
+// O Google entrega os dados com 2 a 3 dias de atraso: a janela de 28 dias termina no último
+// dia que já chegou, e compara com os 28 dias antes dela. Posição = média pesada pelas aparições.
+async function _painelSiteGoogle(){
+  let rows=[];
+  try{
+    const {data,error}=await db.from('site_busca').select('dia,consulta,pagina,cliques,impressoes,posicao').eq('empresa_id',EMPRESA_ID).gte('dia',_gestaoDataOffset(-70)).limit(20000);
+    if(error) throw error; rows=data||[];
+  }catch(e){ console.warn('[painelSiteGoogle]', e?.message||e); return ''; }
+  const tot=rows.filter(r=>r.consulta===''&&r.pagina==='');
+  if(!tot.length) return '';
+  const fim=tot.reduce((m,r)=>r.dia>m?r.dia:m,'');
+  const desloca=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+  const ini=desloca(fim,-27), iniAnt=desloca(fim,-55);
+  const soma=l=>{ let c=0,i=0,p=0; l.forEach(r=>{ const im=+r.impressoes||0; c+=+r.cliques||0; i+=im; p+=(+r.posicao||0)*im; }); return {c,i,pos:i?p/i:0}; };
+  const cur=soma(tot.filter(r=>r.dia>=ini)), ant=soma(tot.filter(r=>r.dia>=iniAnt&&r.dia<ini));
+  const temAnt=tot.some(r=>r.dia<ini);
+  const pct=(a,b)=>!temAnt?'':(!b?(a?' <small>(novo)</small>':''):` <small>(${a>=b?'↑':'↓'} ${Math.abs(Math.round((a-b)/b*100))}%)</small>`);
+  const num=n=>Math.round(n).toLocaleString('pt-BR'), pos=n=>n?n.toFixed(1).replace('.',','):'–';
+  const det=rows.filter(r=>r.dia>=ini&&r.consulta!=='');
+  const porBusca={}; det.forEach(r=>{ const o=porBusca[r.consulta]||(porBusca[r.consulta]=[]); o.push(r); });
+  // O Google esconde a maioria das buscas de site pequeno: ordena pelas que mais aparecem.
+  const buscas=Object.entries(porBusca).map(([k,l])=>[k,soma(l)]).sort((a,b)=>(b[1].i-a[1].i)||(b[1].c-a[1].c)).slice(0,5);
+  // Páginas: linhas por página (essas o Google não esconde). Junta a mesma página com e sem ?utm.
+  const porPag={}; rows.filter(r=>r.dia>=ini&&r.consulta===''&&r.pagina!=='').forEach(r=>{ const k=String(r.pagina).split('?')[0]||'/'; (porPag[k]||(porPag[k]=[])).push(r); });
+  const pags=Object.entries(porPag).map(([k,l])=>[k,soma(l)]).sort((a,b)=>(b[1].c-a[1].c)||(b[1].i-a[1].i)).slice(0,5);
+  const pagNome=p=>{ const k=String(p).replace(/^\/|\/$/g,'').replace(/\.html$/,''); return k?_sitePagNome(k):'Início'; };
+  const dm=d=>d.slice(8,10)+'/'+d.slice(5,7);
+  return `<div class="pr-sep">Google · ${dm(ini)} a ${dm(fim)}</div>
+    <div class="pf-linha"><span class="pf-lbl">Cliques vindos do Google</span><span class="pf-val">${num(cur.c)}${pct(cur.c,ant.c)}</span></div>
+    <div class="pf-linha"><span class="pf-lbl">Vezes que o site apareceu</span><span class="pf-val">${num(cur.i)}${pct(cur.i,ant.i)}</span></div>
+    <div class="pf-linha"><span class="pf-lbl">Posição média <small>(quanto menor, melhor)</small></span><span class="pf-val">${pos(cur.pos)}</span></div>
+    ${pags.length?`<div class="pr-sep">Páginas que o Google mais mostra</div>`+pags.map(([k,s])=>`<div class="pf-linha"><span class="pf-lbl">${esc(pagNome(k))}</span><span class="pf-val" style="font-weight:500;text-align:right;white-space:nowrap">${s.c?s.c+' clique'+(s.c!==1?'s':'')+' · ':''}${num(s.i)}× · pos. ${pos(s.pos)}</span></div>`).join(''):''}
+    ${buscas.length?`<div class="pr-sep">Buscas em que o site mais aparece</div>`+buscas.map(([k,s])=>`<div class="pf-linha"><span class="pf-lbl">${esc(k)}</span><span class="pf-val" style="font-weight:500;text-align:right;white-space:nowrap">${s.c?s.c+' clique'+(s.c!==1?'s':'')+' · ':''}${num(s.i)}× · pos. ${pos(s.pos)}</span></div>`).join(''):''}`;
 }
 // Painel: os 3 números do dia a dia (entrou / vai entrar no mês / em
 // negociação) + o cartão "Próximos recebimentos".

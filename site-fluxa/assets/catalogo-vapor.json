@@ -1,0 +1,129 @@
+{
+ "nota": "Volume máximo da tabela do fabricante.",
+ "ajustes": {
+  "vidro": 0.3,
+  "fonte": "https://sodramar.com.br/saunas/tipos-de-sauna/sauna-a-vapor/"
+ },
+ "modelos": [
+  {
+   "grupo": "Sodramar",
+   "marca": "Sodramar",
+   "modelo": "Compact Line Inox 6 kW",
+   "kw": 6,
+   "vmax": 6,
+   "tensao": "220 V",
+   "link": "https://meli.la/2SMsvcp",
+   "precoVisto": 1991,
+   "foto": "/assets/fotos/prod-vapor-sodramar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Sodramar",
+   "marca": "Sodramar",
+   "modelo": "Compact Line Inox 9 kW",
+   "kw": 9,
+   "vmax": 10,
+   "tensao": "220 V bifásico",
+   "link": "https://meli.la/1QEZ6Vb",
+   "precoVisto": 2148,
+   "foto": "/assets/fotos/prod-vapor-sodramar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Sodramar",
+   "marca": "Sodramar",
+   "modelo": "Compact Line Inox 12 kW",
+   "kw": 12,
+   "vmax": 18,
+   "tensao": "220 V trifásico",
+   "link": "https://meli.la/2j8NrqT",
+   "precoVisto": 2422,
+   "foto": "/assets/fotos/prod-vapor-sodramar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Sodramar",
+   "marca": "Sodramar",
+   "modelo": "Inox 15 kW Digital",
+   "kw": 15,
+   "vmax": 25,
+   "tensao": "220 V trifásico",
+   "link": "https://meli.la/2M6y9qt",
+   "precoVisto": 3899,
+   "foto": "/assets/fotos/prod-vapor-sodramar.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Impercap",
+   "marca": "Impercap",
+   "modelo": "Top Turbo 6 kW",
+   "kw": 6,
+   "vmax": 7.5,
+   "tensao": "220 V bifásico ou 220/380 V trifásico",
+   "link": "https://meli.la/2qMe25j",
+   "precoVisto": 3529,
+   "foto": "/assets/fotos/prod-vapor-impercap-turbo.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Impercap",
+   "marca": "Impercap",
+   "modelo": "Top Turbo 9 kW",
+   "kw": 9,
+   "vmax": 12.5,
+   "tensao": "220 V bifásico ou 220/380 V trifásico",
+   "link": "https://meli.la/2sy6T7V",
+   "precoVisto": 3868,
+   "foto": "/assets/fotos/prod-vapor-impercap-turbo.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Impercap",
+   "marca": "Impercap",
+   "modelo": "Top Turbo 12 kW",
+   "kw": 12,
+   "vmax": 15,
+   "tensao": "220 V bifásico ou 220/380 V trifásico",
+   "link": "https://meli.la/1wKYq1h",
+   "precoVisto": 4460,
+   "foto": "/assets/fotos/prod-vapor-impercap-turbo.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Impercap",
+   "marca": "Impercap",
+   "modelo": "Master 15 kW",
+   "kw": 15,
+   "vmax": 24,
+   "tensao": "220 V bifásico ou 220/380 V trifásico",
+   "link": "https://meli.la/1YbFSiN",
+   "precoVisto": 5460,
+   "foto": "/assets/fotos/prod-vapor-impercap-master.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Impercap",
+   "marca": "Impercap",
+   "modelo": "Master 18 kW (kit completo)",
+   "kw": 18,
+   "vmax": 32,
+   "tensao": "220/380 V trifásico",
+   "link": "https://meli.la/1iLbEme",
+   "precoVisto": 10103,
+   "foto": "/assets/fotos/prod-vapor-impercap-master.webp",
+   "precoData": "dez/2026"
+  },
+  {
+   "grupo": "Impercap",
+   "marca": "Impercap",
+   "modelo": "Master Profissional 21 kW",
+   "kw": 21,
+   "vmax": 36,
+   "tensao": "220/380 V trifásico",
+   "link": "https://meli.la/1RZi5Jm",
+   "precoVisto": 6895,
+   "foto": "/assets/fotos/prod-vapor-impercap-pro.webp",
+   "precoData": "dez/2026"
+  }
+ ]
+}

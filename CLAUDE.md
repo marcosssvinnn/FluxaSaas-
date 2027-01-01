@@ -766,6 +766,35 @@ na Fluxa `1b2b5a31-…`; default off = portal das outras empresas inalterado).
   visual logado:** o cliente-piloto da Fluxa no portal tem 0 OS/agenda/equipamento hoje,
   então as seções aparecem vazias até haver dado real; a estrutura/segurança está validada.
 
+### Modo privacidade — "olhinho" oculta dados sensíveis na tela p/ foto/vídeo (13/12, sw v131)
+
+Pedido do Marcos: um olhinho (igual banco) que oculta os valores da tela quando ele vai
+filmar/fotografar o sistema. Decisão dele: ocultar **tudo sensível** (R$ + nome/telefone
+de cliente + CNPJ/CPF + endereço). 100% client-side, **não muda nada no banco**.
+
+- **Botão `#priv-toggle`** no header (`.hdr-right`, antes do 🔄; emoji 👁️↔🙈). Preferência
+  do APARELHO (localStorage cru `fluxa_priv_tela`, global — não namespaced). Restaurado em
+  `aplicarPermissoesPerfil` (login/reload/troca de loja).
+- **Mecanismo (`priv*` em app.js, logo após `toggleGear`):** ao ligar, `_privVarrer()`
+  faz um TreeWalker a partir de `document.body` (não só `#main-content` — modais são
+  anexados ao body) e envolve os trechos sensíveis em `<span class="priv-mask">`; o CSS
+  `body.priv-on .priv-mask{filter:blur(.42em)}` embaça. **Desligar = só tira `body.priv-on`
+  (instantâneo);** os spans que sobram são inertes e somem no próximo redesenho. Um
+  `MutationObserver` (debounce 200ms, só quando ligado, com guarda `_privScanning` anti-loop
+  — idempotente porque re-scan ignora o que já está em `.priv-mask`) reaplica a cada render.
+- **O que casa:** R$/CNPJ/CPF/telefone por **regex** (`_PRIV_REGEXES`); nome e endereço
+  (sem formato) pela **lista de clientes em memória** (`lsCliLer()` → regex de literais,
+  reconstruído a cada varredura, cliente novo entra sozinho). Núcleo puro `_privRanges`
+  (merge de sobreposições) testado em node (15 casos: R$ com milhar, CNPJ/CPF/telefone,
+  nome+endereço por literal, case-insensitive, texto limpo intacto, litRe nulo).
+- **Exclusões (`_privPular`):** INPUT/TEXTAREA/SELECT/SCRIPT/STYLE/CANVAS/OPTION,
+  `[contenteditable]`, `.pdoc` (templates de PDF) e `.priv-skip` (o próprio botão).
+  `pointer-events:none` no span deixa o clique passar pro botão embaixo.
+- **Ainda sem clique-teste visual** (sem login/servidor local nesta sessão): lógica
+  testada + sintaxe. Possível custo: com muitos clientes + tela movimentada, o re-scan do
+  body a cada 200ms pode dar leve jank enquanto LIGADO (só durante a filmagem). Se incomodar,
+  cachear o regex de literais / escopar o observer resolve.
+
 ---
 
 #### (histórico) Antes de implementar, #9 estava pendente de scoping pelos dois riscos:
@@ -4442,6 +4471,59 @@ próximo. `CFG.caixa_inicio` (padrão `2026-12`, editável na aba Fluxo de caixa
 "Parceiros". Orçamento ganhou "Responsável no condomínio" (grava no cadastro do cliente). Plano e o que falta:
 `docs/PROXIMOS-PASSOS-caixa-painel.md`.
 
+### Descrições ≤155 + páginas curtas ampliadas (05/12/2026) — `conteudo-dez.py`
+Roda por ÚLTIMO na cadeia do site (depois de `calculadora-seo.py`). Idempotente.
+- Descrição (meta e og) ≤155 caracteres em 17 páginas: serviço + cidade + "Orçamento sem custo" ou preço "a partir de".
+- 6 páginas ampliadas para ~900–1.100 palavras (instalador, não esquenta, motor queimou, código de erro, liga e desliga,
+  troca de areia), com as seções `#encontramos` ("O que a gente costuma encontrar": situação comum → o que fazer, nunca
+  caso real) e `#sozinho-ou-chamar` (nas 3 páginas que tinham `#conferir`, a própria seção virou essa) + 3 FAQs novas
+  cada (FAQPage do JSON-LD refeito a partir do HTML). No instalador também há `#confira-antes` (4 coisas antes de comprar, link pra calculadora).
+- Seção escura (`sec dark`) não tem estilo de `.lead` (texto sai escuro no fundo escuro): o script não põe lead nelas.
+- H1 com `</b>:` (motor, liga e desliga, calculadora): dois-pontos foi pra dentro do `<b>`. Ferramentas de SEO juntam os nós
+  de texto e mostravam "queimou :". Regra: nunca fechar `</b>` antes de pontuação.
+- Home: FAQ "Quanto custa" agora fala em "valores a partir de cada serviço, com material de instalação incluso".
+
+### Calculadora: capacidade a 15 °C revisada + catálogo com 27 modelos com link (05/12/2026) — `catalogo-dez.py`
+⚠️ O deploy `6b149f9a` (desta sessão) saiu de um ramo sem os commits `c8ad0c5`/`8aab092` da dev e apagou do ar os
+links Fromtherm, os Komeco G1, Titanium 02/03/4, Inverter 02, TIV 25/45/65 e o `soComLink`. Restaurado juntando a dev.
+**Regra: antes de publicar o site, `git fetch` + juntar a `dev` e comparar com o que está no ar.**
+- Roda depois de `catalogo.py` e `catalogo-fotos.py`; ajusta cap15 por cima, inclui modelos e nunca apaga link/foto.
+- `cap15Fonte`: "fabricante" nos Komeco G1 à venda (025=20.000, 045=33.000, 060=43.000, 075=54.000, 100=70.000,
+  120=80.000, 17QC=11.945); "estimado" em Fromtherm/Nautilus/Sodramar (75% do nominal até 80.000, 70% acima, na centena).
+- Incluídos com link: Nautilus Terma Titanium 1/5/6/7 e Sodramar TIV 15/75 (tensão "não informada").
+- Exibição: `soComLink` (só modelo com link; foto opcional). 27 com link: 7 Fromtherm FTi, 7 Komeco, 8 Nautilus, 5 Sodramar.
+- Frase do método dos fabricantes no lead de "Como a conta é feita"; `?v=` da calculadora = 1796515200.
+- **Publicado em 05/12/2026 (deploy `6b14a1378aab1d8b590898fd`)** já com a dev junta: 27 modelos com link conferidos no ar, catálogo/config/calculadora.js idênticos ao repo.
+- **Combinação por marca (05/12/2026, publicada em 06/12 junto com o caso especial):** em `escolher()`, cada marca indica 1 unidade do menor modelo que atende (≥95%); se nenhum atende sozinho, 2 iguais do menor modelo que somadas atendem; 3 só se 2 não bastarem (`maxUnidades`). Continua no máximo 3 cards, ordenados pelo melhor encaixe. `?v=` = 1796601600. 10x5x1,4 Itapema com capa (91.000): 2× Sodramar TIV 65 (91.600) · Nautilus Titanium 7 (97.200) · 2× Komeco KOBC 075QC G1 (108.000); 2× FTi-75 (108.000) empata com a Komeco e fica em 4º. 6x3 e 8x4 iguais a antes.
+- **Caso especial (06/12/2026, publicado — deploy `6b14a9886243e9d82f5dbefc`, `?v=1796688000` na calculadora e no fluxa.css de todas as páginas):** `FluxaCalc.casoEspecial(r,e,esc,cfg)` → `{grande, motivos}`. **Grande** (mais de 150.000 BTU/h, ou nenhuma marca atende com até 2 unidades (`escolher().ate2`), ou piscina maior que `comprimentoMax`): sem cards, só o bloco + o formulário de nome/WhatsApp, que grava o lead com `p_origem='calculadora_caso_especial'` e mostra "Recebemos seu contato". **Com detalhe** (borda/cascata, hidro ou mais de 33 °C, coberta, uso comercial): o bloco fica acima dos cards. Máximo de 2 frases. O uso comercial deixou de ser uma tela à parte ("fale com a gente") e virou um desses motivos (o código de indicação não guarda "comercial"). Botão "Ver meu caso com a Fluxa no WhatsApp", com o código do cálculo na mensagem. Eventos: `calculadora_caso_especial` (motivo) e `calculadora_caso_especial_whatsapp`; o clique também dispara `calculadora_whatsapp` (= Lead no Meta). CSS `.calc-esp`.
+- **Caso especial, ajuste (06/12/2026, publicado — deploy `6b14b1bd000e1904f6fe66ac`, `?v=1796774400` no calculadora.js e `?v=1796778000` no fluxa.css):** hidro marcada sozinha não dispara mais o caso especial; o motivo "hidro/temperatura alta" só entra acima de 33 °C (frase: "como em spa e hidro aquecida"). Caso com detalhe: o bloco vem DEPOIS das máquinas (card "Achamos N máquinas" primeiro); caso grande continua só bloco + formulário. Na página /indicacao/ o bloco continua no topo. **Prévia desfocada** (`previaHtml`) dentro do card "Achamos N máquinas", antes do formulário: N mini-cards com a foto real borrada (`filter:blur(10px)`) ou o ícone, barras cinza e "•••• BTU/h", selo "Toque para ver as máquinas"; clicar faz o mesmo que o botão (`[data-ver-maq]`). Nome, marca, modelo e link NÃO entram no HTML da prévia (conferido por teste). Corrigido: o botão "Ver meu caso com a Fluxa no WhatsApp" vazava pra fora no celular (agora quebra linha).
+- **Prévia sem foto (06/12/2026, publicado — deploy `6b1514bcdd65cf5a6a62f3b1`, `?v=1796860800` no calculadora.js e `?v=1796864400` no fluxa.css):** mini-card de modelo sem `foto` (Nautilus, Sodramar) ou com foto que não carregou mostra a foto do próprio site `assets/fotos/svc_trocador_700.webp` desfocada (`PREV_GEN`, classe `.maq-prev-gen`, object-fit:cover), em vez do ícone pequeno numa caixa vazia.
+- **Capacidade por época (06/12/2026, publicado — deploy `6b1535c2459115322cbf1e76`, `?v=1796947200` no calculadora.js):** a máquina é comparada com `cap15` (ar a 15 °C) só no uso "o ano inteiro"; "fora do inverno" e "só no verão" usam a capacidade `nominal` (ar a 26 °C), como no simulador Komeco. Regra em `calculadora-config.json → epoca.<x>.capacidade` (saiu `tarCapacidade15`). O card mostra "… BTU/h com ar a 26 °C" ou "com ar a 15 °C". A potência necessária não mudou. Antes: Itajaí 6x6x1,4 sem capa, hidro 4 bocais, 33 °C, verão (78.800) indicava Komeco 120QC e FTi-125 (118 mil); agora Nautilus Titanium 5, Sodramar TIV 75 e Komeco 100QC.
+- **Prioridade pra máquina única (06/12/2026, NÃO publicado — sai junto com a próxima atualização do catálogo, `?v=1797033600`):** `escolher()` monta uma máquina única por marca (a menor que atende sozinha). Com 2+ únicas: só únicas (até 3). Com só 1: ela primeiro + no máximo 1 combinação de 2 unidades iguais de outra marca. Com nenhuma: caso grande (`temUnica=false` → `casoEspecial().grande`). `maxUnidades` não entra mais na escolha. Itajaí 6x6 hidro 33 °C fora do inverno (85.600): Komeco 100QC, FTi-105, Titanium 6 (sem 2× TIV 45). 10x5 com capa ano (91.000): só Titanium 7 é única → + 2× TIV 65. 10x5 sem capa ano (112.500) agora é caso grande.
+- **Brustec Full Inverter no catálogo (06/12/2026):** BR-30/40/50/60/80/140 com link (conta MARCOSSVINN), BR-110 sem link (só anúncio usado, não aparece). Nominal e cap15 do folder da fábrica → `cap15Fonte:"fabricante"`; foto única da linha (site da Brustec). Entram por `catalogo-dez.py` (bloco `BRUSTEC`). Fora: Viniltec VP, PRO BR-175/225, Mini BR-03/05. Catálogo: 58 modelos, 33 com link. `?v=1797120000`. Publicado junto com a regra de máquina única.
+- **Só máquina única + catálogo completo de 5 marcas (06/12/2026, publicado junto, `?v=1797206400`):** `escolher()` não monta mais combinações de 2 ou 3 máquinas. Cada marca entra com a menor máquina única que atende (≥95%, capacidade da época), até 3 cards, melhor encaixe primeiro. Nenhuma marca atende → caso grande, com a frase "Nesse porte, normalmente se usa mais de uma máquina, e a combinação certa depende da elétrica e da casa de máquinas. A gente dimensiona isso com você." Catálogo (`catalogo-dez.py`, bloco `COMPLETAR` + fotos Nautilus): 43 modelos com link (Komeco 8, Fromtherm 12, Nautilus 8, Sodramar 9, Brustec 6). Novos: KOBC-L 040QC G1 (cap15 28.640 fabricante), FTi-115/145/165/185 BR, FTi-20 Mini, New SDI 120, TFI PRO-70/90/110. Fotos dos fabricantes baixadas em `assets/fotos/bomba-*.webp` (~600 px; Nautilus 300 px). Ainda sem foto: Sodramar TIV, Nautilus Inverter 02, Komeco 17QC (prévia usa a foto genérica). Fora: Sodramar New SD 105/SD 130, FTi-15 Mini, BR-110.
+- **"Qual comprar" + calculadora pro Brasil (06/12/2026, `aquecedor-paginas.py`, roda por ÚLTIMO, depois de `catalogo-dez.py`):** cidade ganhou "Fora de SC" + região (`regioes` do config); fora de SC as máquinas aparecem direto (sem formulário), sem "Quero que instale" e com "A Fluxa instala no litoral norte de SC…". "Já sei o volume": área opcional, estimada = litros ÷ 1,4 m ("área estimada"). Modo compacto `<div class="calc-mini" data-litros="40000">` (litros, região, capa; ano inteiro, 28 °C) com link "Ajustar os detalhes" → `/calculadora-bomba-de-calor/?litros=N`. Páginas novas: `/melhor-trocador-de-calor-para-piscina/` e `/aquecedor-para-piscina-{20,30,40,50,60}-mil-litros/` (números pela calculadora via node, região sul-litoral = mesmo ar das cidades de SC). Catálogo: `precoVisto`/`precoData` (Mercado Livre em dez/2026, lidos do 1º anúncio de cada link de afiliado; ficam em `PRECOS` no catalogo-dez.py); o card não mostra preço. Rodapé de todas as páginas: grupo "Qual aquecedor comprar". `fluxa.css?v=1797292800`, `calculadora.js?v=1797292800` (catalogo-dez agora atualiza toda página que carrega a calculadora).
+
+- **Páginas de volume com texto próprio + llms + home (06/12/2026, `aquecedor-paginas.py`):** cada página de 20/30/40/50/60 mil litros ganhou um bloco próprio (150–250 palavras: piscina pequena/prainha/cobertura; 6 x 3 e a capa; casa de praia verão × ano inteiro; elétrica na 8 x 4,5; condomínio/pousada, duas máquinas ou trifásica), 1 pergunta própria no FAQ (e no JSON-LD), a 3ª pergunta, a chamada da calculadora compacta e o CTA diferentes por volume. Números todos da calculadora (casos em `N['casos']`, via node). Similaridade (`sim.py site-fluxa main <págs>`, 3º argumento novo = lista de páginas): conteúdo ≤62,4%, página inteira ≤69,9%. llms.txt: calculadora/trocador = "mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço"; Quanto custa = "valores dos serviços" (calculadora-pagina.py e calculadora-seo.py com o mesmo texto). Home: linha "Troca de motobomba queimada em Itapema e região…" (`.svc-dest`) no card Motobomba e filtro e abaixo da lista do celular, link /motor-de-piscina-queimou/. Foto oficial da linha TIV (sodramar.com.br) em TIV 25/45/65/75 (`bomba-sodramar-tiv.webp`); sem foto oficial: TIV 15 (fora do site da Sodramar), Nautilus Terma Inverter 02 (não está em nautilusbr.com), Komeco KOBC 17QC (sem página em komeco.com.br). `?v=1797379200` (fluxa.css e calculadora.js).
+
+- **6 páginas de produto e serviço (06/12/2026, `produtos-paginas.py`, roda por ÚLTIMO, depois de `aquecedor-paginas.py`):** `/gerador-de-cloro-para-piscina/`, `/areia-para-filtro-de-piscina/`, `/gerador-de-ozonio-para-piscina/`, `/gerador-de-vapor-para-sauna/` (seletores em `assets/seletores.js`, catálogos `assets/catalogo-{cloro,areia,ozonio,vapor}.json`), `/conserto-de-bomba-de-piscina/` e `/automacao-de-piscina/`. Regras dos seletores (rodam no node pros testes): cloro = menor modelo por marca com litros ≤ 80% do volume máximo do fabricante; ozônio = litros ≤ volume máximo (Panozon Dual usa o volume de piscina aquecida quando marcado); vapor = L×C×A, vidro +30% (Sodramar orienta 20–30%), menor modelo por marca com volume ≥; areia = kg do manual + sacos de 25 kg. Só modelo com link aparece; até 3 cards; "Quero que instale" só com uma das 12 cidades de SC escolhida. Ficam fora do seletor por falta de dado: Genesis Pro e Nautilus EasyClor (sem volume), Komeco KOGC 05G e Q1 Home 125/200 (sem link). Fotos dos fabricantes em `assets/fotos/prod-*.webp`. Rodapé ganhou "Equipamentos e serviços" (`foot-eq`, visível no celular), "Veja também" no lado do FAQ das páginas relacionadas (`foot-vt`). `fluxa.css?v=1797465600` (o `CSS_V` de aquecedor-paginas.py foi igualado), `seletores.js?v=1797465600`.
+
+### Fotos reais de serviço (07/12/2026, `fotos-servicos.py`, roda por ÚLTIMO, depois de `produtos-paginas.py`)
+18 fotos do pacote do Marcos em `site-fluxa/assets/img/servicos/` (WebP 1200 px, sem metadados; não reprocessar). Seção
+"Serviços feitos pela Fluxa" (`#servicos-feitos`, `data-fotos="1"`) antes das dúvidas em 12 páginas de serviço (+ /parceiros/
+antes do CTA, 1 foto sem legenda); home ganhou "Quem atende" (`#quem-atende`, foto do Marcos + 2 fotos). Alt e legenda exatos
+do INSTRUCOES.md, `loading=lazy`, width/height reais. Celular: faixa rolável com scroll-snap (3+ fotos) ou 2 colunas;
+computador: fotos de 200 px. Fundo (data-bg/data-dbg) oposto ao da seção anterior. JSON-LD da home: `image` = [foto do
+Marcos, og-image]. og:image de /trocador-de-calor/ = organizacao-eletrica-instalacao-bomba-de-calor.webp. `fluxa.css?v=1797552000`
+(CSS_V igual em aquecedor-paginas.py e produtos-paginas.py).
+**2ª leva (07/12/2026, mesmo script):** home com foto no topo (recorte `organizacao-…-recorte.webp`, Marcos na cobertura sem o chão; o mesmo recorte no topo de /trocador-de-calor/; "Quem atende" usa o quadro de comando no lugar, ao lado do texto; no celular abaixo do botão do WhatsApp,
+240 px), "Quem vai até a sua casa" logo depois dos cards de serviço e foto no bloco "Comprou pela internet". /trocador-de-calor/:
+foto no topo (celular 200 px, calculadora aparece na 1ª rolagem), foto em "As duas funcionam", antes e depois
+(`antes-/depois-instalacao-bomba-de-calor-cobertura.webp`) + 1 foto por passo em "Já tem a bomba de calor?", diagnóstico +
+retirada em "Parou de esquentar?", galeria com 4 fotos antes das cidades. Inserções marcadas `<!--fx:chave-->`; o script
+confere que nenhuma foto se repete na página. Corrigido: em páginas com `main.reord` a galeria não tinha `data-o` e aparecia
+logo depois do topo no celular; agora herda o `data-o` da seção seguinte e o fundo é escolhido pela ordem do celular.
+`fluxa.css?v=1797638400`.
 ### OS acompanha o orçamento (08/12/2026, sw v132)
 A OS copiava cliente/local/CNPJ/CPF do orçamento só ao ser criada: editar o orçamento depois não chegava na OS
 (caso real: orçamento #13 trocado de Condomínio Beach House pra João Reis, OS #1280 continuou com o nome antigo —
@@ -4476,3 +4558,422 @@ saía errada, ex. OS 1280 do João Reis). `checkout_time` continua sendo gravado
 lote, agenda) e entra como responsável quando a OS fica sem técnico (salvar, concluir, criar do orçamento,
 relatório). Com 2+ técnicos nada muda. Na Fluxa: `lojas.tecs` estava vazio e `config.tecnicos` tinha os nomes da
 Fortemp; os dois viraram ["Marcos Vinicius"], e as OS sem técnico receberam "Marcos Vinicius".
+
+### /quanto-custa/ depois do Search Console (09/12/2026, `quanto-custa-dez.py`, roda por ÚLTIMO, depois de `fotos-servicos.py`)
+Página com posição 6 e 0,5% de cliques. Título: "Instalação de motobomba a partir de R$ 265, bomba de calor e filtro | Fluxa"
+(og/twitter iguais com " · Fluxa"); o R$ 265 fica colado na motobomba, não na bomba de calor (R$ 1.490). Topo: "Tabela de preços."
+no lugar do "Quanto custa?" repetido. Seção nova `#valor-total` "Quanto fica no total pra aquecer a piscina." (antes de
+`#o-que-muda`): máquina + instalação por tamanho, lida do quadro "Com capa térmica, o ano inteiro" das páginas de 20 a 60 mil
+litros (se os preços dessas páginas mudarem, rodar o script de novo). Pergunta nova no FAQ + JSON-LD. Sem CSS novo (usa `.aq-box`).
+Deploy `6b19296d38ef03a42fac61f8`. Combinado: esperar 3 a 4 semanas antes de mexer de novo, pra medir o efeito no CTR.
+Falta: preço de troca de areia e conserto de motobomba na tabela (o Marcos precisa passar os valores).
+
+### ⚠️ Site agora vive no repositório `fluxa-base` (13–17/12/2026)
+**A fonte do site no ar é `marcosssvinnn/fluxa-base`, branch `main`, pasta `03_site/site_no_ar/`** (revisões 6 e 7 de
+layout foram feitas lá). A pasta `site-fluxa/` deste repo e os scripts de `docs/site-cidades/` ficaram DESATUALIZADOS:
+**não publicar `site-fluxa/` nem rodar a cadeia de scripts por cima do site**, senão volta o layout antigo.
+- Na sessão: `add_repo` de `marcosssvinnn/fluxa-base` + `git clone --depth 1`. A `main` está em `e88f9f2` (= site no ar
+  em 17/12); as branches antigas (`claude/project-thread-gzxr0e`, `correcao-quanto-custa`, `revisao-6-layout-site`) foram
+  apagadas pelo Marcos. O proxy da sessão NÃO deixa apagar branch nesse repo (403 no git e na API).
+- **Como publicar sem token do Netlify:** `deploy-site` do conector Netlify dá um proxy que só aceita a publicação da pasta
+  inteira (`npx -y @netlify/mcp@latest --site-id … --proxy-path …`, com `NODE_USE_ENV_PROXY=1`); a API de envio de
+  arquivo por arquivo dá 403 por esse proxy. Então: copiar `03_site/site_no_ar` pra uma pasta temporária, apagar
+  `.netlify/` (o CLI cria um `state.json` lá), publicar, e depois comparar arquivo por arquivo com o site no ar.
+  Antes de publicar, conferir que a pasta tem tudo o que está no ar (as 38 URLs do sitemap, fotos, calculadora,
+  catálogos, `netlify.toml`). Redirecionamentos e cabeçalhos ficam SÓ no `netlify.toml` (5 regras de redirecionamento +
+  2 de cabeçalho; não há `_redirects`/`_headers`).
+- **Publicações:** `6b1e999f` (13/12: foto do topo do /quanto-custa/ = hidráulica, fundo do trocador = `agua_hero.webp`),
+  `6b225987` (16/12: areia "de 14 kg a 240 kg", o Sodramar FM-75E sai da conta por ser filtro comercial — linha continua
+  na tabela), `6b225a84` (16/12: voltaram `/privacidade` (`privacidade.html`), `/indicacao/` e a chave do IndexNow
+  `18bd3cef23b0d5bab15871825f97e08f.txt`, que tinham sumido no deploy da revisão 7; privacidade sem a frase "não coletamos
+  nome/telefone" que contradizia a calculadora; aviso de cookies do celular "A gente usa cookies." nas 39 páginas).
+- **IndexNow:** `api.indexnow.org` liberado na rede do ambiente. Avisar com POST em `https://api.indexnow.org/indexnow`
+  (`host`, `key`, `keyLocation`, `urlList`); 200 = aceito. Não avisar `/indicacao/` (noindex). O Google não usa IndexNow:
+  pedir indexação no Search Console é com o Marcos/outro agente (esta sessão não tem acesso ao Search Console da Fluxa).
+- **Ainda falta:** pôr no /quanto-custa/ os preços que o Marcos passou — troca de areia do filtro a partir de R$ 250
+  (filtros menores; depende do tamanho) e conserto de motobomba a partir de R$ 350 — e alinhar as páginas que dizem
+  "sob orçamento" (conserto-de-bomba-de-piscina, troca-de-areia-do-filtro, areia-para-filtro-de-piscina). Fazer no
+  `fluxa-base`.
+
+### Revisões 6, 7 e 8 do site (20/12/2026) — visual novo no `fluxa-base`
+Feitas no `fluxa-base` (main `5dce177`, deploy `6b285a23`). Scripts em `03_site/ferramentas/`, nesta ordem:
+`r7_material.py` (tira menções a material de instalação) → `r6_home.py` (home) → `r7_paginas.py` (37 páginas
+internas; pula página que já tem `v2` no body, então pra refazer é preciso voltar o HTML antigo) → `r9_extras.py`
+→ `r678.py <pasta> <versão>` (cola `r678.css` no fim do `fluxa.css` entre marcadores, sobe `?v=` e põe `v2.js`).
+`r7_checa.py <antiga> <nova>` compara o texto das páginas pra achar conteúdo perdido.
+- Camada nova = `body.v2` + classes `x-*`. Regras antigas de celular usam `!important`; sobrescrever no bloco
+  `@media(max-width:700px)` do fim do `r678.css`.
+- ⚠️ Regex com `.*?` e `re.S` atravessa seções: já cortou 8 seções do instalador. Use `(?:(?!</li>).)*?`.
+- Vídeos: lugares prontos (`data-video="nome.mp4"`, foto atual de capa); só tocam com `data-src`. Enquanto não há
+  vídeo: título "Serviços feitos pela Fluxa", sem play nem etiqueta "Foto" (voltar ao chegar os vídeos).
+- Preços novos: troca de areia a partir de R$ 250, conserto de motobomba a partir de R$ 350.
+- Avaliações do Google na home (20/12, deploy `6b285d81`): Yago A., Solange A. · Itapema e Gabriel B., texto exato
+  do Perfil (5,0 · 12 avaliações). Sem schema de avaliação (Google não aceita avaliação da própria empresa no site).
+  Estrelas usam `.x-estr` (`.x-st` é o passo do "Como funciona"). Ainda esperando: vídeos/antes e depois dos outros serviços.
+- Home reordenada (20/12, deploy `6b285fdb`, `r10_home_ordem.py`, roda depois de r9_extras): topo → entradas → serviços →
+  quem atende → instalações recentes → avaliações → vídeo → já tem o equipamento → como funciona → preços → dúvidas → CTA.
+  No celular as 3 entradas ficam abaixo da foto (sem sobrepor); no computador continuam sobre a foto.
+- Fotos reais de bomba de calor (20/12, deploy `6b286241`, `r11_fotos_bomba.py`): seção `#instalacoes-bomba` (fundo areia,
+  4 cards `.x-port.x-4`: Rheem, Tholz, Fromtherm, Komeco) antes de "Serviços feitos" no trocador e no instalador. Cidades (deploy `6b286375`): Rheem Itajaí,
+  Tholz Jaraguá do Sul, Fromtherm Itapema, Komeco Balneário Camboriú.
+- **Registro próprio de eventos do site (20/12, `setup-v2-delta63.sql` APLICADO, deploy `6b28665c`):** tabela `site_eventos`
+  (só gestor/master lê) + RPC anon `registrar_evento_site` (lista fechada de eventos, flag `eventos_site` só na Fluxa,
+  limite 30/aba em 10 min e 3000/h) + view `vw_site_eventos_dia`. O `fluxa.js` manda `pagina_vista` e os cliques de contato
+  (WhatsApp, telefone, Mercado Livre, calculadora, seletores) sem cookie nem dado pessoal; não conta `?interno=1` nem fora do
+  domínio. Serve de reserva porque o GA4 da Fluxa (G-HDZHPWEKEK) NÃO está no Supermetrics/Windsor desta conta (só Forthemp).
+  Consulta: `select dia, evento, pagina, sum(total) from vw_site_eventos_dia group by 1,2,3 order by 1 desc`.
+  Achado: desde 10/12 a calculadora mostra as máquinas sem cadastro, então `leads_site` quase não enche (0 lead real).
+- Teste real em 20/12 20:45 (celular do Marcos): visita + clique no WhatsApp gravados em `site_eventos`. 21/12 (deploy
+  `6b286f15`): a mensagem do WhatsApp não leva mais a etiqueta `[site · página · local · origem]` (a origem fica só no
+  registro próprio). GA4/Search Console da Fluxa: NÃO usar contas/e-mails da Fortemp; plano é conta de serviço do Google
+  com secret `GOOGLE_SA_FLUXA` no Supabase (prompt entregue ao agente do Marcos, aguardando).
+- 21/12: Windsor (conta pessoal do Marcos, plano grátis = 1 conta) agora lê o GA4 "Fluxa Site" (propriedade
+  `563146870`). Os itens da Fortemp foram tirados de lá. Search Console funcionou nele também, mas saiu pra dar a vaga ao GA4.
+  A propriedade GA4 "avalaliacao" (`419948817`) está vazia, sem nenhum dado em 2 anos: não usar.
+- 21/12: **Clarity (mapa de calor) legível daqui:** `www.clarity.ms` liberado no ambiente + token de exportação salvo como
+  network secret (o proxy injeta; não pôr cabeçalho). `GET https://www.clarity.ms/export-data/api/v1/project-live-insights?numOfDays=1..3&dimension1=URL|Device|Channel|Source&dimension2=…`.
+  Limite: 10 chamadas/dia, só os últimos 1 a 3 dias, sem gravações nem mapa (isso só no painel). 1ª leitura (19–21/12):
+  celular rola em média 23%; /areia… celular: 10% de rolagem e ~1 s ativo; /trocador-de-calor/ celular ~17%.
+- **Conversão pelo Clarity (21/12, deploy `6b28e856`, fluxa-base main `437a5a3`, `?v=1798771200`):** análise de 30 dias
+  (173 sessões de celular, 22 gravações) feita por outro agente no painel do Clarity. Scripts novos em `03_site/ferramentas/`:
+  `r12_conversao.py` (faixa `.x-conf` no topo: ★ 5,0 no Google · 90 dias de garantia · preço "a partir de" da página;
+  WhatsApp antes do Mercado Livre na calculadora e nos seletores, ML virou link `.maq-ml-link`; "Quero que instale" aparece
+  sem cidade, menos "Fora de SC"; títulos de areia e liga-e-desliga) e `r13_meio.py` (chamada `.x-meio` pro WhatsApp no
+  meio do quanto-custa, da areia e das 13 cidades; dica e linhas tocáveis na tabela de areia). Rodar depois do r11 e antes
+  do `r678.py`. **Maior achado:** o `v2.js` escondia a barra fixa do WhatsApp enquanto o aviso de cookies estava na tela
+  (só 4 de 173 tocaram em "Aceitar"), ou seja, quase ninguém via a barra. Agora a barra fica sempre e o aviso sobe pra cima
+  dela (`body.cbar-on`); o "Ok" do aviso é branco. Calculadora: "Calcular" sem cidade marca o campo (`.cw-falta`) e rola
+  até ele. Seletor de areia calcula ao escolher o modelo. `fluxa.js` só inicia Clarity e `pagina_vista` com a página
+  visível (`quandoVisivel`), pra cortar as sessões "gêmeas" de 1 s de pré-carregamento. Home: "Quem atende" com o texto
+  do Marcos (1ª pessoa) e conserto do grid de "Quem atende" e do vídeo (uma regra antiga `main .sec>.wrap{display:block!important}`
+  desmontava; especificidade maior em r678.css). Medir de novo em 1–2 semanas (Clarity + `site_eventos`).
+- **Números do site no Painel (21/12/2026, sw v138):** cartão "Site · últimos 7 dias" (`#painel-site-card`, `renderPainelSite`)
+  lê `vw_site_eventos_dia` (só gestor + flag `eventos_site`): visitas, contatos (whatsapp_click + phone_click +
+  calculadora_whatsapp + caso especial + simulador) com taxa, calculadora/seletor, Mercado Livre, origem e as 5 páginas
+  que mais trazem contato, comparando com os 7 dias anteriores. "Visitas" soma sessões por página/dia (a mesma pessoa em
+  2 páginas conta 2). Nomes das páginas em `_SITE_PAG_NOME`. Publicado na `main` em 21/12.
+- **Search Console no banco (21/12/2026, `setup-v2-delta64.sql` APLICADO):** edge function `search-console` (verify_jwt off;
+  aceita só o header `x-gsc-secret`, conferido no Vault por `gsc_segredo_confere`) gera token com a conta de serviço do
+  segredo `GOOGLE_SA_FLUXA`, acha a propriedade `fluxapiscinas.com.br` (prefere `sc-domain:`) e grava cliques/impressões/
+  posição por dia e por busca+página em `site_busca` (`consulta=''` e `pagina=''` = total do dia). Resultado da última
+  rodada em `site_busca_sync` (mensagem explica o que falta). Rodar na mão: `select gsc_sincronizar(null, 480)` (até 16
+  meses); cron diário `search_console` puxa os últimos 5 dias. Testado: header errado = 401; sem a chave = 503 + mensagem.
+  Falta: criar a conta de serviço no Google, dar acesso "Restrito" a ela no Search Console e salvar o JSON no segredo.
+- **Search Console: chave ligada (21/12/2026).** Conta de serviço `fluxa-search-console@fluxa-dados.iam.gserviceaccount.com`
+  (projeto Google Cloud `fluxa-dados`), JSON salvo no segredo `GOOGLE_SA_FLUXA`. A edge `search-console` (fonte agora em
+  `supabase/functions/search-console/index.ts`, v3) aceita a chave colada de vários jeitos (`lerChave`). Google já aceita a
+  chave; falta só adicionar a conta de serviço como usuária (Restrito) da propriedade `fluxapiscinas.com.br` — o Search Console
+  dava "e-mail não encontrado" (falha do Google com conta de serviço nova; tentar de novo). O cron `search_console` puxa 480
+  dias enquanto `site_busca` estiver vazia e 5 dias depois, então o histórico entra sozinho no 1º dia com acesso.
+- **Regra do Marcos (21/12/2026): mudanças no Supabase (migração, função, edge function, cron) o Claude aplica sozinho, sem
+  pedir autorização.** Continua valendo testar e conferir o resultado depois.
+- **Search Console pela conta Google da Fluxa (21/12/2026, delta65):** como o Search Console recusava a conta de serviço,
+  a edge `gsc-oauth` (verify_jwt off) faz o login com a conta da Fluxa: abrir
+  `https://auoklaiffalbdgazrbdu.supabase.co/functions/v1/gsc-oauth`, autorizar só leitura; ela confere que a conta vê
+  fluxapiscinas.com.br, guarda o refresh token no Vault e já puxa 480 dias. Precisa dos segredos `GOOGLE_OAUTH_CLIENT_ID` e
+  `GOOGLE_OAUTH_CLIENT_SECRET` (cliente OAuth "Aplicativo da Web" no projeto fluxa-dados, redirect = a URL acima, app
+  publicado "Em produção" senão o token vence em 7 dias). `search-console` usa o token primeiro e a conta de serviço depois.
+- **Search Console LIGADO (21/12/2026):** autorizado pela conta fluxasolucoes@gmail.com via `gsc-oauth` (ID/chave do cliente
+  OAuth no Vault: `gsc_oauth_client_id`/`gsc_oauth_client_secret`, lidos por `gsc_oauth_cliente()`, delta66). 1ª carga:
+  propriedade `sc-domain:fluxapiscinas.com.br`, 06/11 a 20/12/2026 (45 dias: é todo o histórico que existe), 42 cliques,
+  4.044 impressões, 200 linhas de busca+página em `site_busca`. Cron diário segue puxando os últimos 5 dias.
+  A conta de serviço/`GOOGLE_SA_FLUXA` ficou sem uso (pode apagar).
+- **Google no Painel (21/12/2026, sw v139, na main):** o cartão "Site" do Painel (`_painelSiteGoogle`) lê `site_busca`
+  dos últimos 28 dias (termina no dia mais recente que tem dado): cliques, vezes que o site apareceu e posição média,
+  comparando com os 28 dias anteriores; "Páginas que o Google mais mostra" (linhas `consulta=''` e `pagina<>''`; a
+  mesma página com e sem `?utm` conta como uma só) e "Buscas em que o site mais aparece" (ordenadas por aparições,
+  porque o Google esconde a maioria das buscas de site pequeno). A edge `search-console` (v7) grava também a dimensão
+  [date,page] e junta a mesma página com e sem www antes do upsert (com `sc-domain` as duas viriam com a mesma chave).
+- **Motobomba só em 4 cidades (23/12/2026, fluxa-base `166c2b9`, deploy `6b2ba58f`, `r14_motobomba_area.py`, roda depois
+  do r13):** pedido do Marcos — chegava pedido de manutenção de motobomba de longe. Motobomba e filtro só em Itapema,
+  Balneário Camboriú, Porto Belo e Bombinhas. Nas outras 8 cidades saíram motobomba/filtro do topo, título, descrição,
+  dúvidas (HTML + JSON-LD), faixa de preço (virou "Instalação de bomba de calor a partir de R$ 1.490"), botão do WhatsApp
+  e o cartão (virou "Comprou o equipamento?" → /instalador/); entrou a pergunta "Vocês trocam motobomba em X? Não…".
+  /bomba-e-filtro/ (título, área com só 4 cidades, areaServed), motor queimou, troca de areia, conserto, areia, quanto
+  custa, home e llms.txt dizem essa área. O rodapé global (link "Conserto de motobomba") ficou igual.
+- **Motobomba = troca, sem conserto + sinônimos de bomba de calor (25/12/2026, fluxa-base `a19c850`, deploy `6b2e742f`,
+  `r15_foco_troca.py`, roda depois do r14):** pedido do Marcos, conserto de motobomba só trazia cliente com pressa.
+  /conserto-de-bomba-de-piscina/ apagada (301 → /motor-de-piscina-queimou/ no netlify.toml), saiu do sitemap, llms.txt,
+  rodapé e da tabela do /quanto-custa/ (linha "Troca de motobomba" R$ 265). Motor queimou, bomba-e-filtro e home falam só
+  em troca. Bomba de calor também como "trocador de calor" e "aquecedor de piscina" (títulos, descrições, frase no topo das
+  páginas de problema, FAQ nova na home e no trocador). Chamada `.x-meio` pro WhatsApp no meio de trocador, não esquenta,
+  liga e desliga, código de erro, gerador de cloro (2 páginas) e motor queimou. Diagnóstico: o site trouxe 1 orçamento
+  (origem "Site"); a maioria vem de parceiros, WhatsApp direto e clientes antigos; os de motobomba de longe vêm do Perfil
+  do Google (textos pro Perfil entregues no chat, o Marcos cola).
+- **Páginas de problema de cloro, ozônio, sauna e spa (25/12/2026, fluxa-base `861ed68`, deploy `6b2e76bf`, `r16_problemas.py`,
+  roda depois do r15):** 4 páginas novas no modelo de "bomba de calor não esquenta" (geradas a partir dela):
+  /gerador-de-cloro-nao-gera-cloro/, /gerador-de-ozonio-nao-gera-ozonio/, /sauna-nao-esquenta/ (não liga, desarma o
+  disjuntor, não esquenta) e /spa-nao-aquece/ (painel não liga, não aquece, bomba de calor do spa) — os problemas que o
+  Marcos disse que mais dão retorno. Entraram no rodapé "Problemas comuns" de todas as páginas, sitemap e llms.txt.
+  /bomba-de-calor-nao-esquenta/ ganhou "aquecedor" no título/H1 e FAQ do aquecedor elétrico; /sauna-e-spa/ com título,
+  descrição e cartões de manutenção nesses problemas; links nas páginas de cloro e ozônio.
+- **Revisão geral do site (25/12/2026, fluxa-base `83cdab8`, deploy `6b2e79ad`, `r17_ajustes.py` roda por último;
+  `fluxa.css?v=1798944000`):** 43 páginas conferidas (links, imagens, títulos/descrições, canonical, sitemap, JSON-LD,
+  FAQ = JSON-LD, palavras proibidas) + layout em 360/390/1440 px sem rolagem lateral nem erro. Corrigido: pontuação logo
+  depois de `</b>` (12 páginas), descrição da calculadora (170 → ≤155), botão do cartão de serviço (`.act-card`) e
+  "Quero que instale pra mim" (`.maq`) que quebravam em 2 linhas no celular (regras no fim do `r678.css`).
+- **Medição do site (25/12/2026, fluxa-base `8b0d829`, deploy `6b2e83e3`, `fluxa.js?v=1799030400`):** a origem da visita
+  não marca mais o link da bio do Instagram como anúncio (UTM vem antes do fbclid; fbclid sem UTM = instagram/facebook;
+  referrer l.instagram.com = instagram). Clarity (leitura de 25/12): cada visita gera uma cópia de 1 s sem etiqueta; o
+  registro próprio não duplica. Suspeita: o `clarity('consentv2', denied)` logo depois de carregar reinicia a sessão.
+  Plano: o Marcos desliga os cookies no painel do Clarity (Configurações → Configuração → Cookies); depois tirar a
+  chamada `consentv2 denied` do fluxa.js (sem o painel desligado, tirar a chamada faria o Clarity gravar cookie sem aceite).
+  Guardado pra 04/01: atalhos na página da bomba de calor ("Quero trocar a minha" precisa de bloco próprio), botão
+  "Quero que troque pra mim" abaixo dos kg na areia, aviso de cookies menor, revisão do caminho problema → serviço → orçamento e das cidades.
+- **Clarity sem cookies (25/12/2026 11:57 BRT):** o agente do Marcos desligou "Cookies" no painel do Clarity (projeto
+  "Fluxa Site" → Settings → Configuração → Configurações avançadas). Em seguida o fluxa.js parou de chamar
+  `consentv2 denied` ao carregar (fluxa-base `8fc75b6`, deploy `6b2e84ba`, `fluxa.js?v=1799034000`); o `granted` no
+  "Aceitar" e o `denied` no "Recusar" continuam. Data de corte pra comparar o Clarity: 25/12 11:57. Agora visita de várias
+  páginas aparece como várias sessões (sem cookie não liga as páginas). Conferir em 04/01 se a cópia de 1 s sumiu.
+- **r18 (25/12/2026, fluxa-base `f3142ee`, deploy `6b2e86f8`, `fluxa.css`/`v2.js`/`seletores.js` `?v=1799037600`,
+  `r18_rotas.py` roda depois do r17):** /trocador-de-calor/ ganhou atalhos por intenção (`#o-que-voce-precisa`:
+  Vou comprar → #simulador, Já comprei → #instalacao, Quero trocar a minha → #trocar, Parou de esquentar → #manutencao),
+  bloco novo `#trocar` (avalia a atual, indica a nova, retira e instala; instalação da nova a partir de R$ 1.490,
+  retirada no orçamento) e links pras 3 páginas de causa na manutenção; as 3 páginas de problema da bomba de calor
+  apontam pra `#trocar`. /quanto-custa/: cartões do celular iguais à tabela (troca de motobomba, troca de areia R$ 250),
+  motobomba/filtro/areia com "Em Itapema, Balneário Camboriú, Porto Belo e Bombinhas", nome do serviço com link.
+  Home: faixa do topo com "Instalação de bomba de calor a partir de R$ 1.490". Areia: linha "A gente troca, a partir de
+  R$ 250" logo abaixo dos kg; cidade fora das 4 = sem botão (`AREA_FILTRO` no seletores.js). Aviso de cookies menor no
+  celular e some depois de ~1,5 tela de rolagem, sem voltar na visita (`fluxa_ck_visto` em sessionStorage; sem resposta
+  = sem cookie). Cidades revisadas: as 8 fora da área dizem que não trocam motobomba e não linkam /bomba-e-filtro/.
+- **Relatório do Google + r19 (25/12/2026, fluxa-base `3cae83b`, deploy `6b2e8f0e`, `r19_google.py`, roda depois do r18):**
+  Search Console 28 dias: 45 cliques / 5,12 mil impressões (antes 10 / 251), mais da metade das impressões vem de /areia…;
+  Perfil: 136 visualizações em dezembro, 7 interações; 17 avaliações, todas 5,0. Home: avaliações trocadas por Luana A.
+  (síndica profissional), Eric P. (bomba de calor) e Patricia T. (banheira), "17 avaliações". /motor-de-piscina-queimou/
+  sem "e região" na descrição; /itapema/ com título "Bomba de calor, motobomba e filtro em Itapema". phone_click está ligado
+  em todos os botões de ligar (ninguém clicou). GA4: Balneário Camboriú com 42% dos eventos sugere visita da própria equipe
+  sem `?interno=1`. Perfil ainda oferecia conserto de motor e motobomba sem limite de cidade (textos novos entregues no chat).
+- **Perfil do Google atualizado pelo agente do Marcos (25/12/2026):** descrição nova (motobomba/filtro só nas 4 cidades,
+  "orçamento sem custo"), serviço "Conserto e instalação de bombas d'água" removido, preços "a partir de" (instalação de
+  aquecedor 1.490, manutenção de trocador 495, troca de motor e instalação de bomba 265, filtro/areia 250), descrições novas
+  nos serviços de reparo, horário especial 31/12 (8–12) e 01/01 (fechado), respostas a Luana, Anderson e Eber. Search Console:
+  indexação pedida pras 4 páginas novas + /itapema/, /motor-de-piscina-queimou/ e home; sitemap reenviado (41 URLs). Ficou de
+  fora: a publicação de 05/12 ("Comprou o equipamento pela internet?") ainda oferece motobomba sem limite de cidade.
+- **Regra nova do Marcos (25/12/2026):** pode falar de forma explícita "comprou pela internet? a gente instala" (substitui a
+  regra antiga de não ser explícito demais com compra online).
+- **Publicação nova no Perfil (25/12/2026):** apagada a de 05/12 "Comprou o equipamento pela internet?" (as outras 3
+  ficaram) e publicada a nova "Comprou a bomba de calor pela internet…" (instalação a partir de R$ 1.490; motobomba e
+  filtro só nas 4 cidades), botão "Saiba mais" → /instalador-de-equipamentos-de-piscina/ com `utm_campaign=perfil_post`,
+  foto do técnico com a bomba Komeco no telhado. Resposta ao Anderson publicada. Os 10 serviços estão com texto e preço
+  novos no painel; falta confirmar pelo celular se já aparecem pro cliente ("Troca de motor de piscina" = R$ 265).
+- **r20 + r21 + material de parceiros (25/12/2026, fluxa-base `719d56a`, deploy `6b2e9fd1`):** `r20_internet.py` (depois do r19):
+  "comprou pela internet? a gente instala" explícito no topo da home (texto e cartão "Comprou pela internet?") e da
+  /trocador-de-calor/, descrições novas do trocador e do instalador (preço R$ 1.490; motobomba/filtro nas 4 cidades),
+  /bomba-de-calor-liga-e-desliga/ com título "Bomba de calor da piscina liga e desliga? 5 causas comuns" e descrição
+  nova (546 aparições/2 cliques); "R$&nbsp;1.490" na faixa `.x-conf` de todas as páginas. `r21_piscineiros.py <site> <pdf>`:
+  bloco `#piscineiros` em /parceiros/ (antes de "Serviços feitos") + `/assets/fluxa-parceiros.pdf`. **Maiores parceiros da
+  Fluxa hoje = piscineiros e assistências técnicas** (lojistas ainda não); argumento: "a gente só mexe no equipamento, o
+  cliente continua sendo seu". PDF de 1 página A4 (+ JPG pro WhatsApp) em `02_marketing/pecas/parceiros-piscineiros.html`
+  → `fluxa-parceiros.pdf`/`.jpg`, QR real (WhatsApp com mensagem "Vi o material da Fluxa pra parceiros…").
+- **r22 (25/12/2026, fluxa-base `089606c`, deploy `6b2ea2d5`):** /parceiros/ agora abre pra piscineiros e assistências
+  técnicas ("Você indica. A gente cuida do equipamento do seu cliente."), com o bloco `#piscineiros` logo depois do topo;
+  lojas ficam como 2º público ("Para lojas e revendas"). Título "Parceiros: piscineiros, assistências técnicas e lojas".
+  **Regra do Marcos: bonificação por indicação NUNCA aparece no site nem no material** (soa mal pro cliente final que
+  pesquisa); é combinada pessoalmente com o parceiro. A única "comissão" no site é o aviso de link de afiliado do ML.
+- **r23 areia (25/12/2026, fluxa-base `6cdc8d9`, deploy `6b2ea5bb`, `r23_areia.py`, roda depois do r22):** a página da
+  areia aparecia ~200x/dia no Google em 6º lugar, com ~1% de clique; buscas = "quantos kg de areia vai no filtro" e por
+  modelo (Dancor DFR-19/22/30, Sodramar FM-60/36, Nautilus). Título "Quantos kg de areia vai no filtro da piscina? Dancor,
+  Sodramar, Nautilus", descrição com DFR-19 100 kg / FM-60 200 kg / F450P 75 kg, H1 "Quantos kg de areia vão no filtro da
+  piscina", topo com a resposta em kg e sacos. Tabela: coluna Areia passou pra 3ª (no celular ficava fora da tela), com
+  "N sacos" embaixo; zeólita virou nota com *. 3 perguntas novas por marca (HTML + JSON-LD). Números lidos de
+  `catalogo-areia.json`. Medir o clique em 2–3 semanas (`site_busca`, página areia).
+- **Caminho visita → orçamento (25/12/2026, análise de outro agente):** a maior parte já existia (mensagem de WhatsApp
+  por página e por atalho, calculadora com WhatsApp e "Quero que instale", aviso de cookies menor). Feito agora:
+  `r24_wa_triagem.py` (fluxa-base `f8b0697`, deploy `6b2eab2e`, roda depois do r23): a barra fixa do celular de
+  cloro/ozônio/sauna/spa mandava "Minha bomba de calor não está esquentando" (herança do r16) — agora manda a mensagem
+  do topo; mensagens de serviço terminam com uma linha "Cidade: " (páginas de cidade já dizem "Sou de X"; dúvidas,
+  menu e parceiros ficam como estão). Sistema (PR #26 na main, sw v140): campo do orçamento virou "Como conheceu a
+  Fluxa?", com Site, Perfil do Google e parceiro (piscineiro, assistência, construtora); "WhatsApp direto" agora se
+  chama "Não sei (chamou no WhatsApp)" (mesmo valor no banco) e há dica pra perguntar. Em 25/12: Parceiro 9 (8 aprov.),
+  Já é cliente 8 (6), WhatsApp direto 4 (3), Site 1 (1).
+- **Página /servicos-feitos/ (25/12/2026, fluxa-base `dae42b0`, deploy `6b2ead24`, `r25_servicos_feitos.py`, roda
+  depois do r24):** casos reais no formato "o que tinha / o que a gente fez / como ficou", só com o que as fotos e as
+  legendas já confirmam (sem cidade nem defeito inventados): troca de bomba de calor na cobertura (antes e depois),
+  instalações por marca (Rheem Itajaí, Tholz Jaraguá do Sul, Fromtherm Itapema, Komeco BC), gerador de cloro e ozônio,
+  troca de motobomba (só nas 4 cidades), manutenção de spa. Cada caso tem WhatsApp próprio (`caso_*`) e link pra página
+  do serviço. Casca copiada de /quanto-custa/. Links: home (Instalações recentes; saiu "Cada serviço sai com relatório de
+  fotos") e galeria da bomba de calor; sitemap e llms.txt. Pra novos casos: o Marcos manda fotos + o que tinha, o que fez,
+  cidade; acrescentar em `CASOS` no r25.
+- **Casos reais pelo relato do Marcos (25/12/2026, fluxa-base `af2386e`, deploy `6b2ec9b0`):** troca de bomba de calor =
+  Itapema (antiga não ligava, estrutura desgastada e obsoleta; cliente quis evoluir o aquecimento; a gente trocou, refez e
+  organizou o quadro, pintou e trocou a motobomba). Caso da motobomba saiu da página (fotos não mostravam a troca); ficou
+  guardado em `MOTOBOMBA` no r25 pra voltar quando vierem prints de antes/depois. Prints de vídeo servem como foto.
+- **Caso do spa com fotos do Marcos (25/12/2026, fluxa-base `c9871c7`, deploy `6b2ed10e`):** 4 fotos (aquecedor antes/depois
+  na casa de máquinas, painel antes/depois na borda; o painel novo veio de cabeça pra baixo e foi girado) em
+  `assets/img/servicos/spa-{aquecedor,painel}-{antes,depois}.webp` (900x1200, recorte 3:4). Texto: conjunto antigo Spazio
+  trocado por um novo Sunspray (aquecedor de spa vem junto com o painel). Sem cidade: o Marcos não informou.
+- **Caso do gerador de cloro com fotos do Marcos (25/12/2026, fluxa-base `9ea4783`, deploy `6b2ed282`):** o caso
+  "cloro e ozônio" virou "Gerador de cloro no cavalete" (âncora `#gerador-de-cloro`), com antes (casa de máquinas sem
+  gerador) e depois (gerador num cavalete com registros, acima do filtro): `gerador-de-cloro-{antes,depois}.webp`. Título,
+  descrição, subnav e llms.txt sem "ozônio". As fotos antigas de cloro e ozônio seguem nas outras páginas. Sem cidade.
+  Correção do Marcos (fluxa-base `88fec55`, deploy `6b2ed2e6`): o cavalete é um **bypass** (deixa tirar o gerador pra
+  manutenção) e o gerador NÃO fica fixo na parede. Título virou "Gerador de cloro com bypass."
+- **Cidades dos casos (26/12/2026, fluxa-base `d653446`):** gerador de cloro e spa são de Porto Belo (no eyebrow dos dois).
+- **Preço no cartão da bomba de calor (26/12/2026, fluxa-base `c45c5b3`, `r26_preco_bomba.py`, roda depois do r25):** o
+  cartão da home dizia "Instalação e manutenção… a partir de R$ 495" e parecia o preço da instalação. Agora: "A partir de:
+  Instalação R$ 1.490 / Manutenção R$ 495" (com &nbsp; pra o R$ não quebrar longe do número no celular).
+- **Trocas de motobomba em carrossel (26/12/2026, fluxa-base `f474083`):** o caso `MOTOBOMBA` voltou pra
+  /servicos-feitos/ (entre cloro e spa) com 5 trocas reais (fotos do Marcos, `motobomba-{1..5}-{antes,depois}.webp`,
+  lista `TROCAS` no r25), num carrossel `.x-ads` com setas (CSS/JS só nessa página). Sem cidade (pedido do Marcos:
+  são várias); só a frase da área (4 cidades). Adesivo de outra empresa desfocado na foto 4-antes.
+- **Instalações de bomba de calor com vídeo no Instagram (26/12/2026, fluxa-base `cbcd507`, deploy `6b2f21be`,
+  `r27_videos_instagram.py`, roda depois do r26; `fluxa.css`/`fluxa.js` `?v=1799121600`):** 4 cards (Komeco Itapema,
+  Fromtherm condomínio Itapema, Rheem Itajaí com reels; Tholz Jaraguá do Sul só foto). O card inteiro é link pro reel
+  (nova aba), com play e "▶ Ver o vídeo". Seção subida: home logo depois dos serviços (substituiu as "Instalações
+  recentes" mistas), bomba de calor logo depois dos atalhos, instalador logo depois de `#antes`; também em serviços
+  feitos. Komeco era marcada como Balneário Camboriú por engano: é Itapema (= a troca na cobertura). Clique =
+  `instagram_click` com `local` e `video` (o handler `[data-ev]` do fluxa.js agora manda esses dois). Nome do
+  condomínio (Dom Carlos) NÃO vai no site até o Marcos liberar. Reels: Komeco Dg5ynELv1xn, Fromtherm DhYwurPN5u_,
+  Rheem DhK-8wLRi1b.
+  Atualização (fluxa-base `ce0f80a`): o Marcos liberou o nome; card = "Itapema · Fromtherm / Condomínio Dom Carlos".
+  Carrossel das motobombas reordenado (4, 3, 2, 5, 1), com a troca 4 de capa (pedido do Marcos).
+- **Topo da home no celular (26/12/2026, fluxa-base `fb8ff55`, deploy `6b3013af`, `r28_hero_celular.py`, roda depois do
+  r27; `fluxa.css?v=1799208000`):** no celular a foto do topo mostrava só o meio (costas do técnico, escuro). Agora um
+  `<picture>` usa `organizacao-…-celular.webp` (recorte 600x822 com o técnico e a bomba de calor) abaixo de 700 px, com
+  camada escura mais leve em cima e sombra no título. Computador igual. Próximo passo: vídeo vertical de 6–10 s, sem som,
+  ~1–2 MB, no lugar da foto no celular (o `.x-media` já aceita `<video>`), quando o Marcos mandar.
+- **Vídeo de fundo no topo da home, só no celular (26/12/2026, fluxa-base `dc37bc5`, deploy `6b302f22`,
+  `r29_video_topo.py`, roda depois do r28; `v2.js?v=1799294400`):** vídeo do Marcos (59 s de instalações, original
+  84 MB) comprimido pra 540x960, 24 fps, sem som, 3,5 MB em `/assets/video/home-servicos-celular.mp4`.
+  `<video data-auto data-src-m=…>` dentro do `.x-media`: a página abre com a foto; o `v2.js` só baixa o vídeo 600 ms
+  depois do `load` (`quandoAberta`) e não baixa com economia de dados, internet 2g/3g ou movimento reduzido. No
+  computador não baixa (só tem `data-src-m`). Testado: celular pede o vídeo depois do load e toca; computador não pede.
+- **Vídeo do topo também no computador + espaço menor (26/12/2026, fluxa-base `09c41f6`, deploy `6b304756`):** versão
+  `home-servicos-computador.mp4` (corte quadrado central 1080→900x900, 24 fps, sem som, ~6,1 MB) em `data-src`; celular
+  segue em `data-src-m`. A 1ª cena (0–3,6 s, camiseta com nome de outro negócio) foi cortada nos dois arquivos (55 s);
+  links com `?v=2` pra não pegar o vídeo antigo do cache. Espaço entre as marcas e "Instalações recentes" reduzido
+  (bloco r30 no `r678.css`, `fluxa.css?v=1799380800`): 96 px no computador, 68 px no celular.
+- **5 melhorias de conversão (26/12/2026, fluxa-base `54d2efc`, deploy `6b304dc2`, `r31_conversao2.py`, roda depois do
+  r30; `fluxa.css`/`v2.js`/`seletores.js` `?v=1799467200`):** base = 14 dias de `site_eventos` (133 páginas vistas,
+  6 WhatsApp, quase todos da home). (1) Motor queimou: botão do topo "Mandar a foto da plaqueta", 3 passos numerados
+  (`.x-passos3`) e foto do topo = motobomba nova (troca 4). (2) Areia: aviso da troca a partir de R$ 250 logo abaixo
+  dos kg (`.x-troca-areia`), botão "Quero que troque pra mim" no topo e no resultado do seletor (`.sel-kg-btn`).
+  (3) Quanto custa: "Pedir →" (`.qc-pedir`, evento `tabela_<serviço>`) em cada serviço da tabela e dos cartões do
+  celular, com o serviço escrito na mensagem. (4) Bomba de calor: vídeo de 19 s só com instalação de bomba de calor
+  (`assets/video/bomba-de-calor-topo.mp4`, 600x600, 1,5 MB, cortado de 8–13,5 s e 20–33,5 s do vídeo original) no
+  topo, e a frase "Comprou a bomba de calor pela internet? A gente instala…" numa linha própria (`.x-dest`), visível
+  também no celular. (5) Bloco "Antes e depois" (`#antes-e-depois`, evento `antes_depois`) antes de "Serviços feitos"
+  ou das dúvidas em 12 páginas: bomba de calor da cobertura (não esquenta, liga e desliga, código de erro, instalador,
+  melhor trocador), motobomba (motor queimou, bomba e filtro), spa (spa não aquece, sauna e spa), gerador de cloro
+  (3 páginas de cloro). Link "Ver mais serviços feitos" pra âncora do caso. Medir de novo em 2–3 semanas.
+- **Água a 30 °C na calculadora (27/12/2026, fluxa-base `2fd43c9`, deploy `6b305335`, `r32_temp30.py <site> <aquecedor-paginas.py>`,
+  roda depois do r31; `?v=1799553600` em fluxa.css e calculadora.js):** pedido do Marcos ("ninguém usa piscina a 28 °C aqui").
+  Calculadora completa começa em 30 °C; calculadora curta usa 30 °C. Páginas de 20 a 60 mil litros, "qual comprar", tabela e
+  dúvidas da calculadora e o total do /quanto-custa/ refeitos pela própria calculadora (ex.: 30 mil com capa 38.100 → 39.000
+  BTU/h, sem capa 43.600 → 45.100; 1º aquecimento ~35 h). Os textos dessas páginas tinham sido editados depois do gerador
+  antigo, então o r32 troca número por número e refaz só as frases com máquina/horas; o gerador antigo é usado só pra conta.
+- **Calculadora que se explica (27/12/2026, fluxa-base `c844168`, deploy `6b3054c8`, `r33_calc_explica.py` roda depois do r32;
+  `?v=1799640000` em fluxa.css, fluxa.js e calculadora.js):** no resultado da calculadora completa: "De onde vem esse número"
+  (aquecer a água × repor o que perde, com barras), "Quer gastar menos na máquina?" (a combinação mais barata entre capa, fora do
+  inverno e −2 °C, só se economiza ≥ R$ 500, com o que muda), "E se…" (capa, época, ±2 °C a partir de 30; o toque refaz a conta,
+  evento `calculadora_ese`, liberado no registro próprio pela delta67). Junto das máquinas (também na compacta e na /indicacao/):
+  total máquina + instalação a partir de R$ 1.490 com o que a instalação inclui, e o quadro "A máquina do anúncio diz pra N mil
+  litros" (conta na condição de anúncio: verão, capa, 28 °C). Etapa 2 com dicas ao vivo em BTU/h (vento, capa, época, grau a mais).
+  Faixa de temperatura: "30 a 32 °C é o que mais se usa por aqui". Capa corta uns 40% das perdas (fCapa 0,6), não "metade".
+- **Calculadora corrigida pela revisão do método (27/12/2026, fluxa-base `5eac998`, deploy `6b305d62`, `r34_calc_perdas.py` e
+  `r35_paginas_perdas.py <site> <aquecedor-paginas.py> <pasta com os assets de antes>`, rodam depois do r33; `calculadora.js?v=1799726400`):**
+  base = relatório "Calculadora de bomba de calor da Fluxa: revisão do método e dos números" (26/12). U voltou pra 10/14/18/24 e a
+  capa (aberta) pra 0,5 (a calibração de 10/12 deixava a perda sem capa 2 a 3 vezes baixa); fora do inverno compara com a cap15
+  (ar a 15 °C); piso pra piscina aberta sem capa: 1,1 × área × UR × (água − (ar de projeto + 6,5)), UR 35/43/52/60 (`config.piso`);
+  primeiro aquecimento sem capa usa essa perda real (card avisa "sem capa e sem contar o sol"); água parte de 17 °C no ano inteiro
+  (`epoca.<x>.tAguaInicial`, `FluxaCalc.tAgua`). 30 mil L: com capa 39.000 → 40.000, sem capa 45.100 → 50.300 (Sodramar TIV 75, igual
+  ao simulador da marca). Páginas de 20 a 60 mil, tabela/dúvidas da calculadora, central e quanto-custa refeitas. Não feito: Jaraguá
+  do Sul (não está na lista de cidades). Links mortos da planilha de 26/12 (Titanium 4/7, TIV 45, FTi-55, Dual 10/15, Home 85, Top
+  Turbo 6/9) continuam no catálogo até o Marcos preencher os links novos.
+- **Links de afiliado novos (27/12/2026, fluxa-base `55df036`, deploy `6b3060c0`):** o agente do Marcos gerou 14 dos 15 links
+  pendentes na conta MARCOSSVINN. `r36_links.py` aplica link + preço de 27/12 (bomba: Titanium 4 e 7, TIV 45, KOBC-L 025QC e
+  055QC, FTi-55, KOBC 17QC; ozônio: Dual 10/15, Home 85/200; vapor: Top Turbo 6/9; cloro: Genesis 20 Pro), dá aos Genesis
+  20/25 Pro 20/25 g/h e 68/85 m³ (o anúncio do ML e o manual do Genesis comum batem; a Fluidra não publica a linha Pro) e
+  refaz a tabela de preço do cloro e a lista do ozônio. Genesis 25 Pro sem link (o programa de afiliados recusou o anúncio).
+  `r37_refaz_maquinas.py` = r35 sem a trava de "já feito": refaz quadros, máquinas e preços das páginas de 20 a 60 mil litros
+  e do /quanto-custa/ com o catálogo atual (rodar de novo sempre que o catálogo de bombas mudar).
+- **Testes da calculadora por outro agente (27/12/2026, fluxa-base `c4eb984`, deploy `6b3066c2`, `r38_calc_testes.py` e
+  `r39_paginas_catalogo.py`, rodam depois do r37; `?v=1799812800` em fluxa.css e calculadora.js):** 20 correções de tela e de
+  texto: partes de "De onde vem esse número" somam o total; o código do cálculo não perde decimais; avisos de medida absurda;
+  "44.800 litros" aceito; título visível; botões em 1 linha; dicas sem repetição; "capa corta pela metade" (era 40%). Conferido
+  daqui: a conta não mudou (5.376 casos iguais em BTU/h e máquinas); os 15 arquivos no ar são iguais ao repositório; FAQ = JSON-LD
+  em todas as páginas; ao vivo em 360/1440 px: 8x4x1,4 Itapema = 59.800 (44.500 + 15.300), dicas aparecem, sem erro nem rolagem
+  lateral. `r39_paginas_catalogo.py` substitui o r37 para refazer páginas de volume e a central quando o catálogo mudar.
+  Pendentes: preço da Brustec BR-40 (anúncio R$ 8.049 × catálogo R$ 7.599) e incluir "só no verão" no "Quer gastar menos".
+- **"Só no verão" no "Quer gastar menos" + Genesis Pro (27/12/2026, fluxa-base `76c7efc`, deploy `6b306a4b`, `r40_eco_verao.py`,
+  roda depois do r39; `calculadora.js?v=1799899200`):** quando capa, fora do inverno e −2 °C não economizam ≥ R$ 500, a caixa
+  testa "só no verão" (ex.: 45 mil L com capa, ano inteiro → só no verão, uns R$ 6.500 a menos; o cuidado diz "fora do verão a
+  água não chega a 30 °C"). Genesis 20/25 Pro com 60/75 m³: a Fluidra não publica a linha Pro, então vale o menor volume que ela
+  publica pro Genesis comum de mesma produção (tabela do site, 8 h/dia). Genesis 25 Pro segue sem link (único anúncio recusado
+  pelo programa de afiliados).
+- **Épocas da calculadora (27/12/2026, fluxa-base `5c39326`, deploy `6b306ca3`, `r41_epocas.py`, roda depois do r40;
+  `calculadora.js?v=1799985600`):** o Marcos disse que os clientes mais pedem "só no verão" e "o ano inteiro (inverno e verão)".
+  Botões na ordem O ano inteiro (inverno e verão) · Só no verão (de dezembro a março) · Fora do inverno (de setembro a maio);
+  dicas e "E se…" na mesma ordem. Verão: água de partida 20 → 24 °C (média do ar de dez a mar no litoral); só muda as horas do
+  1º aquecimento (30 mil L com capa: 30 h → 18 h). Horas acima de 48 aparecem em dias. BTU/h e máquinas iguais (5.376 casos).
+  Verão segue comparando com a capacidade nominal (ar a 26 °C), como Komeco: a conta usa ar de 19 °C e não conta o sol.
+- **Caso fora do padrão explicado (27/12/2026, fluxa-base `e9e31a3`, deploy `6b306e4d`, `r42_caso_especial.py`, roda depois do
+  r41; CSS no `r678.css` (bloco r42), `?v=1800072000` em fluxa.css/calculadora.js):** pedido do Marcos: caso fora do padrão tem que
+  ser bem explicado e chamar pra acompanhamento. Cada motivo tem título + por que foge do padrão + "O que a gente confere" (fora de
+  SC: "Confira com o instalador"), e todos aparecem (antes só 2). Motivos novos: elétrica (todas as máquinas indicadas pedem mais de
+  25 A ou só trifásico), sem capa no inverno (1º aquecimento > 3 dias) e vento forte. Aviso "Atenção: … Veja o que muda" logo
+  abaixo do BTU/h, com link pro bloco (`#calc-esp`). No caso com detalhe o bloco substitui o "Quer uma indicação feita pra sua
+  casa?"; botão "Pedir acompanhamento" (mensagem pede acompanhamento + motivos + código). BTU/h e máquinas iguais (5.376 casos).
+- **Sitemap com data real (27/12/2026, fluxa-base `658c1fb`, deploy `6b306f13`, `r43_lastmod.py`, rodar de dentro de
+  `03_site/site_no_ar` sempre que publicar mudança de texto):** o lastmod estava em 10/12 em quase tudo; agora é a data do último
+  commit que mudou o texto da página (ignora só troca de `?v=`). IndexNow avisado das 42 URLs. Search Console (até 25/12, 28 dias):
+  49 cliques / 5.794 impressões (antes 12 / 317), posição 7,8; areia 3.101 imp/16 cliques; quanto custa 692/6; liga e desliga 595/2;
+  motor queimou 199/0 (posição 10,5); gerador de cloro posição 47,8. As 4 páginas de problema de 25/12 já aparecem; /servicos-feitos/ ainda não.
+- **Gerador de cloro e ozônio separado de automação e LED (27/12/2026, fluxa-base `e733f1d`/`b1e8ebe`, deploy `6b30730f`,
+  `r44_cloro_ozonio.py` roda depois do r43; `fluxa.css`/`calculadora.js` `?v=1800158400`):** pedido do Marcos (gerador de cloro
+  traz resultado, principalmente instalação; LED pouco; LED junto da automação). Nova `/gerador-de-cloro-e-ozonio/` com foco em
+  instalação: bloco de cloro e de ozônio (texto + foto + cartão "Sob orçamento"), "Qual faz sentido" com vitrine de fotos de modelos
+  (`.x-prod`, Genesis, Komeco, Blue Star, Dual; CSS bloco r44 no `r678.css`), passos da instalação (bypass, elétrica junto da
+  motobomba), antes e depois, manutenção (links pras páginas de problema), 9 dúvidas = JSON-LD. `/gerador-de-cloro-e-led/` apagada,
+  301 no netlify.toml. `/automacao-de-piscina/` virou "Automação e LED" (seção `#led`, 2 dúvidas de LED). Menu e rodapé: "Gerador
+  de cloro e ozônio" + "Automação e LED"; cartões das cidades (falavam de LED/timer/comando) apontam pra automação com foto do
+  painel. Pedido do Marcos: páginas com mais fotos, sobretudo no celular.
+- Search Console (resultado do agente, 26/12): os 8 pedidos de indexação aceitos, sitemap lido com 42 páginas; /servicos-feitos/
+  "detectada, mas não indexada" (normal pra página nova). Olhar de novo em 1–2 semanas.
+- **Bomba de calor: "a gente ajuda a escolher e instala" (27/12/2026, fluxa-base `ff6e317`, `r45_escolha_instala.py`, roda
+  depois do r44; `?v=1800244800` em fluxa.css/fluxa.js/calculadora.js/v2.js):** decisão do Marcos depois de um estudo do preço
+  (docs/estudo-preco-instalacao-bomba-de-calor.md) e de revisão por outra IA. Público principal da /trocador-de-calor/ = quem ainda
+  vai comprar. Topo: "Vai comprar uma bomba de calor? A gente ajuda a escolher e instala." + 2 cartões (Ainda vai comprar? →
+  calculadora, evento `caminho_vai_comprar`, link "manda o link que a gente confere"; Já comprou? → instalação a partir de R$ 1.490,
+  `caminho_ja_comprou`). Ordem: topo → calculadora → `#conferencia` (bloco novo "Manda o modelo antes de fechar a compra": análise
+  inicial sem custo pelo WhatsApp, confirmação final no local) → instalações → inverter → instalação (caixa `.x-pinst` com preço e o
+  que está incluso) → trocar → manutenção. Calculadora (aqui e na /calculadora-bomba-de-calor/): cidade na etapa 1, extras dentro de
+  "Tem hidromassagem, cascata ou borda infinita?", botão "Ver a potência →" calcula com os padrões e a etapa 2 virou opcional; card
+  "Conferir este modelo comigo" e bloco final "Gostou de algum modelo? Antes de comprar, manda pra gente" (`conferir_resultado`).
+  Faixa `.x-conf` de todas as páginas: o "Instalação de bomba de calor a partir de R$ 1.490" virou "Instalação de qualquer marca".
+  Correções: R$ 11.248 → 10.826 no quanto-custa, sem "menor parte da conta", instalador sem "costuma valer pelo preço".
+  delta68: eventos novos aceitos. Medir 3–4 semanas (caminhos, calculadora_usada/calculou, conversas "vou comprar, confere pra mim",
+  orçamentos aprovados) antes da fase 3 (home, quanto-custa com o total primeiro, página do instalador).
+- **Troca de bomba de calor a partir de R$ 999 + "o que está incluso" (27/12/2026, fluxa-base `1fa6eb5`, deploy `6b319a8b`,
+  `r46_troca_incluso.py` roda depois do r45; `?v=1800331200` em fluxa.css/fluxa.js/calculadora.js/v2.js):** decisão do Marcos:
+  troca a partir de R$ 999 (hidráulica e elétrica normalmente já existem; ajuste vira orçamento) com **6 meses de garantia na mão
+  de obra** (o resto segue 90 dias). /trocador-de-calor/: bloco `#trocar` virou oferta (`.x-oferta`, cartão laranja `.x-of-card`
+  com selo "Oferta pra troca"), atalho do topo "Troca a partir de R$ 999" (`caminho_troca`), FAQ nova, título "Bomba de calor
+  para piscina em Itapema: instalação e troca | Fluxa"; caixa de instalação com 6 itens com argumento (conferência, by-pass,
+  circuito exclusivo, lugar certo, programada com a motobomba, conforme o manual = garantia de fábrica). Home: card da bomba de
+  calor = "Vai comprar? A gente calcula… / Ajuda pra escolher sem custo · Troca R$ 999 · Instalação R$ 1.490"; faixa de preços
+  trocou "Troca de filtro" por "Troca de bomba de calor". /quanto-custa/: linha, cartão, bloco "Entra no valor" e FAQ da troca.
+  App: piso "Troca de bomba de calor" R$ 999 em `config.precificacao.pisos`. Search Console (35 dias): buscas de compra de bomba
+  de calor quase não aparecem (trocador 91 imp., "melhor trocador" posição 55–70); orgânico de compra é lento → tráfego pago.
+- **Google Ads da Fluxa (conta 497-359-7266, lida e ajustada pelo Windsor em 27/12/2026):** Windsor (conta pessoal do Marcos,
+  plano grátis = 1 conta) agora tem o Google Ads da Fluxa no lugar do Search Console (o SC segue no banco via `gsc-oauth`).
+  4 campanhas de pesquisa, todas PAUSADAS e sem nenhum gasto: Aquecimento (R$ 8,88/dia, 7 cidades), Bomba/filtro/cloro,
+  Sauna e spa, Alto valor região ampliada (Tijucas, Penha, Piçarras, Brusque, GCR). Lances = maximizar cliques. ~80 negativas
+  por campanha. Feito: 5 anúncios reescritos (ajuda a escolher, confere o modelo, troca R$ 999, sem "material incluso"); grupo
+  novo "Troca de bomba de calor" (203001563693, 8 palavras, anúncio, tudo pausado → #trocar); grupo Instalação aponta pra
+  /trocador-de-calor/#instalacao; 17 negativas novas (sentido industrial/carro/solar/informativo); callouts "Material Incluso",
+  "Valor Fechado pela Foto", "Relatório com fotos" trocados; sitelinks "Troca a Partir de R$ 999" e "Confere Antes de Comprar";
+  grupos de motobomba e sauna da região ampliada pausados. Conversão = GA4 `whatsapp_click` (primária). r47 (fluxa-base `9e8b1d5`,
+  deploy `6b319e7a`, `calculadora.js?v=1800417600`): clique no WhatsApp da calculadora também manda `whatsapp_click` pro GA4
+  (`gaWa`, só GA4, pra não contar dobrado no registro próprio). Ativar campanha/grupo/palavra e mudar orçamento pede ok do Marcos
+  (o Windsor exige confirmação). Risco: GA4 só conta conversão com cookie aceito (poucos aceitam); o número real de contatos do
+  anúncio fica no registro próprio (`site_eventos`, origem `google-ads`).
+
+- **Planejador de palavras-chave da Fluxa (27/12/2026, Windsor `google_ads`, campos `keyword`+`avg_monthly_searches`+`competition_index`+`top_of_page_bid_low/high`, opções `keywords`, `geo_target_constants`, `language` 1014):** IDs que funcionam: Itajaí 1001708, Navegantes 1001712, BC 1031465, Bombinhas 1031494, Camboriú 1031520, Itapema 1031712, Porto Belo 1031937, Brusque 1031502, Penha 1031895, Tijucas 1032101 (Gov. Celso Ramos 9210374 e Piçarras 9210696 são recusados no planejador). 10 cidades juntas, buscas/mês: aquecedor de piscina 110, trocador de calor 110 (mistura industrial), trocador de calor para piscina 90, aquecedor para piscina 70, bomba de calor 30, bomba de calor para piscina 20, aquecedor elétrico 20; marcas ~10 cada; instalação/troca/manutenção ≤10 ou sem dado. Topo da página: R$ 0,53–7,22 (bomba de calor genérico até R$ 12). Quase toda a busca é de quem procura a máquina. Ajustado em seguida (tudo pausado): anúncios dos grupos Aquecedor de piscina, Trocador de calor e Trocador (região ampliada) agora levam a `/trocador-de-calor/#simulador`; grupo novo "Marcas de bomba de calor" (202791464109, campanha Aquecimento) com 12 palavras de frase (Komeco, Fromtherm, Nautilus, Sodramar, Brustec, Rheem, Tholz) e anúncio 202791464109~836113701497 sem nome de marca no texto. Nenhuma negativa bloqueia as marcas. Orçamento sugerido ao ligar: R$ 20/dia (Aquecimento) e R$ 5/dia (região ampliada), teto R$ 6 por clique.
+- **Jornada explicada na bomba de calor (27/12/2026, fluxa-base `4f0d824`, deploy `6b31a2f8`, `r48_jornada.py` roda depois do r47; `fluxa.css?v=1800507600`):** pedido do Marcos (quem chega do anúncio direto na calculadora fica perdido). Topo: "A Fluxa é instaladora, não é loja. Por isso o nosso trabalho é você comprar a máquina certa…". Seção nova `#como-funciona` antes da calculadora: 4 passos (Calcula a potência / Indica os modelos / Confere antes da compra / Instala e acompanha), "pague direto pelo preço que encontrar e não leve potência a mais nem a menos" (economia sem prometer "mais barato"), botão pra calculadora e link `conferir_jornada`. Calculadora abre com "Primeiro passo:". Anúncios de máquina e de marcas voltaram a levar pro topo da página (sem `#simulador`).
+- **Economia na compra (27/12/2026, fluxa-base `0105601`, deploy `6b31a3e4`, `r49_economia.py` roda depois do r48; `fluxa.css?v=1800511200`):** pedido do Marcos: deixar claro qualidade e economia comprando pela internet. Topo (linha `.x-cam-eco`, visível no celular): "Você compra pela internet, comparando preço e condição (à vista, Pix ou parcelado), e a gente garante o modelo certo e a instalação." `#como-funciona`: "compre com qualidade e economia… compara o preço em várias lojas e escolhe a condição que quer". Passo 2 fala das condições. Regra mantida: sem prometer "mais barato" que alguém.
+- **Home congruente (27/12/2026, fluxa-base `b111316`, `r50_home_congruente.py` roda depois do r49):** card da bomba de calor ("Você compra pela internet, à vista, no Pix ou parcelado, e a gente instala"), bloco "Já tem o equipamento?" com "A Fluxa é instaladora, não é loja…", link "Veja como a gente ajuda a escolher" → `/trocador-de-calor/#como-funciona`, e "✓ Relatório com fotos" do fim virou "✓ A gente indica o modelo certo".
+- **Topo da bomba de calor com hierarquia (28/12/2026, fluxa-base `fad39ae`, `r51_topo_hierarquia.py` roda depois do r50; `fluxa.css?v=1800514800`):** revisão da outra IA: título → cartão "Ainda vai comprar?" (com "você compra pela internet, à vista, no Pix ou parcelado") → "Já comprou?" → faixa de confiança → só depois troca/manutenção (menor). Saiu a linha solta `.x-cam-eco`. Passo 3 do "Como funciona" = "análise inicial sem custo… A confirmação final é no local". Já existia: conferência como análise inicial, calculadora com medidas+cidade e resultado "opções pra avaliar, não a especificação final". Mantido "qualquer marca" (decisão do Marcos, 28/12: o que pode não servir é o modelo, e o site já diz "a gente confere se serve").
+- **Correções simples (28/12/2026, fluxa-base `a38876b`, deploy `6b31b63c`, `r52_correcoes.py` roda depois do r51; `fluxa.css`/`calculadora.js` `?v=1800600000`):** lista do Marcos. Link quebrado `href="ref=…automacao…"` do rodapé corrigido nas 43 páginas; avaliações da home → share.google; botão da calculadora "Conferir este modelo"; "Troca" no menu "Nesta página" da bomba de calor e "Troca a partir de R$ 999, com 6 meses de garantia" no topo; "Ver mais 1 dúvida" e foto do topo da "qual comprar" = Komeco na laje (Itapema); `404.html` na raiz (noindex, links absolutos, gerada do cabeçalho/rodapé do /quanto-custa/). 12 regras de CSS do Marcos no fim do `r678.css` (bloco r52): "BTU/h" espaçado, preço da máquina em destaque logo abaixo do nome, botões alinhados, cartão da troca com texto marinho no laranja, celular sem dois botões de WhatsApp ao mesmo tempo, etc.
+- **Perfil do Google reforçado (28/12/2026, plano em `docs/perfil-google-plano.md`):** o agente do Marcos conferiu o Perfil. Área (12 cidades), horários, feriados, telefone/WhatsApp e site com etiqueta já estavam certos. Categoria principal "Serviço de conserto de piscinas" mantida; as adicionais são aquecedores, hidromassagem e aquecimento. Serviços: criado "Troca de bomba de calor" R$ 999; motobomba "Só em…" nas 4 cidades; areia separada do filtro ("Troca de areia do filtro" R$ 250 e "Troca de filtro de piscina" R$ 435, os dois só nas 4 cidades); "Reparos gerais de encanamento" removido. Na descrição: "90 dias de garantia na mão de obra (6 meses na troca de bomba de calor)". 1ª publicação ("Vai comprar uma bomba de calor?") no ar; as outras 7 estão no plano, 2 por semana. Edições em revisão pelo Google (até 1 dia).
+- **Calculadora mais simples (01/01/2027, fluxa-base `7ac8809`, `r53_calc_simples.py` roda depois do r52; `calculadora.js?v=1800950400`):** pedido do Marcos. Borda infinita e cascata: quem digita em centímetros (800, 60) vira metros sozinho (`metrosDe`: acima da volta da piscina / de 20 m, divide por 100) e o campo passa a mostrar em metros; rótulos "…, em metros". Hidromassagem: saiu o campo de bocais, a conta usa sempre 4 (de 2 a 6 bocais a diferença é ~3.800 BTU/h); resumo diz "com hidromassagem". Conferido no ar.

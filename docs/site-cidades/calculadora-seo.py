@@ -205,7 +205,7 @@ if f'/{SLUG}/' not in sm:
     wr('sitemap.xml', sm)
 import xml.dom.minidom; xml.dom.minidom.parse(os.path.join(SITE, 'sitemap.xml'))
 L = rd('llms.txt')
-ln = f'- [Calculadora de bomba de calor]({URL}): quantos BTU/h a piscina precisa (medidas, cidade, vento, capa e temperatura), com tabela por tamanho de piscina; a Fluxa indica os modelos pelo WhatsApp.\n'
+ln = f'- [Calculadora de bomba de calor]({URL}): quantos BTU/h a piscina precisa (medidas, cidade, vento, capa e temperatura), com tabela por tamanho de piscina; mostra na hora os modelos que atendem, de 5 marcas, com link para ver o preço.\n'
 L = re.sub(r'^- \[Calculadora de bomba de calor\]\([^\n]*\n', '', L, flags=re.M)   # troca a linha se o texto mudou
 if ln not in L:
     a = '- [Motobomba e filtro]('
