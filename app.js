@@ -11520,6 +11520,56 @@ function abrirRecebi(id){
     </div>`});
 }
 
+// caixa_v2: "Ainda não" adia um recebimento da fila do painel até o dia seguinte
+// (guardado por empresa via ls namespaced). Some de vez quando tem baixa.
+function _recebFilaAdiarMap(){ try{ return JSON.parse(ls('receb_fila_adiar')||'{}'); }catch(e){ return {}; } }
+function _recebFilaAdiarAtivo(id){ return _recebFilaAdiarMap()[String(id)]===_hojeLocal(); }
+function _recebFilaAdiar(id){ const m=_recebFilaAdiarMap(); m[String(id)]=_hojeLocal(); try{ lsSet('receb_fila_adiar', JSON.stringify(m)); }catch(e){ console.warn('[recebFilaAdiar]', e?.message||e); } toast('⏰ Lembro amanhã'); }
+// caixa_v2: toque numa parcela a confirmar → 4 ações (Recebi / Cobrar / Mudar
+// data / Ainda não). NUNCA manda mensagem pro cliente sozinho — "Cobrar" abre o
+// modal de WhatsApp pro Marcos apertar enviar.
+function abrirConfirmarPagamento(recId){
+  const r=(todosReceb||[]).find(x=>String(x.id)===String(recId)); if(!r){ toast('Recebimento não encontrado'); return; }
+  const o=(todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id));
+  const atrasado=r.vencimento && r.vencimento<_hojeLocal();
+  abrirModal({id:'confpag-modal', corpo:`
+    <h3>Confirmar pagamento</h3>
+    <p class="rd-modal-sub">${esc(o?.cliente||'Recebimento')} · ${brl(+r.valor||0)}${r.parcelas_total>1?` · parcela ${r.parcela_n}/${r.parcelas_total}`:''}<br>
+      <span style="color:${atrasado?'var(--bad,#dc2626)':'var(--tx3,#666)'}">${r.vencimento?(atrasado?'venceu ':'vence ')+_dataBR(r.vencimento):'sem data'}</span></p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
+      <button class="rd-modal-btn rd-modal-btn-sim" onclick="fecharModalGenerico('confpag-modal');abrirRecebi('${esc(String(recId))}')">✓ Recebi</button>
+      <button type="button" class="tb" style="text-align:left" onclick="fecharModalGenerico('confpag-modal');_gestaoCobrar('${esc(String(recId))}')">💬 Cobrar no WhatsApp</button>
+      <button type="button" class="tb" style="text-align:left" onclick="fecharModalGenerico('confpag-modal');abrirMudarDataReceb('${esc(String(recId))}')">📅 Mudar data</button>
+      <button type="button" class="tb" style="text-align:left" onclick="fecharModalGenerico('confpag-modal');_recebFilaAdiar('${esc(String(recId))}');_recebAposMudar()">⏰ Ainda não (lembrar amanhã)</button>
+    </div>
+    <div class="rd-modal-acts"><button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('confpag-modal')">Fechar</button></div>`});
+}
+// caixa_v2: mudar o vencimento de uma parcela. Limpa o "ainda não" antigo (a data
+// mudou, o aviso vale de novo).
+function abrirMudarDataReceb(recId){
+  const r=(todosReceb||[]).find(x=>String(x.id)===String(recId)); if(!r){ toast('Recebimento não encontrado'); return; }
+  const o=(todosOrc||[]).find(x=>String(x.id)===String(r.orcamento_id));
+  abrirModal({id:'mudardata-modal', corpo:`
+    <h3>Mudar data</h3>
+    <p class="rd-modal-sub">${esc(o?.cliente||'Recebimento')} · ${brl(+r.valor||0)}</p>
+    <div class="rd-field"><label class="rd-field-lbl">Novo vencimento</label>
+      <div class="rd-field-box"><input type="date" id="mudardata-venc" value="${esc(r.vencimento||_hojeLocal())}" style="width:100%"></div></div>
+    <div class="rd-modal-acts">
+      <button class="rd-modal-btn rd-modal-btn-nao" onclick="fecharModalGenerico('mudardata-modal')">Cancelar</button>
+      <button class="rd-modal-btn rd-modal-btn-sim" onclick="_recebMudarDataConfirmar('${esc(String(recId))}')">Salvar</button>
+    </div>`});
+}
+async function _recebMudarDataConfirmar(recId){
+  const nova=gV('mudardata-venc'); if(!nova){ toast('Escolha a data'); return; }
+  const r=(todosReceb||[]).find(x=>String(x.id)===String(recId)); if(!r) return;
+  r.vencimento=nova;
+  try{ const m=_recebFilaAdiarMap(); delete m[String(recId)]; lsSet('receb_fila_adiar', JSON.stringify(m)); }catch(e){ console.warn('[mudarData adiar]', e?.message||e); }
+  lsRecebSalvar(todosReceb); _recebPendSet(recId,true);
+  fecharModalGenerico('mudardata-modal');
+  _recebAposMudar();
+  const ok=await _recebEnviarEdicao(r);
+  toast(ok?'📅 Data atualizada':'💾 Salvo no aparelho — sobe quando a conexão voltar');
+}
 // Modal "Como vai receber?" — aparece na aprovação. "Decidir depois" é opção
 // legítima: melhor não lançar nada do que lançar vencimento inventado (o
 // orçamento aparece no card de "sem cobrança lançada" até alguém decidir).
@@ -20657,6 +20707,28 @@ function getNotificacoes(){
         acao:'Ver', fn:"go('produtividade')"});
     }
   }catch(e){ console.warn('[notif:retrab]', e?.message||e); }
+  // caixa_v2: pagamentos a confirmar. Vermelho = atrasado, amarelo = vence hoje.
+  // Dispensar some só até amanhã (snooze padrão 1d); some de vez quando tem baixa
+  // (aqui já filtra só as parcelas em aberto). Respeita caixa_inicio (_cxRecConta).
+  try{
+    if(eGestor() && flagAtiva('caixa_v2')){
+      const hj=_hojeLocal();
+      const abertas=(todosReceb||[]).filter(x=>!x.data_pagamento && x.vencimento && _cxRecConta(x));
+      const nomeDe=(r)=>{ const o=_cxOrc(r); return (o&&o.cliente)||'cliente'; };
+      const somaV=l=>l.reduce((a,x)=>a+(+x.valor||0),0);
+      const atr=abertas.filter(x=>x.vencimento<hj).sort((a,b)=>a.vencimento<b.vencimento?-1:1);
+      const venceHoje=abertas.filter(x=>x.vencimento===hj);
+      const irCaixa="go('gestao');setTimeout(()=>gestaoTab('caixa'),50)";
+      if(atr.length) out.push({id:'receb-atrasado', cor:'var(--red)', icone:'💰',
+        titulo:`${atr.length} pagamento${atr.length!==1?'s':''} atrasado${atr.length!==1?'s':''} · ${brl(somaV(atr))}`,
+        sub:`${esc(nomeDe(atr[0]))}${atr.length>1?` e mais ${atr.length-1}`:''} · confirme ou cobre`,
+        acao:'Ver', fn:irCaixa});
+      if(venceHoje.length) out.push({id:'receb-hoje', cor:'var(--yellow)', icone:'💰',
+        titulo:`${venceHoje.length} pagamento${venceHoje.length!==1?'s':''} vence${venceHoje.length!==1?'m':''} hoje · ${brl(somaV(venceHoje))}`,
+        sub:`${esc(nomeDe(venceHoje[0]))}${venceHoje.length>1?` e mais ${venceHoje.length-1}`:''}`,
+        acao:'Ver', fn:irCaixa});
+    }
+  }catch(e){ console.warn('[notif:receb]', e?.message||e); }
   return out.filter(n=>n.id && !_notifDismissAtivo(n.id));
 }
 // Throttle: getNotificacoes() varre clientes/orçamentos/estoque, e o badge é
@@ -20705,6 +20777,20 @@ function _filaHojeItens(){
       sub:`repasse do #${String(r._orc.numero||'').padStart(3,'0')} ${r._orc.cliente||''} · ${r.vencimento<_hj?'venceu '+_dataBR(r.vencimento):'vence hoje'}`,
       onclick:`abrirRepassesOrc('${r._orc.id}')` });
   }); }catch(e){ console.warn('[fila repasse]', e?.message||e); } }
+  // caixa_v2: pagamentos a confirmar (atrasado no topo, vence-hoje logo abaixo).
+  // "Ainda não" adia até amanhã (_recebFilaAdiar); some de vez com a baixa.
+  if(eGestor() && flagAtiva('caixa_v2')){ try{ const _hj=_hojeLocal();
+    (todosReceb||[]).filter(r=>!r.data_pagamento && r.vencimento && r.vencimento<=_hj && _cxRecConta(r) && !_recebFilaAdiarAtivo(r.id))
+      .sort((a,b)=>a.vencimento<b.vencimento?-1:1)
+      .forEach(r=>{ const o=_cxOrc(r); const atrasado=r.vencimento<_hj;
+        const parc=(r.parcelas_total>1)?` · parcela ${r.parcela_n}/${r.parcelas_total}`:'';
+        itens.push({ peso:atrasado?0:1, icone:'💰',
+          titulo:`${o?.cliente||'Recebimento'} · ${brl(+r.valor||0)}`,
+          sub:`${atrasado?'venceu '+_dataBR(r.vencimento):'vence hoje'}${parc} · confirmar`,
+          onclick:`abrirConfirmarPagamento('${esc(String(r.id))}')`,
+          dismiss:`event.stopPropagation();_recebFilaAdiar('${esc(String(r.id))}');try{renderPainelFilaHoje()}catch(e){}` });
+      });
+  }catch(e){ console.warn('[fila receb]', e?.message||e); } }
   // Revisão: cliente antigo no tempo de revisão (só gestor; venda que volta sozinha).
   if(eGestor()){ try{ revisaoCandidatos().slice(0,5).forEach(c=>{
     itens.push({ peso:3, icone:'🔁', titulo:c.cliente, sub:`no tempo de revisão · último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}`,
