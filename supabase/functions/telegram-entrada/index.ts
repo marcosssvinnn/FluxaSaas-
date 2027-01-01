@@ -474,6 +474,10 @@ Deno.serve(async (req) => {
       const info = await (await fetch(apiUrl("getWebhookInfo"))).json();
       return json({ setWebhook: sw, webhookInfo: info.result });
     }
+    if (action === "info") {
+      const info = await (await fetch(apiUrl("getWebhookInfo"))).json();
+      return json({ webhookInfo: info.result });
+    }
     return json({ erro: "ação desconhecida" }, 400);
   }
 
@@ -484,6 +488,14 @@ Deno.serve(async (req) => {
   let upd: any;
   try { upd = await req.json(); } catch { return new Response("bad request", { status: 400 }); }
 
+  // responde JÁ ao Telegram (evita "Read timeout expired" quando a IA demora)
+  // e processa a mensagem em 2º plano (EdgeRuntime.waitUntil mantém a função viva).
+  const tarefa = processarUpdate(upd).catch((e) => console.warn("[process]", (e as Error)?.message || e));
+  try { (globalThis as any).EdgeRuntime?.waitUntil(tarefa); } catch { /* fallback: tarefa já está rodando */ }
+  return json({ ok: true });
+});
+
+async function processarUpdate(upd: any) {
   // ── Botão tocado (callback_query) ──
   if (upd.callback_query) {
     const cb = upd.callback_query;
@@ -650,4 +662,4 @@ Deno.serve(async (req) => {
   await extrairEmesclar(novo);
   await avancar(novo);
   return json({ ok: true, novo: true });
-});
+}
