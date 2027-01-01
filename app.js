@@ -8488,9 +8488,15 @@ async function loadAnalises(){
   if(kpis) kpis.innerHTML='<div style="color:var(--gray);font-size:13px;padding:8px">Carregando…</div>';
   if(!dbOk||!db||!EMPRESA_ID){ _renderAnaliseVazio(); return; }
   try{
+    // caixa_v2: receita medida pela tabela recebimentos (dinheiro que entrou),
+    // não por orcamentos.valor_recebido (zerado no modelo de parcelas). Views _v2
+    // existem só quando a migração delta66 rodou; com a flag off lê as antigas.
+    const _v2=flagAtiva('caixa_v2');
+    const vOrc=_v2?'vw_analise_orcamentos_v2':'vw_analise_orcamentos';
+    const vFin=_v2?'vw_analise_financeiro_mensal_v2':'vw_analise_financeiro_mensal';
     const [orc, fin, prod, ins] = await Promise.all([
-      db.from('vw_analise_orcamentos').select('*').eq('empresa_id',EMPRESA_ID).maybeSingle(),
-      db.from('vw_analise_financeiro_mensal').select('*').eq('empresa_id',EMPRESA_ID).order('mes',{ascending:true}),
+      db.from(vOrc).select('*').eq('empresa_id',EMPRESA_ID).maybeSingle(),
+      db.from(vFin).select('*').eq('empresa_id',EMPRESA_ID).order('mes',{ascending:true}),
       db.from('vw_analise_produtos').select('*').eq('empresa_id',EMPRESA_ID),
       db.from('insights').select('*').eq('empresa_id',EMPRESA_ID).order('created_at',{ascending:false}).limit(1)
     ]);
@@ -9236,7 +9242,12 @@ function _cxResumo(ym){
   const atras=r.filter(x=>!x.data_pagamento && x.vencimento && x.vencimento<hoje);
   const soma=l=>l.reduce((a,x)=>a+(+x.valor||0),0);
   const porGrupo=(l)=>{ const g={final:0,condominio:0}; l.forEach(x=>{ g[_cxGrupoCliente(_cxOrc(x))]+= (+x.valor||0); }); return g; };
-  const saiu=(todasDesp||[]).filter(d=>d.data&&String(d.data).slice(0,7)===ym&&String(d.data).slice(0,7)>=_cxInicio()).reduce((a,d)=>a+(+d.valor||0),0);
+  const _v2cx=flagAtiva('caixa_v2');
+  const despMes=(todasDesp||[]).filter(d=>d.data&&String(d.data).slice(0,7)===ym&&String(d.data).slice(0,7)>=_cxInicio());
+  // caixa_v2: despesa com data futura (comprou pra pagar depois) é "vai sair",
+  // não "já saiu". Sem a flag, tudo no mês conta como saiu (comportamento antigo).
+  const saiu=despMes.filter(d=>!_v2cx || String(d.data)<=hoje).reduce((a,d)=>a+(+d.valor||0),0);
+  const despVai=_v2cx?despMes.filter(d=>String(d.data)>hoje).reduce((a,d)=>a+(+d.valor||0),0):0;
   // Repasses a terceiros: o que vai sair (vence no mês, ou sem data) e o que já foi pago no mês
   const reps=_repassesTodos().filter(x=>_cxOrcConta(x._orc));
   const repPagar=reps.filter(x=>!x.pago_em && (!x.vencimento || String(x.vencimento).slice(0,7)<=ym));
@@ -9247,9 +9258,9 @@ function _cxResumo(ym){
   const custoSaiu=custos.filter(c=>String(c.data)<=hoje), custoVai=custos.filter(c=>String(c.data)>hoje);
   const tCustoSaiu=soma(custoSaiu), tCustoVai=soma(custoVai);
   const repVaiMes=repPagar.filter(x=>!x.vencimento||String(x.vencimento).slice(0,7)===ym||ym===hoje.slice(0,7));
-  const tSaiu=tCustoSaiu+soma(repPagos)+saiu, tVaiSair=tCustoVai+soma(repVaiMes);
+  const tSaiu=tCustoSaiu+soma(repPagos)+saiu, tVaiSair=tCustoVai+soma(repVaiMes)+despVai;
   const tEntrou=soma(entrou), tVai=soma(vai);
-  return {entrou, vai, atras, tEntrou, tVai, tAtras:soma(atras), gEntrou:porGrupo(entrou), gVai:porGrupo(vai), saiu, fim,
+  return {entrou, vai, atras, tEntrou, tVai, tAtras:soma(atras), gEntrou:porGrupo(entrou), gVai:porGrupo(vai), saiu, despVai, fim,
     repPagar, repPagos, tRepPagar:soma(repPagar), tRepPagos:soma(repPagos),
     custos, custoSaiu, custoVai, tCustoSaiu, tCustoVai, tSaiu, tVaiSair, sobra:tEntrou+tVai-tSaiu-tVaiSair};
 }
@@ -11396,6 +11407,19 @@ const _RECEB_FAIXAS=[
 
 // Cria as parcelas de um orçamento aprovado. Idempotente por orçamento —
 // nunca duplica se chamado de novo (ex.: aprovar → reverter → aprovar).
+// Soma n meses a uma data YYYY-MM-DD mantendo o DIA do mês; se o mês destino não
+// tiver esse dia (ex.: 31 em fevereiro), usa o último dia do mês. Datas locais
+// (meio-dia) pra não escorregar de dia por fuso. Usado no caixa_v2 — boleto que
+// vence todo dia 10 tem que cair no dia 10, não "a cada 30 dias" (que desliza).
+function _addMesClamp(ymd, n){
+  const p=String(ymd||'').split('-').map(Number);
+  if(p.length!==3 || p.some(isNaN)) return ymd;
+  const [y,m,d]=p;
+  const alvo=new Date(y, (m-1)+n, 1, 12, 0, 0);
+  const ultimoDia=new Date(alvo.getFullYear(), alvo.getMonth()+1, 0).getDate();
+  alvo.setDate(Math.min(d, ultimoDia));
+  return alvo.getFullYear()+'-'+String(alvo.getMonth()+1).padStart(2,'0')+'-'+String(alvo.getDate()).padStart(2,'0');
+}
 async function _recebCriarParcelas(orcId, {n=1, primeiroVenc, intervaloDias=30, forma='', origem='aprovacao', entrada=0, entradaForma='', entradaData='', pagoAgora=false}={}){
   const o=todosOrc.find(x=>x.id===orcId); if(!o) return 0;
   if(_recebDoOrc(orcId).length) return 0;
@@ -11419,17 +11443,23 @@ async function _recebCriarParcelas(orcId, {n=1, primeiroVenc, intervaloDias=30, 
   // Centavos por parcela sem perder o resto: a diferença de arredondamento vai
   // toda pra ÚLTIMA parcela, senão a soma das parcelas não bate com o total.
   const base=Math.floor((total/qtd)*100)/100;
-  const base0=new Date((primeiroVenc||_hojeLocal())+'T12:00:00');
+  const venc0=primeiroVenc||_hojeLocal();
+  // caixa_v2: parcelas no MESMO dia do mês (dia 10 → 10/01, 10/02…). Sem a flag,
+  // mantém o comportamento antigo (a cada intervaloDias corridos).
+  const _v2Mes=flagAtiva('caixa_v2') && intervaloDias===30;
+  const base0=new Date(venc0+'T12:00:00');
   const novas=[];
   const _uid=Date.now()+'_'+Math.random().toString(36).slice(2,8);
   for(let i=0;i<qtd;i++){
-    const venc=new Date(base0); venc.setDate(venc.getDate()+i*intervaloDias);
+    let vencStr;
+    if(_v2Mes){ vencStr=_addMesClamp(venc0, i); }
+    else { const venc=new Date(base0); venc.setDate(venc.getDate()+i*intervaloDias); vencStr=venc.toISOString().slice(0,10); }
     const valor = i===qtd-1 ? +(total-base*(qtd-1)).toFixed(2) : base;
     novas.push({
       id:'rec_'+_uid+'_'+i, orcamento_id:orcId, loja_id:o.loja_id||lojaAtiva||LOJA_PADRAO_ID,
       parcela_n:i+1, parcelas_total:qtd,
-      vencimento: venc.toISOString().slice(0,10),
-      valor, data_pagamento:(pagoAgora&&qtd===1)?venc.toISOString().slice(0,10):null, forma:forma||null, obs:null, origem
+      vencimento: vencStr,
+      valor, data_pagamento:(pagoAgora&&qtd===1)?vencStr:null, forma:forma||null, obs:null, origem
     });
   }
   novas.unshift(...extras);
@@ -11747,7 +11777,20 @@ function _dreCalcular(mes, lojas){
   const variavel = soma(empresa.filter(x=>_despFixaOuVariavel(x.tipo)!=='fixa'));
   const fixo     = soma(empresa.filter(x=>_despFixaOuVariavel(x.tipo)==='fixa'));
 
-  const cpv = custoDireto+custoBalcao;
+  // caixa_v2: soma os custos_servico (peças/equipamento/material/outros lançados
+  // à mão no orçamento) ao custo do que foi vendido, reconhecidos no mês da
+  // APROVAÇÃO (casando com a receita). Não dobra com o custoDireto/Balcão: aqueles
+  // vêm do ledger de estoque (item com produto_id); custos_servico é gasto avulso.
+  let custoServico=0;
+  if(flagAtiva('caixa_v2')){
+    (todosOrc||[]).forEach(o=>{
+      if(o.status!=='aprovado' || !dentro(o.loja_id)) return;
+      const d=o.data_aprovacao||o.data_criacao;
+      if(!d || String(d).slice(0,7)!==mes) return;
+      custoServico += _orcCustosLista(o).reduce((a,c)=>a+(+c.valor||0),0);
+    });
+  }
+  const cpv = custoDireto+custoBalcao+custoServico;
   const margemContrib = receita - cpv - campo - variavel;
   const resultado = margemContrib - fixo;
   return {receita, cpv, campo, variavel, fixo, margemContrib, resultado,
