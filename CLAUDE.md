@@ -4735,3 +4735,51 @@ Pedido do Marcos: melhorar o financeiro. Tudo atrás de `flagAtiva('caixa_v2')`
   Marcos tocar "Ativar notificações" no celular (gera inscrição nova).
 - Falta (só o Marcos faz): clique-teste logado + receber o push real no
   aparelho após reativar.
+
+---
+
+## Sessão 2027-01-01 (cont.) — Etapa 2: lançar compra + de-dup do resumo_manha
+
+### delta71_compra_lancamento (aditivo)
+Lançar COMPRA (cartão, parcelas, orçamento, quem pagou) SEM tabela nova: é linha(s)
+em `despesas` (que o Caixa/DRE já leem por `data`). Compra em N parcelas = N linhas,
+uma por parcela, `data`=mês em que a fatura cai. Colunas novas em `despesas`: `forma`,
+`cartao`, `orcamento_id`(uuid), `compra_id`, `parcela_n`, `parcelas_total`,
+`vencimento`, `pago_por`, `pago_por_user_id`. Índice único `(empresa_id, compra_id,
+parcela_n)` = trava dura anti-duplicata; + índice em `orcamento_id`. Doc completo
+(campos/INSERT/dedup): `docs/etapa2-lancar-compra.md`.
+- **App (flag caixa_v2):** botão 🧾 "Lançar compra" na aba Caixa → modal
+  (`abrirLancarCompra`/`_compraFormaMudou`/`_compraParcelasInfo`/`_compraPreview`/
+  `salvarCompra`/`_compraDupExiste`). Gera 1 compra_id, cria 1 despesa por parcela
+  (valor total÷parcelas, última ajusta centavo; vencimento via `_addMesClamp`).
+  natureza='campo' se vinculado a orçamento, senão 'empresa'. Aviso de duplicata
+  (desc+cartão+valor total) via `confirmar()` antes de salvar.
+- **Dedup 2 camadas:** índice único (compra_id+parcela) no banco + aviso soft no app
+  (compra_id é novo a cada save, então re-submit do form é pego pelo aviso).
+- ⚠️ **Não dobrar (liga com Correção 2):** compra vinculada a orçamento NÃO deve
+  também estar no custos_servico (a view soma as duas). Reconciliação automática =
+  próximo passo, não implementada. Registrado no doc.
+
+### delta72_resumo_manha_sem_dinheiro
+"Não duplicar com resumo_manha" (pedido do Marcos): avisos_cobranca (delta70) manda os
+lembretes de dinheiro por parcela às 09:00. Removidas do resumo_manha (08:05) SÓ as
+duas linhas de dinheiro ("a receber hoje" e "atrasado") + as contas que as
+alimentavam. resumo_manha segue mandando o resto (serviços hoje, clientes pra retornar,
+aprovados sem data de pagamento) — que avisos_cobranca não cobre.
+
+### Verificado
+- `node --check` ok; sw v143→v144.
+- delta71 aplicado; schema aceita o payload de compra (insert de teste 2 parcelas) e o
+  índice único barra parcela duplicada (testado e dados de teste removidos).
+- delta72 aplicado; preview do resumo_manha sem as linhas de dinheiro (hoje vazio, sem
+  regressão — flag resumo_manha=true na Fluxa).
+- Correção 1 (aprovado sem cobrança): lógica sã; hoje há 0 orçamentos qualificados (os
+  #8/#19/#20/#24 da Etapa 1 já foram resolvidos no banco) — feature acende quando houver.
+- **Falta (só o Marcos):** reativar notificações no celular pra o push chegar; depois,
+  clique-teste logado de "Lançar compra" (gravar uma compra real ponta a ponta).
+
+### Aberto (decisão/infos do Marcos)
+- **Lucas→Thiago (OS 1288 / orçamento #8):** não tenho os detalhes do que deve mudar —
+  não editei (é dado de cliente real). Preciso que o Marcos diga exatamente o que
+  corrigir antes de tocar.
+- Reconciliação despesa-vinculada × custos_servico na view (não dobrar) — fino, adiado.

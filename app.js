@@ -9305,6 +9305,123 @@ async function _avisoTestarPush(){
     else toast('Push disparado. Se não chegar, revise a permissão de notificações do aparelho');
   }catch(e){ console.warn('[avisoTestar]', e?.message||e); toast('Não consegui enviar o teste agora'); }
 }
+// ══════════════════════════════════════════════════
+//  caixa_v2 — LANÇAR COMPRA (cartão, parcelas, orçamento, quem pagou) — Etapa 2
+// ══════════════════════════════════════════════════
+// Uma compra vira N linhas em `despesas` (uma por parcela), cada uma com a `data`
+// no mês em que a fatura/boleto cai — o Caixa/DRE já leem despesas por `data`.
+const _COMPRA_FORMAS=[['cartao','Cartão'],['pix','Pix'],['dinheiro','Dinheiro'],['boleto','Boleto'],['transferencia','Transferência']];
+// Assinatura de uma compra já lançada (desc+cartão+valor total), p/ avisar duplicata.
+function _compraDupExiste(desc, total, cartao){
+  const norm=s=>String(s||'').trim().toLowerCase();
+  const g={};
+  (todasDesp||[]).forEach(d=>{ if(!d.compra_id) return; const k=d.compra_id; (g[k]=g[k]||{desc:d.descricao,cartao:d.cartao,total:0}); g[k].total+=(+d.valor||0); });
+  return Object.values(g).some(x=> norm(x.desc)===norm(desc) && norm(x.cartao)===norm(cartao) && Math.abs(x.total-total)<0.01);
+}
+function abrirLancarCompra(){
+  if(!flagAtiva('caixa_v2')) return;
+  const tecs=getTecnicos();
+  const orcsAprov=(todosOrc||[]).filter(o=>o.status==='aprovado').sort((a,b)=>(+b.numero||0)-(+a.numero||0)).slice(0,60);
+  abrirModal({id:'rd-modal-compra', corpo:`
+    <div class="rd-modal-title">Lançar compra</div>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:10px">O que você comprou pra empresa ou pra um serviço. Parcelado no cartão vira uma saída por mês, no mês em que a fatura cai.</div>
+    <div class="fl"><label>O quê <span style="color:var(--bad)">*</span></label><input id="cp-desc" type="text" maxlength="120" placeholder="ex.: motobomba 1cv, material de escritório"></div>
+    <div class="row f3" style="gap:8px">
+      <div class="fl"><label>Valor total <span style="color:var(--bad)">*</span></label><input id="cp-valor" type="text" inputmode="decimal" placeholder="R$" oninput="_compraPreview()"></div>
+      <div class="fl"><label>Forma</label><select id="cp-forma" onchange="_compraFormaMudou();_compraPreview()">${_COMPRA_FORMAS.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select></div>
+      <div class="fl" id="cp-parc-wrap"><label>Parcelas</label><input id="cp-parcelas" type="number" min="1" max="36" value="1" oninput="_compraPreview()"></div>
+    </div>
+    <div class="fl" id="cp-cartao-wrap"><label>Cartão</label><input id="cp-cartao" type="text" maxlength="40" placeholder="ex.: Nubank PJ"></div>
+    <div class="row f2" style="gap:8px">
+      <div class="fl"><label>Data da compra</label><input id="cp-data" type="date" value="${_hojeLocal()}" onchange="_compraPreview()"></div>
+      <div class="fl" id="cp-venc-wrap"><label>1º vencimento</label><input id="cp-venc" type="date" value="${_hojeLocal()}" onchange="_compraPreview()"></div>
+    </div>
+    <div class="row f2" style="gap:8px">
+      <div class="fl"><label>Quem pagou</label><select id="cp-pagopor"><option value="empresa">Empresa</option>${tecs.map(t=>`<option value="${esc(t)}">${esc(t)} (adiantou)</option>`).join('')}</select></div>
+      <div class="fl"><label>Material de um serviço? (opcional)</label><select id="cp-orc"><option value="">Não — compra da empresa</option>${orcsAprov.map(o=>`<option value="${esc(o.id)}">#${String(o.numero||'').padStart(3,'0')} · ${esc((o.cliente||'').slice(0,28))}</option>`).join('')}</select></div>
+    </div>
+    <div id="cp-preview" class="cx-sub" style="margin:8px 0 0"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button type="button" class="rd-btn rd-btn-secondary" onclick="fecharModalGenerico('rd-modal-compra')">Cancelar</button>
+      <button type="button" class="rd-btn rd-btn-primary" onclick="salvarCompra()">Lançar</button>
+    </div>`});
+  _compraFormaMudou(); _compraPreview();
+  setTimeout(()=>document.getElementById('cp-desc')?.focus(),50);
+}
+function _compraFormaMudou(){
+  const forma=gV('cp-forma')||'cartao';
+  const parcelado=(forma==='cartao'||forma==='boleto');
+  const cw=document.getElementById('cp-cartao-wrap'); if(cw) cw.style.display = forma==='cartao'?'':'none';
+  const pw=document.getElementById('cp-parc-wrap'); if(pw) pw.style.display = parcelado?'':'none';
+  const vw=document.getElementById('cp-venc-wrap'); if(vw) vw.style.display = parcelado?'':'none';
+  if(!parcelado) setV('cp-parcelas','1');
+}
+function _compraParcelasInfo(){
+  const total=numBR(gV('cp-valor'))||0;
+  const forma=gV('cp-forma')||'cartao';
+  const parcelado=(forma==='cartao'||forma==='boleto');
+  let n=parcelado?(parseInt(gV('cp-parcelas'))||1):1; if(n<1)n=1; if(n>36)n=36;
+  const dataC=gV('cp-data')||_hojeLocal();
+  const venc1=(parcelado?(gV('cp-venc')||dataC):dataC);
+  const base=Math.round((total/n)*100)/100;
+  const out=[];
+  for(let i=0;i<n;i++){
+    const valor=(i===n-1)?Math.round((total-base*(n-1))*100)/100:base;
+    const venc=(parcelado?_addMesClamp(venc1,i):dataC);
+    out.push({parcela_n:i+1, valor, venc});
+  }
+  return {total, n, forma, parcelado, out};
+}
+function _compraPreview(){
+  const el=document.getElementById('cp-preview'); if(!el) return;
+  const info=_compraParcelasInfo();
+  if(!(info.total>0)){ el.textContent=''; return; }
+  if(info.n===1){ el.innerHTML=`À vista · <strong>${brl(info.total)}</strong> · sai ${_dataBR(info.out[0].venc)}`; return; }
+  const meses=info.out.map(p=>new Date(p.venc+'T12:00:00').toLocaleDateString('pt-BR',{month:'short'}).replace('.','')).join(', ');
+  el.innerHTML=`${info.n}x de <strong>${brl(info.out[0].valor)}</strong> (última ${brl(info.out[info.n-1].valor)}) · ${esc(meses)}`;
+}
+async function salvarCompra(){
+  const desc=(gV('cp-desc')||'').trim();
+  const info=_compraParcelasInfo();
+  if(!desc){ toast('⚠️ Diga o que você comprou'); document.getElementById('cp-desc')?.focus(); return; }
+  if(!(info.total>0)){ toast('⚠️ Informe o valor'); document.getElementById('cp-valor')?.focus(); return; }
+  const cartao=(info.forma==='cartao')?(gV('cp-cartao')||'').trim():'';
+  const pagoPor=gV('cp-pagopor')||'empresa';
+  const orcId=gV('cp-orc')||null;
+  const doSave=async()=>{
+    fecharModalGenerico('rd-modal-compra');
+    const compraId='compra_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+    const forma=info.forma, natureza=orcId?'campo':'empresa', tipo=orcId?'Material':'Compra';
+    let ok=0;
+    for(const p of info.out){
+      const dados={ descricao:desc, valor:p.valor, data:p.venc, vencimento:p.venc,
+        forma, cartao:cartao||null, orcamento_id:orcId, compra_id:compraId,
+        parcela_n:p.parcela_n, parcelas_total:info.n,
+        pago_por:pagoPor, natureza, tipo, status:'pendente',
+        competencia:String(p.venc).slice(0,7), loja_id:lojaAtiva||LOJA_PADRAO_ID,
+        tecnico:(pagoPor!=='empresa'?pagoPor:null) };
+      const rec={...dados, id:'desp_'+Date.now()+'_'+p.parcela_n, data_criacao:new Date().toISOString()};
+      todasDesp.unshift(rec);
+      if(dbOk&&db){
+        try{ const {data:ins,error}=await dbInsert('despesas', dados);
+          if(error){ console.warn('[salvarCompra]', error.message); }
+          else if(ins){ todasDesp=todasDesp.filter(x=>x.id!==rec.id); todasDesp.unshift(ins); ok++; }
+        }catch(e){ console.warn('[salvarCompra]', e?.message||e); }
+      } else ok++;
+    }
+    lsDespSalvar(todasDesp);
+    try{ _gestaoRenderCaixa(); }catch(e){ console.warn('[compra render]', e?.message||e); }
+    try{ if(typeof renderDespesas==='function') renderDespesas(); }catch(e){}
+    toast(`🧾 Compra lançada · ${info.n>1?info.n+'x de '+brl(info.out[0].valor):brl(info.total)}`);
+  };
+  if(_compraDupExiste(desc, info.total, cartao)){
+    if(typeof confirmar==='function'){
+      confirmar('Parece repetida', `Já existe uma compra "${esc(desc)}" de ${brl(info.total)}${cartao?' no '+esc(cartao):''} lançada. Lançar mesmo assim?`, doSave);
+      return;
+    }
+  }
+  doSave();
+}
 function _gestaoRenderCaixa(){
   const el=document.getElementById('gp-caixa'); if(!el) return;
   const hoje=_hojeLocal(); const ym=_cxMes||hoje.slice(0,7); const atual=ym===hoje.slice(0,7);
@@ -9347,6 +9464,7 @@ function _gestaoRenderCaixa(){
         <input type="month" value="${esc(_cxInicio())}" onchange="cxSetInicio(this.value)" aria-label="Mês de início do caixa">
         <span>(orçamentos aprovados antes disso ficam fora)</span></div>
     </div>
+    ${flagAtiva('caixa_v2')?`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="rd-btn rd-btn-primary" onclick="abrirLancarCompra()">🧾 Lançar compra</button><span class="cx-sub" style="margin:0">cartão, parcelas, material de um serviço</span></div>`:''}
     ${(R0.custos.length||R0.saiu)?`<div class="card"><div class="ct">Saídas de ${esc(mesNome)}</div>
       ${R0.custos.sort((a,b)=>String(a.data)<String(b.data)?-1:1).map(c=>`<div class="cx-item ${String(c.data)>hoje?'vai':'pago'}"><div class="cx-item-t"><span class="cx-item-nome">${esc(c.desc||'Custo')} · #${String(c._orc.numero||'').padStart(3,'0')} ${esc(c._orc.cliente||'')}</span><strong>− ${brl(+c.valor||0)}</strong></div>
         <div class="cx-item-b"><span>${String(c.data)>hoje?'vai sair ':'saiu '}${_dataBR(c.data)} · ${esc((_CUSTO_TIPOS.find(t=>t[0]===c.tipo)||['',c.tipo||''])[1])}</span><button type="button" class="tb" onclick="abrirCustosOrc('${c._orc.id}')">editar</button></div></div>`).join('')}
