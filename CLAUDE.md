@@ -4783,3 +4783,32 @@ aprovados sem data de pagamento) — que avisos_cobranca não cobre.
   não editei (é dado de cliente real). Preciso que o Marcos diga exatamente o que
   corrigir antes de tocar.
 - Reconciliação despesa-vinculada × custos_servico na view (não dobrar) — fino, adiado.
+
+---
+
+## Sessão 2027-01-01 (cont.) — Entrada de compras pelo Telegram (SEPARADO do app)
+
+Pedido do Marcos: robô @contas_sorriso_bot no grupo "Gastos diários" → tudo cai numa
+tabela no Supabase, fora do app (guarda gastos PESSOAIS). Sem mexer em telas nem na main.
+
+- **`setup-v2-delta73.sql`** (registrado como `caixa_entrada_telegram`): tabela
+  `caixa_entrada` (update_id único, chat_id, message_id, media_group_id, autor, texto,
+  arquivo_base64, arquivo_tipo, enviado_em, editado_em, processado_em, resultado).
+  **RLS ligada SEM policy** → anon/authenticated (o app) não acessam; só service_role.
+  **Nunca expor no app.**
+- **Edge Function `telegram-entrada`** (`supabase/functions/telegram-entrada/index.ts`,
+  deploy via MCP, **verify_jwt off**): valida header `X-Telegram-Bot-Api-Secret-Token`
+  == `TELEGRAM_WEBHOOK_SECRET`; só aceita `TELEGRAM_CHAT_ID` (resto ignorado sem gravar);
+  guarda texto, foto (versão ≤1280px) e pdf (≤1MB); álbum = 1 linha por foto c/ mesmo
+  media_group_id; edição = update por (chat_id,message_id) + limpa processado_em;
+  dedup de reentrega por update_id. Responde no grupo: "Anotado" / "Anotado. Qual cartão
+  e para que foi?" (foto sem legenda) / "Ainda não ouço áudio, manda por texto" / aviso
+  de erro. Lê o token do env (`TELEGRAM_BOT_TOKEN`) — **nunca em código/commit/log**.
+- **Segredos** (no painel, definidos pelo Marcos): TELEGRAM_BOT_TOKEN,
+  TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID. Webhook registrado via setWebhook (curl do
+  Marcos, com o token dele). Claude nunca tocou no token.
+- **Testado** (com segredos de teste webhook/chat — NUNCA o token — depois removidos):
+  401 sem/segredo errado; texto grava; fora do grupo ignora; áudio não grava; álbum =
+  2 linhas mesmo media_group_id; edição atualiza no lugar e zera processado_em; retry
+  (mesmo update_id) não duplica. Download real de foto/pdf (base64) só validável com o
+  token real → Marcos confirma ao vivo. Linhas de teste apagadas; tabela vazia.
