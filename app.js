@@ -9267,6 +9267,44 @@ function _cxResumo(ym){
 function _cxSemCobranca(){
   return (todosOrc||[]).filter(o=>_cxOrcConta(o) && (+o.total||0)>0 && !_recebDoOrc(o.id).length && !((+o.valor_recebido||0)>=(+o.total||0)));
 }
+// caixa_v2: estado das notificações DESTE aparelho + ativar + testar (#8).
+function _avisoPushSuportado(){ return ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window); }
+function _avisoPushCardHtml(){
+  if(!flagAtiva('caixa_v2') || !eGestor()) return '';
+  if(!_avisoPushSuportado()) return `<div class="card"><span class="cx-sub" style="margin:0">Este aparelho não suporta notificações push — os avisos de cobrança aparecem no sino e no painel.</span></div>`;
+  const perm=(typeof Notification!=='undefined')?Notification.permission:'default';
+  if(perm==='granted') return `<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span class="cx-sub" style="margin:0">🔔 Avisos de cobrança <strong>ativos</strong> neste aparelho</span>
+      <button type="button" class="tb" onclick="_avisoTestarPush()">Testar agora</button></div>`;
+  if(perm==='denied') return `<div class="card"><span class="cx-sub" style="margin:0">🔕 Notificações <strong>bloqueadas</strong> neste aparelho — libere nas configurações do navegador/app pra receber os avisos de cobrança.</span></div>`;
+  return `<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span class="cx-sub" style="margin:0">🔕 Avisos de cobrança <strong>desligados</strong> neste aparelho</span>
+      <button type="button" class="tb cx-recebi" onclick="_avisoAtivarPush()">Ativar notificações</button></div>`;
+}
+async function _avisoAtivarPush(){
+  try{ if(typeof fluxaAtivarNotificacoes==='function') await fluxaAtivarNotificacoes(); }
+  catch(e){ console.warn('[avisoAtivar]', e?.message||e); }
+  try{ _gestaoRenderCaixa(); }catch(e){ console.warn('[avisoAtivar render]', e?.message||e); }
+  if(typeof Notification!=='undefined' && Notification.permission==='granted') toast('🔔 Notificações ativadas neste aparelho');
+}
+async function _avisoTestarPush(){
+  if(!(dbOk&&db&&EMPRESA_ID)){ toast('Sem conexão agora'); return; }
+  try{
+    if(typeof fluxaInscreverPush==='function') await fluxaInscreverPush();
+    let token=''; try{ const {data}=await db.auth.getSession(); token=(data&&data.session&&data.session.access_token)||''; }catch(e){ console.warn('[testarPush sess]', e?.message||e); }
+    if(!token){ toast('Sua sessão expirou — entre de novo'); return; }
+    const uid=(typeof authUser!=='undefined'&&authUser)?authUser.id:null;
+    const body={ empresa_id:EMPRESA_ID, titulo:'🔔 Teste Fluxa', corpo:'Os avisos de cobrança estão funcionando neste aparelho.', url:'/' };
+    if(uid) body.user_ids=[uid];
+    const r=await fetch(SUPABASE_URL+'/functions/v1/enviar-push',{ method:'POST',
+      headers:{ 'Authorization':'Bearer '+token, 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify(body) });
+    const j=await r.json().catch(()=>({}));
+    if(j && j.enviados>0) toast('✅ Push de teste enviado — confira a notificação');
+    else if(j && j.total===0) toast('Nenhum aparelho ativo ainda — toque em "Ativar notificações" e aceite a permissão');
+    else toast('Push disparado. Se não chegar, revise a permissão de notificações do aparelho');
+  }catch(e){ console.warn('[avisoTestar]', e?.message||e); toast('Não consegui enviar o teste agora'); }
+}
 function _gestaoRenderCaixa(){
   const el=document.getElementById('gp-caixa'); if(!el) return;
   const hoje=_hojeLocal(); const ym=_cxMes||hoje.slice(0,7); const atual=ym===hoje.slice(0,7);
@@ -9286,6 +9324,7 @@ function _gestaoRenderCaixa(){
   const mesNome=(s=>s.charAt(0).toUpperCase()+s.slice(1))(new Date(ym+'-01T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}));
   const grupos=(g,lbl)=>`<div class="cx-grupo"><span>🏠 Cliente final</span><strong>${brl(g.final)}</strong></div><div class="cx-grupo"><span>🏢 Condomínio / empresa</span><strong>${brl(g.condominio)}</strong></div>`;
   el.innerHTML=`
+    ${_avisoPushCardHtml()}
     <div class="card">
       <div class="cx-mes"><button type="button" class="tb" onclick="cxMudarMes(-1)" aria-label="Mês anterior">‹</button>
         <div class="cx-mes-nome">${esc(mesNome)}</div>
@@ -20604,7 +20643,7 @@ const LS_NOTIF_DISMISS='fluxa_notif_dismiss';
 // garantia vencendo, retrabalho) nagava TODO dia — agora some por mais tempo;
 // a fila urgente (follow-up, material em falta, OS atrasada) volta amanhã.
 // Se a condição some antes, o alerta some sozinho (é CONDIÇÃO, não evento).
-const _NOTIF_SNOOZE_DIAS={ 'clientes-duplicados':7, 'garantias-vencendo':7, 'retrabalho':7, 'manut-preventiva':3, 'crm-cadencia':3 };
+const _NOTIF_SNOOZE_DIAS={ 'clientes-duplicados':7, 'garantias-vencendo':7, 'retrabalho':7, 'manut-preventiva':3, 'crm-cadencia':3, 'aprov-sem-cobranca':3 };
 function _notifSnoozeDias(id){ return _NOTIF_SNOOZE_DIAS[id]||1; }
 function _notifDismissLer(){ try{ return JSON.parse(ls(LS_NOTIF_DISMISS)||'{}'); }catch(e){ return {}; } }
 function _notifDismissAtivo(id){
@@ -20729,6 +20768,18 @@ function getNotificacoes(){
         acao:'Ver', fn:irCaixa});
     }
   }catch(e){ console.warn('[notif:receb]', e?.message||e); }
+  // caixa_v2: orçamento aprovado sem NENHUMA parcela lançada — dinheiro sem plano
+  // de recebimento. Não gera aviso de cobrança (não há o que lembrar); aparece
+  // aqui pra ser resolvido (informar data / marcar recebido). Não inventa data.
+  try{
+    if(eGestor() && flagAtiva('caixa_v2')){
+      const sem=_cxSemCobranca();
+      if(sem.length) out.push({id:'aprov-sem-cobranca', cor:'var(--yellow)', icone:'📄',
+        titulo:`${sem.length} aprovado${sem.length!==1?'s':''} sem cobrança`,
+        sub:`${esc(sem[0].cliente||'cliente')}${sem.length>1?` e mais ${sem.length-1}`:''} · informe como vai receber`,
+        acao:'Ver', fn:"go('gestao');setTimeout(()=>gestaoTab('caixa'),50)"});
+    }
+  }catch(e){ console.warn('[notif:semcob]', e?.message||e); }
   return out.filter(n=>n.id && !_notifDismissAtivo(n.id));
 }
 // Throttle: getNotificacoes() varre clientes/orçamentos/estoque, e o badge é
@@ -20791,6 +20842,16 @@ function _filaHojeItens(){
           dismiss:`event.stopPropagation();_recebFilaAdiar('${esc(String(r.id))}');try{renderPainelFilaHoje()}catch(e){}` });
       });
   }catch(e){ console.warn('[fila receb]', e?.message||e); } }
+  // caixa_v2: aprovado sem cobrança lançada — toque abre "Como vai receber?"
+  // (informar data OU marcar recebido). Nunca inventa data nem cria cobrança só.
+  if(eGestor() && flagAtiva('caixa_v2')){ try{
+    _cxSemCobranca().forEach(o=>{
+      itens.push({ peso:2, icone:'📄',
+        titulo:`${o.cliente||'—'} · #${String(o.numero||'').padStart(3,'0')} · ${brl(+o.total||0)}`,
+        sub:`aprovado sem cobrança${o.data_aprovacao?' · '+_dataBR(o.data_aprovacao):''} · informe como vai receber`,
+        onclick:`abrirModalReceb('${esc(String(o.id))}')` });
+    });
+  }catch(e){ console.warn('[fila semcob]', e?.message||e); } }
   // Revisão: cliente antigo no tempo de revisão (só gestor; venda que volta sozinha).
   if(eGestor()){ try{ revisaoCandidatos().slice(0,5).forEach(c=>{
     itens.push({ peso:3, icone:'🔁', titulo:c.cliente, sub:`no tempo de revisão · último serviço ${_dataBR(c.ultima)}/${c.ultima.slice(2,4)}`,

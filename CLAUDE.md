@@ -4684,3 +4684,54 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   mesma página com e sem `?utm` conta como uma só) e "Buscas em que o site mais aparece" (ordenadas por aparições,
   porque o Google esconde a maioria das buscas de site pequeno). A edge `search-console` (v7) grava também a dimensão
   [date,page] e junta a mesma página com e sem www antes do upsert (com `sc-domain` as duas viriam com a mesma chave).
+
+---
+
+## Sessão 2027-01-01 — Financeiro "Caixa v2" (etapas 1 + 4 + correções), flag `caixa_v2`
+
+Pedido do Marcos: melhorar o financeiro. Tudo atrás de `flagAtiva('caixa_v2')`
+(ligada só na Fluxa `1b2b5a31-…`); com a flag off nada muda. **Nada na `main`.**
+
+### Migrações (histórico)
+- `setup-v2-delta69.sql` = **delta69_caixa_v2_fundacao** (registrada em
+  `supabase_migrations`). Renumerada de 66→69 porque a outra IA já usou
+  66/67/68 (gsc_oauth_cliente_vault, evento_calculadora, eventos_caminhos).
+  Liga a flag + cria `vw_analise_financeiro_mensal_v2` e
+  `vw_analise_orcamentos_v2` (views antigas intactas, `security_invoker=true`).
+  - fin_v2: receita = `recebimentos.data_pagamento`; `resultado` desconta
+    despesas + `custos_servico` (pela data de cada item) + `repasses`
+    (por pago_em/vencimento). Sem chave de ligação entre as 3 fontes hoje
+    (despesas × orcamentos.custos_servico × orcamentos.repasses) — a Etapa 2
+    traz o vínculo lançamento↔custo e a regra de não dobrar.
+  - orc_v2: `inadimplencia` = parcelas VENCIDAS não pagas; `a_receber` = em
+    aberto não vencidas (antes era faturado−recebido).
+- `setup-v2-delta70.sql` = **delta70_avisos_cobranca**. Tabela
+  `avisos_cobranca_log` (anti-repetição, RLS sem policy authenticated) +
+  `avisos_cobranca(empresa,enviar)` + `_avisos_push()` + `avisos_cobranca_teste()`
+  (SECURITY DEFINER, REVOKE de public/anon/authenticated). Crons pg_cron:
+  `avisos_cobranca_manha` 12:00 UTC (09:00 SP) e `avisos_cobranca_tarde`
+  21:00 UTC (18:00 SP). Reusa a Edge Function `enviar-push` + segredo
+  `push_internal_secret` do Vault (mesmo padrão do `resumo_manha`).
+  Regras: véspera 18h, dia 9h+18h, atrasado 1x/dia 9h; >3 no mesmo horário =
+  1 push agrupado; nunca mensagem pro cliente; toque abre o app (url '/').
+
+### App (atrás da flag)
+- Etapa 4: `_recebCriarParcelas` parcela no mesmo dia do mês (clamp p/ último
+  dia); caixa despesa futura = "vai sair"; DRE conta `custos_servico`;
+  Análises lê as views `_v2`.
+- Etapa 1: sino (vermelho atrasado / amarelo vence-hoje), fila do painel por
+  parcela, modal `abrirConfirmarPagamento` (Recebi/Cobrar/Mudar data/Ainda não),
+  card "Aprovado sem cobrança" no sino + fila (#8,#19,#20,#24), e no caixa o
+  estado das notificações do aparelho + Ativar + Testar.
+- sw `v140 → v143`.
+
+### Verificado
+- node --check; casos fixos do dia-do-mês (31/01→31/01,28/02,31/03); views
+  conferidas no banco (dez: resultado 4.362,80; inadimplência 3.395 / a_receber
+  2.840); crons ativos; prévia `avisos_cobranca` e simulação da véspera de
+  05/01 (pega Izabel R$930 como 'vespera'); push de teste dispara HTTP 200.
+- ⚠️ **Sem aparelho inscrito ATIVO** hoje (a inscrição do Marcos está
+  `ativo=false` — endpoint Apple morto). O teste roda mas entrega 0 até o
+  Marcos tocar "Ativar notificações" no celular (gera inscrição nova).
+- Falta (só o Marcos faz): clique-teste logado + receber o push real no
+  aparelho após reativar.
