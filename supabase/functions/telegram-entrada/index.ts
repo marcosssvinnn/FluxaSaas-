@@ -1,14 +1,19 @@
 // telegram-entrada — bot de gastos da Fluxa (@contas_sorriso_bot), grupo "Gastos diários".
 //
-// SEPARADO DO APP. Grava em caixa_entrada / caixa_config (RLS sem policy: anon/authenticated
-// não acessam — é gasto pessoal, não aparece no app). Só esta função (service_role) escreve.
+// SEPARADO DO APP. Fonte de verdade = caixa_entrada. O widget "Minhas contas" lê
+// caixa_entrada direto (status completo, só leitura) — NÃO mexer nos nomes das colunas.
 //
-// O bot é um ASSISTENTE: lê a mensagem (texto + foto/cupom via IA de visão), entende o que veio,
-// e pergunta SÓ o que faltar (cartão / à vista ou parcelado / pessoal ou empresa / insumo ou
-// revenda / qual orçamento) — por botão OU texto. No fim grava o gasto categorizado e confirma.
+// O bot é ASSISTENTE: lê a mensagem (texto + foto/cupom via IA de visão), entende o que
+// veio e pergunta SÓ o que faltar (forma de pagamento / parcelas / pessoal ou empresa /
+// insumo ou revenda / qual orçamento) — por botão OU texto. No fim grava o gasto.
 //
-// Segredos (painel do Supabase): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID,
-// GEMINI_API_KEY (reaproveitado do orcamento-ia). SUPABASE_URL/KEY são injetados.
+// Integração com o sistema, ao fechar um gasto de EMPRESA (uma vez só, com vínculo ao id):
+//   - insumo            -> despesas (N linhas = N parcelas, modelo delta71; compra_id=tg_<id>)
+//   - revenda + orçamento-> orcamentos.custos_servico (sem despesa, p/ não contar 2x)
+//   - revenda sem orçam. -> não grava (fica pendente p/ o Marcos vincular)
+//   - PESSOAL           -> nunca sai da caixa_entrada
+//
+// Segredos: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_CHAT_ID, GEMINI_API_KEY.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -26,8 +31,10 @@ const PDF_MAX = 1024 * 1024;
 
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const norm = (s: string) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-// ───────────────────────── Telegram ─────────────────────────
+// ───────────────────────────────── Telegram ─────────────────────────────────
 const apiUrl = (m: string) => `https://api.telegram.org/bot${BOT}/${m}`;
 async function tg(method: string, body: Record<string, unknown>) {
   try {
@@ -48,6 +55,8 @@ const responder = (text: string, replyTo?: number, keyboard?: unknown[][]) =>
     reply_markup: keyboard ? { inline_keyboard: keyboard } : undefined });
 const tirarBotoes = (msgId: number) =>
   tg("editMessageReplyMarkup", { chat_id: CHAT, message_id: msgId, reply_markup: { inline_keyboard: [] } });
+const editarTexto = (msgId: number, text: string) =>
+  tg("editMessageText", { chat_id: CHAT, message_id: msgId, text });
 const answerCb = (id: string, text?: string) =>
   tg("answerCallbackQuery", { callback_query_id: id, text });
 
@@ -68,7 +77,7 @@ function escolherFoto(fotos: any[]): any {
   return fotos.reduce((a, b2) => (a.width <= b2.width ? a : b2));
 }
 
-// ───────────────────────── Config (cartões) ─────────────────────────
+// ───────────────────────────── Config / sistema ─────────────────────────────
 async function cartoes(): Promise<string[]> {
   try {
     const { data } = await admin.from("caixa_config").select("valor")
@@ -94,98 +103,118 @@ async function orcamentosAbertos() {
     return data || [];
   } catch { return []; }
 }
+async function lojaFluxa(): Promise<string | null> {
+  try {
+    const { data } = await admin.from("lojas").select("id").eq("empresa_id", EMPRESA).limit(1);
+    return data && data[0] ? data[0].id : null;
+  } catch { return null; }
+}
+// casa um texto com um cartão conhecido (todas as palavras presentes, sem ambiguidade)
+function cartaoMatch(texto: string, cards: string[]): string | null {
+  const t = norm(texto);
+  const exato = cards.find((c) => norm(c) === t);
+  if (exato) return exato;
+  const cand = cards.filter((c) => {
+    const ws = norm(c).split(/\s+/).filter((w) => w.length >= 3);
+    return ws.length && ws.every((w) => t.includes(w));
+  });
+  return cand.length === 1 ? cand[0] : null;
+}
 
-// ───────────────────────── IA (Gemini) ─────────────────────────
+// ─────────────────────────────── IA (Gemini) ────────────────────────────────
 async function extrairIA(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
-  if (!GEMINI) return {};
-  const sys = `Você extrai os dados de UM gasto a partir de uma mensagem curta (e às vezes a foto de um cupom/nota fiscal). Responda SOMENTE um JSON, sem nada fora dele, com estas chaves:
-{"valor": número ou null, "descricao": texto ou null, "cartao": texto ou null, "parcelas": número ou null, "tipo": "pessoal" ou "empresa" ou null, "subtipo": "insumo" ou "revenda" ou null}
+  if (!GEMINI) return { _erro: "sem GEMINI_API_KEY" };
+  const sys = `Você extrai os dados de UM gasto a partir de uma mensagem curta (e às vezes a foto de um cupom/nota fiscal). Responda SOMENTE um JSON, sem nada fora dele:
+{"valor": número ou null, "descricao": texto ou null, "cartao": texto ou null, "forma": "cartao"|"pix"|"dinheiro"|"debito"|null, "parcelas": número ou null, "tipo": "pessoal"|"empresa"|null, "subtipo": "insumo"|"revenda"|null}
 Regras:
-- valor: valor total em reais como número (ex 85.5). Da foto do cupom, pegue o TOTAL. Se não der pra saber, null.
-- descricao: o que foi comprado ou o estabelecimento, bem curto.
-- cartao: se a pessoa citar a forma de pagamento, case com um desta lista quando fizer sentido: ${JSON.stringify(cards)}. Se citar um fora da lista, devolva como veio. Se não citar, null.
-- parcelas: 1 se à vista; N se parcelado em N vezes; null se não disser.
-- tipo: "empresa" se for gasto de trabalho (material, combustível, peça); "pessoal" se for da casa/pessoal; null se não der pra saber.
-- subtipo: só quando tipo="empresa". "insumo" = consumo pra trabalhar (combustível, material hidráulico/elétrico, fios, areia). "revenda" = equipamento/peça comprada pra vender num serviço (ex: cabeçote, motobomba, bomba de calor, aquecedor). null se não der.`;
+- valor: valor total em reais (ex 85.5). Do cupom, pegue o TOTAL. NÃO confunda com final de cartão, data ou quantidade. Se não der pra saber, null.
+- descricao: o que foi comprado / o estabelecimento, curto.
+- forma/cartao: se citar Pix/dinheiro/débito, ponha em forma. Se citar cartão, forma="cartao" e case o cartao com esta lista quando fizer sentido: ${JSON.stringify(cards)} (se citar um fora da lista, devolva como veio). Se não citar, null.
+- parcelas: 1 se à vista; N se parcelado; null se não disser. Só faz sentido no cartão.
+- tipo: "empresa" se for de trabalho; "pessoal" se for da casa/pessoal; null se não der.
+- subtipo: só quando tipo="empresa". "insumo"=consumo pra trabalhar (combustível, material hidráulico/elétrico, fios, areia). "revenda"=equipamento/peça comprada pra vender num serviço (cabeçote, motobomba, bomba de calor, aquecedor). null se não der.`;
   const parts: any[] = [{ text: sys + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
   if (fotoB64 && fotoTipo === "photo") parts.push({ inline_data: { mime_type: "image/jpeg", data: fotoB64 } });
-  try {
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI },
-      body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: "application/json" } }),
-    });
-    const j = await r.json();
-    const t = j?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!t) return {};
-    const obj = JSON.parse(t);
-    return obj && typeof obj === "object" ? obj : {};
-  } catch (e) { console.warn("[gemini]", (e as Error)?.message || e); return {}; }
+  const body = JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: "application/json" } });
+  // até 3 tentativas: 503/429 (free tier congestionado) tenta de novo
+  for (let tent = 0; tent < 3; tent++) {
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI }, body,
+      });
+      if (r.status === 503 || r.status === 429 || r.status >= 500) {
+        if (tent < 2) { await sleep(700 * (tent + 1)); continue; }
+        return { _erro: String(r.status) };
+      }
+      const j = await r.json();
+      const t = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!t) return { _erro: "sem texto", _resp: JSON.stringify(j).slice(0, 200) };
+      const obj = JSON.parse(t);
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (e) {
+      if (tent < 2) { await sleep(700 * (tent + 1)); continue; }
+      return { _erro: String((e as Error)?.message || e).slice(0, 120) };
+    }
+  }
+  return { _erro: "falhou" };
 }
 
-// ───────────────────────── Fluxo de perguntas ─────────────────────────
-function faltando(e: any): string | null {
-  if (e.valor == null) return "valor";
-  if (!e.cartao) return "cartao";
-  if (e.parcelas == null) return "parcelas";
-  if (!e.tipo) return "tipo";
-  if (e.tipo === "empresa" && !e.subtipo) return "subtipo";
-  if (e.tipo === "empresa" && e.subtipo === "revenda" && !e.orcamento_id && !e.sem_orcamento) return "orcamento";
+// ───────────── Leitor local (instantâneo, não depende da IA) ─────────────
+const CARD_KW = /nubank|santander|mercado|livre|itau|bradesco|caixa|inter|c6|visa|master|elo|cart[ao]|final|\*{2,}/;
+// valor esperto: ignora parcela, data, quantidade e final de cartão; na dúvida deixa null
+function valorLocal(low: string): number | null {
+  const conv = (s: string) => { let v = s.replace(/\s/g, ""); if (v.includes(",")) v = v.replace(/\./g, "").replace(",", "."); else if (/\.\d{3}\b/.test(v)) v = v.replace(/\./g, ""); const n = parseFloat(v); return isNaN(n) ? null : n; };
+  // 1) valor com marca de dinheiro (R$ / reais / decimais)
+  const money: number[] = [];
+  const reMoney = /r\$\s*([\d.]+(?:,\d{2})?)|(\d{1,3}(?:\.\d{3})+,\d{2})\b|([\d]+,\d{2})\b|(\d+)\s*reais/gi;
+  let m: RegExpExecArray | null;
+  while ((m = reMoney.exec(low))) { const v = conv(m[1] || m[2] || m[3] || m[4] || ""); if (v != null) money.push(v); }
+  if (money.length === 1) return money[0];
+  if (money.length > 1) return null;
+  // 2) sem marca: tira parcelas, datas, quantidades; separa finais de cartão
+  const s = low
+    .replace(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, " ")            // datas
+    .replace(/\d+\s*x\b/g, " ").replace(/\bem\s*\d+/g, " ")      // parcelas
+    .replace(/\d+\s*vezes/g, " ").replace(/\d+\s*parc\w*/g, " ")
+    .replace(/\d+\s*(un|und|unid|pc|pcs|pecas?|kg|g|l|m|cx|caixas?)\b/g, " "); // quantidades
+  const toks = s.split(/\s+/);
+  const nums: { v: number; cardEnd: boolean }[] = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (!/^\d{1,3}(?:\.\d{3})+$|^\d+$/.test(toks[i])) continue;
+    const v = conv(toks[i]); if (v == null) continue;
+    const digits = toks[i].replace(/\D/g, "");
+    const prev = norm((toks[i - 1] || "") + " " + (toks[i - 2] || ""));
+    const cardEnd = digits.length === 4 && CARD_KW.test(prev);
+    nums.push({ v, cardEnd });
+  }
+  // só um número e ele parece final de cartão → na dúvida, null (pergunta o valor)
+  const pool = nums.filter((x) => !x.cardEnd);
+  if (pool.length === 1) return pool[0].v;
   return null;
 }
-
-async function perguntar(e: any, campo: string) {
-  let text = ""; let kb: any[][] | undefined;
-  if (campo === "valor") {
-    text = "Quanto foi? Me manda o valor (ex: 85,50).";
-  } else if (campo === "cartao") {
-    const cards = await cartoes();
-    text = "Qual cartão?";
-    kb = linhas(cards.map((c, i) => b(c, `k|${e.id}|${i}`)), 2);
-    kb.push([b("Outro", `k|${e.id}|x`)]);
-  } else if (campo === "parcelas") {
-    text = "À vista ou parcelado?";
-    kb = [
-      [b("À vista", `p|${e.id}|1`), b("2x", `p|${e.id}|2`), b("3x", `p|${e.id}|3`)],
-      [b("4x", `p|${e.id}|4`), b("6x", `p|${e.id}|6`), b("10x", `p|${e.id}|10`)],
-      [b("12x", `p|${e.id}|12`), b("Outro", `p|${e.id}|m`)],
-    ];
-  } else if (campo === "tipo") {
-    text = "É gasto pessoal ou da empresa?";
-    kb = [[b("Pessoal", `t|${e.id}|p`), b("Empresa", `t|${e.id}|e`)]];
-  } else if (campo === "subtipo") {
-    text = "Na empresa: insumo (consumo/trabalho) ou material de revenda (pra vender)?";
-    kb = [[b("Insumo", `s|${e.id}|i`), b("Revenda", `s|${e.id}|r`)]];
-  } else if (campo === "orcamento") {
-    const orcs = await orcamentosAbertos();
-    text = "É material de revenda — de qual orçamento?";
-    kb = orcs.map((o: any) =>
-      [b(`#${o.numero ?? String(o.id).slice(0, 6)} ${o.cliente || ""} (R$ ${Math.round(o.total || 0)})`.slice(0, 60), `o|${e.id}|${o.id}`)]);
-    kb.push([b("Nenhum / depois", `o|${e.id}|n`)]);
-  }
-  const msg = await responder(text, e.message_id, kb);
-  const bmid = msg?.result?.message_id ?? null;
-  await admin.from("caixa_entrada").update({ status: "perguntando", pergunta_campo: campo, bot_msg_id: bmid }).eq("id", e.id);
+function formaLocal(lown: string): { forma?: string; parcelas?: number } {
+  if (/\bpix\b/.test(lown)) return { forma: "pix", parcelas: 1 };
+  if (/\bdinheiro\b|\bespecie\b|em maos/.test(lown)) return { forma: "dinheiro", parcelas: 1 };
+  if (/\bdebito\b|no debito/.test(lown)) return { forma: "debito", parcelas: 1 };
+  return {};
+}
+function parseLocal(texto: string | null, cards: string[]) {
+  const out: any = {};
+  if (!texto) return out;
+  const low = texto.toLowerCase();
+  const lown = norm(low);
+  const v = valorLocal(low); if (v != null) out.valor = v;
+  const p = parseParcelas(low); if (p != null) out.parcelas = p;
+  const f = formaLocal(lown); if (f.forma) { out.forma = f.forma; if (f.parcelas != null) out.parcelas = f.parcelas; }
+  const c = cartaoMatch(texto, cards); if (c) { out.cartao = c; out.forma = "cartao"; }
+  if (/revend|revender|\bvender\b|pra vender|cabec|motobomb|aquece|bomba de calor|trocador/.test(lown)) { out.tipo = "empresa"; out.subtipo = "revenda"; }
+  else if (/insum|combust|gasolin|\bdiesel\b|hidraul|eletric|\bfios?\b|\bareia\b|\bcano\b|conex/.test(lown)) { out.tipo = "empresa"; out.subtipo = "insumo"; }
+  else if (/pessoal|pessoais|da casa|minha casa|farmac|comida|remedio/.test(lown)) { out.tipo = "pessoal"; }
+  out.descricao = texto.trim().slice(0, 80);
+  return out;
 }
 
-async function finalizar(e: any) {
-  await admin.from("caixa_entrada")
-    .update({ status: "completo", pergunta_campo: null, processado_em: new Date().toISOString() })
-    .eq("id", e.id);
-  const parc = e.parcelas && e.parcelas > 1 ? `${e.parcelas}x` : "à vista";
-  const cat = e.tipo === "empresa" ? `empresa/${e.subtipo || "?"}` : "pessoal";
-  const val = e.valor != null ? `R$ ${Number(e.valor).toFixed(2).replace(".", ",")}` : "";
-  let linha = [e.descricao || "Gasto", val, e.cartao, parc, cat].filter(Boolean).join(" · ");
-  if (e.subtipo === "revenda" && e.orcamento_id) linha += " · orçamento vinculado";
-  await responder("✅ Anotado: " + linha, e.message_id);
-}
-
-async function avancar(e: any) {
-  const campo = faltando(e);
-  if (!campo) return finalizar(e);
-  return perguntar(e, campo);
-}
-
-// ───────────────────────── Interpretar respostas de texto ─────────────────────────
+// ───────────────────────── Interpretar respostas ─────────────────────────
 function parseValor(t: string): number | null {
   const m = (t || "").replace(/r\$/i, "").match(/-?\d{1,3}(?:[.\s]\d{3})*(?:,\d+)?|-?\d+(?:[.,]\d+)?/);
   if (!m) return null;
@@ -201,32 +230,228 @@ function parseParcelas(t: string): number | null {
   if (m) { const n = parseInt(m[1] || m[2] || m[3] || m[4]); if (n >= 1 && n <= 60) return n; }
   const n = parseInt(s); return (!isNaN(n) && n >= 1 && n <= 60) ? n : null;
 }
-
+// um texto "parece" resposta pro campo aberto? (senão, é gasto novo)
+function pareceResposta(campo: string, texto: string, cards: string[]): boolean {
+  const t = (texto || "").trim(); const low = norm(t);
+  if (campo === "valor" || campo === "valor_foto") return /^\s*r?\$?\s*\d[\d.,\s]*(reais)?\s*$/i.test(t) && parseValor(t) != null;
+  if (campo === "cartao_outro") return true;
+  if (campo === "forma") return /^(pix|dinheiro|debito)\b/.test(low) || cartaoMatch(t, cards) != null;
+  if (campo === "parcelas" || campo === "parcelas_outro") return parseParcelas(low) != null;
+  if (campo === "tipo") return /\b(pessoal|empresa|casa|trabalho|fluxa|minha|meu)\b/.test(low);
+  if (campo === "subtipo") return /\b(insumo|revenda|vender|venda|consumo|material|cabe|combust)\b/.test(low);
+  return false;
+}
 async function aplicarResposta(e: any, campo: string, texto: string): Promise<boolean> {
-  const t = (texto || "").trim(); const patch: Record<string, unknown> = {};
-  if (campo === "valor") { const v = parseValor(t); if (v == null) { await responder("Não peguei o valor. Me manda só o número (ex: 120 ou 85,50)."); return false; } patch.valor = v; }
-  else if (campo === "cartao" || campo === "cartao_outro") {
-    const cards = await cartoes();
-    const achou = cards.find((c) => c.toLowerCase() === t.toLowerCase())
-      || cards.find((c) => c.toLowerCase().includes(t.toLowerCase()) || t.toLowerCase().includes(c.toLowerCase()));
-    const nome = achou || t;
-    if (!achou && nome) await aprenderCartao(nome);
-    patch.cartao = nome;
-  } else if (campo === "parcelas" || campo === "parcelas_outro") { const n = parseParcelas(t); if (n == null) { await responder("Quantas vezes? Escreve o número (ou 'à vista')."); return false; } patch.parcelas = n; }
-  else if (campo === "tipo") { patch.tipo = /empres|trabalh|servi|fluxa/.test(t.toLowerCase()) ? "empresa" : /pessoa|casa|minha|meu/.test(t.toLowerCase()) ? "pessoal" : null; if (!patch.tipo) { await responder("É pessoal ou da empresa?"); return false; } }
-  else if (campo === "subtipo") { patch.subtipo = /revend|vender|venda|cabe|motobomb|aquece|bomba/.test(t.toLowerCase()) ? "revenda" : /insum|consum|combust|material|hidrau|eletr/.test(t.toLowerCase()) ? "insumo" : null; if (!patch.subtipo) { await responder("Foi insumo ou material de revenda?"); return false; } }
-  else return false;
+  const t = (texto || "").trim(); const low = norm(t); const patch: Record<string, unknown> = {};
+  if (campo === "valor" || campo === "valor_foto") {
+    const v = parseValor(t); if (v == null) { await responder("Não peguei o valor. Me manda só o número (ex: 120 ou 85,50)."); return false; }
+    patch.valor = v;
+  } else if (campo === "forma") {
+    if (/^pix\b/.test(low)) { patch.forma = "pix"; patch.parcelas = 1; patch.cartao = null; }
+    else if (/^dinheiro\b/.test(low)) { patch.forma = "dinheiro"; patch.parcelas = 1; patch.cartao = null; }
+    else if (/^debito\b/.test(low)) { patch.forma = "debito"; patch.parcelas = 1; patch.cartao = null; }
+    else { const c = cartaoMatch(t, await cartoes()); if (!c) { await responder("Não reconheci. Toca num dos botões (ou \"Outro cartão\" pra cadastrar um novo)."); return false; } patch.forma = "cartao"; patch.cartao = c; }
+  } else if (campo === "cartao_outro") {
+    if (!t) { await responder("Me escreve o nome do cartão."); return false; }
+    await aprenderCartao(t); patch.forma = "cartao"; patch.cartao = t;
+  } else if (campo === "parcelas" || campo === "parcelas_outro") {
+    const n = parseParcelas(t); if (n == null) { await responder("Quantas vezes? Escreve o número (ou 'à vista')."); return false; } patch.parcelas = n;
+  } else if (campo === "tipo") {
+    patch.tipo = /empres|trabalh|servi|fluxa/.test(low) ? "empresa" : /pessoa|casa|minha|meu/.test(low) ? "pessoal" : null;
+    if (!patch.tipo) { await responder("É pessoal ou da empresa?"); return false; }
+  } else if (campo === "subtipo") {
+    patch.subtipo = /revend|vender|venda|cabe|motobomb|aquece|bomba/.test(low) ? "revenda" : /insum|consum|combust|material|hidrau|eletr/.test(low) ? "insumo" : null;
+    if (!patch.subtipo) { await responder("Foi insumo ou material de revenda?"); return false; }
+  } else return false;
   Object.assign(e, patch);
   await admin.from("caixa_entrada").update({ ...patch, pergunta_campo: null }).eq("id", e.id);
   return true;
 }
 
-// ───────────────────────── Handler ─────────────────────────
+// ───────────────────────────── Fluxo de perguntas ─────────────────────────────
+function faltando(e: any): string | null {
+  if (e.valor == null) return "valor";
+  if (!e.forma) return "forma";
+  if (e.forma === "cartao" && e.parcelas == null) return "parcelas";
+  if (!e.tipo) return "tipo";
+  if (e.tipo === "empresa" && !e.subtipo) return "subtipo";
+  if (e.tipo === "empresa" && e.subtipo === "revenda" && !e.orcamento_id && !e.sem_orcamento) return "orcamento";
+  return null;
+}
+function iaFalhou(e: any): boolean { const j = e?.ia_json; return !j || !!j._erro; }
+async function perguntar(e: any, campo: string) {
+  let text = ""; let kb: any[][] | undefined; const id = e.id;
+  if (campo === "valor") {
+    text = (e.arquivo_tipo === "photo" && iaFalhou(e))
+      ? "Não consegui ler o cupom 📷. Me manda o valor (ex: 85,50)."
+      : "Quanto foi? Me manda o valor (ex: 85,50).";
+  } else if (campo === "forma") {
+    const cards = await cartoes();
+    text = "Como pagou?";
+    kb = linhas(cards.map((c, i) => b(c, `k|${id}|${i}`)), 2);
+    kb.push([b("Pix", `f|${id}|pix`), b("Dinheiro", `f|${id}|din`), b("Débito", `f|${id}|deb`)]);
+    kb.push([b("Outro cartão", `k|${id}|x`)]);
+  } else if (campo === "parcelas") {
+    text = "Em quantas vezes no cartão?";
+    kb = [
+      [b("À vista", `p|${id}|1`), b("2x", `p|${id}|2`), b("3x", `p|${id}|3`)],
+      [b("4x", `p|${id}|4`), b("6x", `p|${id}|6`), b("10x", `p|${id}|10`)],
+      [b("12x", `p|${id}|12`), b("Outro", `p|${id}|m`)],
+    ];
+  } else if (campo === "tipo") {
+    text = "É gasto pessoal ou da empresa?";
+    kb = [[b("Pessoal", `t|${id}|p`), b("Empresa", `t|${id}|e`)]];
+  } else if (campo === "subtipo") {
+    text = "Na empresa: insumo (consumo/trabalho) ou material de revenda (pra vender)?";
+    kb = [[b("Insumo", `s|${id}|i`), b("Revenda", `s|${id}|r`)]];
+  } else if (campo === "orcamento") {
+    const orcs = await orcamentosAbertos();
+    text = "É material de revenda — de qual orçamento?";
+    kb = orcs.map((o: any) =>
+      [b(`#${o.numero ?? String(o.id).slice(0, 6)} ${o.cliente || ""} (R$ ${Math.round(o.total || 0)})`.slice(0, 60), `o|${id}|${o.id}`)]);
+    kb.push([b("Nenhum / depois", `o|${id}|n`)]);
+  }
+  const msg = await responder(text, e.message_id, kb);
+  const bmid = msg?.result?.message_id ?? null;
+  await admin.from("caixa_entrada").update({ status: "perguntando", pergunta_campo: campo, bot_msg_id: bmid }).eq("id", id);
+}
+
+async function avancar(e: any) {
+  const campo = faltando(e);
+  if (!campo) return finalizar(e);
+  return perguntar(e, campo);
+}
+
+function rotuloForma(e: any): string {
+  if (e.forma === "cartao") return (e.cartao || "cartão") + (e.parcelas && e.parcelas > 1 ? ` ${e.parcelas}x` : " à vista");
+  if (e.forma === "pix") return "Pix";
+  if (e.forma === "dinheiro") return "dinheiro";
+  if (e.forma === "debito") return "débito";
+  return "";
+}
+async function finalizar(e: any) {
+  await sincronizarSistema(e); // grava/atualiza no sistema (idempotente)
+  await admin.from("caixa_entrada")
+    .update({ status: "completo", pergunta_campo: null, processado_em: new Date().toISOString() })
+    .eq("id", e.id);
+  const cat = e.tipo === "empresa" ? `empresa/${e.subtipo || "?"}` : "pessoal";
+  const val = e.valor != null ? `R$ ${Number(e.valor).toFixed(2).replace(".", ",")}` : "";
+  let linha = [e.descricao || "Gasto", val, rotuloForma(e), cat].filter(Boolean).join(" · ");
+  if (e.sistema_destino === "custo") linha += " · no orçamento";
+  else if (e.sistema_destino === "despesa") linha += " · lançado no sistema";
+  else if (e.sistema_destino === "pendente") linha += " · (revenda sem orçamento — pendente)";
+  const kb = [[b("✏️ Corrigir", `fix|${e.id}`), b("🗑 Apagar", `del|${e.id}`)]];
+  await responder("✅ Anotado: " + linha, e.message_id, kb);
+}
+
+// ──────────────── Integração: despesas / custos_servico ────────────────
+function addMeses(iso: string, k: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, (m - 1) + k, d)).toISOString().slice(0, 10);
+}
+function dataGasto(e: any): string {
+  const src = e.enviado_em || e.criado_em || new Date().toISOString();
+  return String(src).slice(0, 10);
+}
+async function desfazerSistema(e: any) {
+  try { await admin.from("despesas").delete().eq("empresa_id", EMPRESA).eq("compra_id", "tg_" + e.id); }
+  catch (er) { console.warn("[undo-desp]", (er as Error)?.message || er); }
+  if (e.orcamento_id) {
+    try {
+      const { data } = await admin.from("orcamentos").select("custos_servico").eq("id", e.orcamento_id).maybeSingle();
+      let lista: any = data?.custos_servico;
+      if (typeof lista === "string") { try { lista = JSON.parse(lista); } catch { lista = []; } }
+      if (Array.isArray(lista)) {
+        const nova = lista.filter((c: any) => c?.origem !== "tg:" + e.id);
+        if (nova.length !== lista.length) await admin.from("orcamentos").update({ custos_servico: nova }).eq("id", e.orcamento_id);
+      }
+    } catch (er) { console.warn("[undo-custo]", (er as Error)?.message || er); }
+  }
+}
+async function gravarDespesa(e: any) {
+  const loja = await lojaFluxa();
+  const n = e.forma === "cartao" ? Math.max(1, e.parcelas || 1) : 1;
+  const total = Number(e.valor) || 0;
+  const cent = Math.round(total * 100);
+  const base = Math.floor(cent / n);
+  const d0 = dataGasto(e);
+  const compra = "tg_" + e.id;
+  const foto = e.arquivo_tipo === "photo" ? e.arquivo_base64 : null;
+  const rows: any[] = [];
+  for (let i = 1; i <= n; i++) {
+    const vc = i < n ? base : cent - base * (n - 1);
+    const dt = addMeses(d0, i - 1);
+    rows.push({
+      id: `${compra}_p${i}`, empresa_id: EMPRESA, loja_id: loja, natureza: "empresa", tipo: "Insumo",
+      descricao: (e.descricao || "Gasto") + (n > 1 ? ` (${i}/${n})` : ""),
+      forma: e.forma || "cartao", cartao: e.forma === "cartao" ? e.cartao : null,
+      orcamento_id: e.orcamento_id || null, compra_id: compra, parcela_n: i, parcelas_total: n,
+      valor: vc / 100, data: dt, vencimento: dt, pago_por: "empresa", status: "pendente",
+      foto_base64: i === 1 ? foto : null,
+    });
+  }
+  await admin.from("despesas").upsert(rows, { onConflict: "id" });
+}
+async function gravarCusto(e: any) {
+  const { data } = await admin.from("orcamentos").select("custos_servico").eq("id", e.orcamento_id).maybeSingle();
+  let lista: any = data?.custos_servico;
+  if (typeof lista === "string") { try { lista = JSON.parse(lista); } catch { lista = []; } }
+  if (!Array.isArray(lista)) lista = [];
+  lista = lista.filter((c: any) => c?.origem !== "tg:" + e.id);
+  lista.push({ id: "tg_" + e.id, tipo: "peca", desc: e.descricao || "Material (revenda)", valor: Number(e.valor) || 0, data: dataGasto(e), origem: "tg:" + e.id });
+  await admin.from("orcamentos").update({ custos_servico: lista }).eq("id", e.orcamento_id);
+}
+// grava/atualiza no sistema conforme a categoria (idempotente: desfaz antes)
+async function sincronizarSistema(e: any) {
+  let destino: string | null = null;
+  try {
+    await desfazerSistema(e);
+    if (e.tipo === "empresa") {
+      if (e.subtipo === "revenda") {
+        if (e.orcamento_id) { await gravarCusto(e); destino = "custo"; }
+        else destino = "pendente"; // revenda sem orçamento: fica pendente
+      } else { await gravarDespesa(e); destino = "despesa"; } // insumo
+    }
+  } catch (er) { console.warn("[sinc-sistema]", (er as Error)?.message || er); }
+  e.sistema_destino = destino;
+  await admin.from("caixa_entrada").update({ sistema_destino: destino }).eq("id", e.id);
+}
+
+// ─────────────────── Extrair (local + IA) e mesclar no registro ───────────────────
+async function extrairEmesclar(e: any) {
+  const cards = await cartoes();
+  const loc: any = parseLocal(e.texto, cards);
+  const ia: any = await extrairIA(e.texto, e.arquivo_base64, e.arquivo_tipo, cards);
+  const patch: Record<string, unknown> = { ia_json: ia };
+  const valor = typeof ia.valor === "number" ? ia.valor : (typeof loc.valor === "number" ? loc.valor : null);
+  if (valor != null) patch.valor = valor;
+  const descr = ia.descricao || loc.descricao; if (descr) patch.descricao = String(descr).slice(0, 200);
+  let forma = (["cartao", "pix", "dinheiro", "debito"].includes(ia.forma)) ? ia.forma : (loc.forma || null);
+  const cartaoBruto = ia.cartao || loc.cartao;
+  if (cartaoBruto) {
+    const achou = cards.find((c) => c.toLowerCase() === String(cartaoBruto).toLowerCase());
+    patch.cartao = achou || String(cartaoBruto);
+    if (!achou) await aprenderCartao(String(cartaoBruto));
+    forma = "cartao";
+  }
+  if (forma) patch.forma = forma;
+  const parc = typeof ia.parcelas === "number" ? ia.parcelas : (typeof loc.parcelas === "number" ? loc.parcelas : null);
+  if (parc != null && parc >= 1) patch.parcelas = parc;
+  else if (forma && forma !== "cartao") patch.parcelas = 1;
+  const tipo = (ia.tipo === "pessoal" || ia.tipo === "empresa") ? ia.tipo : (loc.tipo || null);
+  if (tipo) patch.tipo = tipo;
+  const subtipo = (ia.subtipo === "insumo" || ia.subtipo === "revenda") ? ia.subtipo : (loc.subtipo || null);
+  if (subtipo) patch.subtipo = subtipo;
+  Object.assign(e, patch);
+  await admin.from("caixa_entrada").update(patch).eq("id", e.id);
+}
+
+// ───────────────────────────────── Handler ─────────────────────────────────
 Deno.serve(async (req) => {
   const reqUrl = new URL(req.url);
   const action = reqUrl.searchParams.get("action");
 
-  // Setup administrativo (uso único, protegido pelo segredo do webhook) — o token fica só no env
+  // Setup administrativo (protegido pelo segredo do webhook) — o token fica só no env
   if (action) {
     if (!SECRET || req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== SECRET)
       return new Response("forbidden", { status: 401 });
@@ -269,11 +494,38 @@ Deno.serve(async (req) => {
     const { data: rows } = await admin.from("caixa_entrada").select("*").eq("id", id).limit(1);
     const e = rows?.[0];
     if (!e) return json({ ok: true });
-    if (cb.message?.message_id) await tirarBotoes(cb.message.message_id);
+    const msgId = cb.message?.message_id;
+
+    // Apagar: cancela e desfaz o que foi pro sistema
+    if (kind === "del") {
+      await desfazerSistema(e);
+      await admin.from("caixa_entrada").update({ status: "cancelado", pergunta_campo: null, sistema_destino: null }).eq("id", id);
+      if (msgId) await editarTexto(msgId, "🗑 Apagado.");
+      return json({ ok: true });
+    }
+    // Corrigir: mostra o que dá pra mudar / re-pergunta o campo escolhido
+    if (kind === "fix") {
+      if (!val) {
+        if (msgId) await tirarBotoes(msgId);
+        const kb: any[][] = [[b("Valor", `fix|${id}|valor`), b("Forma", `fix|${id}|forma`)]];
+        if (e.forma === "cartao") kb.push([b("Parcelas", `fix|${id}|parcelas`)]);
+        kb.push([b("Pessoal/Empresa", `fix|${id}|tipo`)]);
+        if (e.tipo === "empresa") kb.push([b("Insumo/Revenda", `fix|${id}|subtipo`), b("Orçamento", `fix|${id}|orcamento`)]);
+        await responder("O que corrigir?", e.message_id, kb);
+        return json({ ok: true });
+      }
+      if (val === "orcamento") { await admin.from("caixa_entrada").update({ orcamento_id: null, sem_orcamento: false }).eq("id", id); e.orcamento_id = null; e.sem_orcamento = false; }
+      await perguntar(e, val);
+      return json({ ok: true });
+    }
+
+    if (msgId) await tirarBotoes(msgId);
     const patch: Record<string, unknown> = {};
     if (kind === "k") {
       if (val === "x") { await admin.from("caixa_entrada").update({ pergunta_campo: "cartao_outro" }).eq("id", id); await responder("Qual o nome do cartão? Me escreve.", e.message_id); return json({ ok: true }); }
-      const cards = await cartoes(); patch.cartao = cards[Number(val)] ?? null;
+      const cards = await cartoes(); patch.forma = "cartao"; patch.cartao = cards[Number(val)] ?? null;
+    } else if (kind === "f") {
+      patch.forma = val === "pix" ? "pix" : val === "din" ? "dinheiro" : "debito"; patch.parcelas = 1; patch.cartao = null;
     } else if (kind === "p") {
       if (val === "m") { await admin.from("caixa_entrada").update({ pergunta_campo: "parcelas_outro" }).eq("id", id); await responder("Em quantas vezes? Escreve o número.", e.message_id); return json({ ok: true }); }
       patch.parcelas = Number(val);
@@ -296,33 +548,23 @@ Deno.serve(async (req) => {
   const messageId = msg.message_id;
   const mgid = msg.media_group_id || null;
   const texto = msg.text || msg.caption || null;
+  const replyTo = msg.reply_to_message?.message_id || null;
   const autor = msg.from
     ? ([msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || msg.from.username || String(msg.from.id))
     : null;
   const enviadoEm = msg.date ? new Date(msg.date * 1000).toISOString() : null;
   const editadoEm = msg.edit_date ? new Date(msg.edit_date * 1000).toISOString() : null;
 
-  // áudio/voz: não grava, só avisa
+  const temFoto = Array.isArray(msg.photo) && msg.photo.length;
+  const temDoc = !!msg.document;
+
+  // áudio/voz: não grava
   if (msg.voice || msg.audio) {
     await responder("Ainda não ouço áudio, manda por texto", messageId);
     return json({ ok: true, audio: true });
   }
 
-  // ── Texto que responde a uma pergunta aberta (não cria gasto novo) ──
-  const temFoto = Array.isArray(msg.photo) && msg.photo.length;
-  const temDoc = !!msg.document;
-  if (!isEdit && texto && !temFoto && !temDoc) {
-    const { data: pend } = await admin.from("caixa_entrada").select("*")
-      .eq("status", "perguntando").order("id", { ascending: false }).limit(1);
-    const e = pend?.[0];
-    if (e && e.pergunta_campo) {
-      const ok = await aplicarResposta(e, e.pergunta_campo, texto);
-      if (ok) await avancar(e);
-      return json({ ok: true, resposta: true });
-    }
-  }
-
-  // ── Gasto novo (texto / foto / pdf) ──
+  // baixa arquivo (foto/pdf) se houver
   let arquivoB64: string | null = null, arquivoTipo: string | null = null, resultado = "ok";
   try {
     if (temFoto) { arquivoTipo = "photo"; arquivoB64 = await baixarArquivo(escolherFoto(msg.photo).file_id); }
@@ -333,7 +575,38 @@ Deno.serve(async (req) => {
     } else if (temDoc) { arquivoTipo = "documento"; resultado = "documento não-pdf — guardei só a referência"; }
   } catch (e) { resultado = "falha ao baixar arquivo: " + ((e as Error)?.message || e); }
 
-  // álbum: só o primeiro do grupo vira gasto; os demais ficam como anexo
+  // ── Mensagem EDITADA: reprocessa e atualiza o que já foi gravado ──
+  if (isEdit) {
+    const { data: up } = await admin.from("caixa_entrada")
+      .update({ texto, arquivo_base64: arquivoB64, arquivo_tipo: arquivoTipo, editado_em: editadoEm || new Date().toISOString(), resultado })
+      .eq("chat_id", chatId).eq("message_id", messageId).select("*");
+    const e = up && up[0];
+    if (e && e.status !== "cancelado" && e.status !== "anexo") {
+      await extrairEmesclar(e);
+      await avancar(e); // re-pergunta o que faltar ou re-finaliza (re-sincroniza o sistema)
+      return json({ ok: true, editado: true });
+    }
+    return json({ ok: true, editado: !!e });
+  }
+
+  // ── Texto que responde a uma pergunta aberta (não cria gasto novo) ──
+  if (texto && !temFoto && !temDoc) {
+    const { data: pend } = await admin.from("caixa_entrada").select("*")
+      .eq("status", "perguntando").order("id", { ascending: false }).limit(1);
+    const e = pend?.[0];
+    if (e && e.pergunta_campo) {
+      const cards = await cartoes();
+      const ehResposta = (replyTo && e.bot_msg_id && replyTo === e.bot_msg_id) || pareceResposta(e.pergunta_campo, texto, cards);
+      if (ehResposta) {
+        const ok = await aplicarResposta(e, e.pergunta_campo, texto);
+        if (ok) await avancar(e);
+        return json({ ok: true, resposta: true });
+      }
+      // não parece resposta → trata como gasto novo (segue abaixo)
+    }
+  }
+
+  // ── Álbum: 1º vira gasto; os demais ficam como anexo ──
   let ehAnexo = false;
   if (mgid) {
     const { count } = await admin.from("caixa_entrada")
@@ -341,46 +614,40 @@ Deno.serve(async (req) => {
     ehAnexo = (count ?? 0) > 0;
   }
 
+  // ── Grava o registro ──
   let novo: any = null;
   try {
-    if (isEdit) {
-      const { data: up } = await admin.from("caixa_entrada")
-        .update({ texto, arquivo_base64: arquivoB64, arquivo_tipo: arquivoTipo,
-          editado_em: editadoEm || new Date().toISOString(), processado_em: null, resultado })
-        .eq("chat_id", chatId).eq("message_id", messageId).select("*");
-      if (up && up.length) return json({ ok: true, editado: true });
-      // edição de mensagem nunca vista → cai como nova
-    }
     const { data: ins, error } = await admin.from("caixa_entrada").upsert({
       empresa_id: EMPRESA, update_id: upd.update_id, chat_id: chatId, message_id: messageId,
       media_group_id: mgid, autor, texto, arquivo_base64: arquivoB64, arquivo_tipo: arquivoTipo,
       enviado_em: enviadoEm, editado_em: editadoEm, resultado, status: ehAnexo ? "anexo" : "novo",
     }, { onConflict: "update_id", ignoreDuplicates: true }).select("*");
     if (error) throw error;
-    novo = ins && ins.length ? ins[0] : null; // null = update_id repetido (retry do Telegram)
+    novo = ins && ins.length ? ins[0] : null; // null = update_id repetido (retry)
   } catch (e) {
     console.warn("[store]", (e as Error)?.message || e);
     await responder("Não consegui salvar aqui, manda de novo.", messageId);
     return json({ ok: false, erro: "store" });
   }
 
-  if (!novo || ehAnexo) return json({ ok: true, novo: !!novo, anexo: ehAnexo });
+  // anexo de álbum: se trouxe legenda e o gasto do grupo ainda está sem texto, aproveita
+  if (ehAnexo) {
+    if (texto) {
+      const { data: gr } = await admin.from("caixa_entrada").select("*")
+        .eq("media_group_id", mgid).neq("status", "anexo").order("id", { ascending: true }).limit(1);
+      const main = gr?.[0];
+      if (main && !main.texto && main.status !== "cancelado" && main.status !== "completo") {
+        await admin.from("caixa_entrada").update({ texto }).eq("id", main.id);
+        main.texto = texto;
+        await extrairEmesclar(main);
+        await avancar(main);
+      }
+    }
+    return json({ ok: true, anexo: true });
+  }
+  if (!novo) return json({ ok: true, dup: true });
 
-  // IA lê o que veio (texto + foto) e preenche o que der; depois pergunta o que faltar
-  try {
-    const cards = await cartoes();
-    const ia: any = await extrairIA(texto, arquivoB64, arquivoTipo, cards);
-    const patch: Record<string, unknown> = { ia_json: ia };
-    if (typeof ia.valor === "number") patch.valor = ia.valor;
-    if (ia.descricao) patch.descricao = String(ia.descricao).slice(0, 200);
-    if (ia.cartao) { const achou = cards.find((c) => c.toLowerCase() === String(ia.cartao).toLowerCase()); patch.cartao = achou || String(ia.cartao); if (!achou) await aprenderCartao(String(ia.cartao)); }
-    if (typeof ia.parcelas === "number" && ia.parcelas >= 1) patch.parcelas = ia.parcelas;
-    if (ia.tipo === "pessoal" || ia.tipo === "empresa") patch.tipo = ia.tipo;
-    if (ia.subtipo === "insumo" || ia.subtipo === "revenda") patch.subtipo = ia.subtipo;
-    Object.assign(novo, patch);
-    await admin.from("caixa_entrada").update(patch).eq("id", novo.id);
-  } catch (e) { console.warn("[ia-merge]", (e as Error)?.message || e); }
-
+  await extrairEmesclar(novo);
   await avancar(novo);
   return json({ ok: true, novo: true });
 });
