@@ -21,6 +21,8 @@ const BOT = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
 const SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
 const CHAT = Deno.env.get("TELEGRAM_CHAT_ID") || "";
 const GEMINI = Deno.env.get("GEMINI_API_KEY") || "";
+const ANTHROPIC = Deno.env.get("ANTHROPIC_API_KEY") || "";
+const IA_MODELO = Deno.env.get("ANTHROPIC_MODELO") || "claude-haiku-5-5";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(SB_URL, SB_KEY);
@@ -121,42 +123,84 @@ function cartaoMatch(texto: string, cards: string[]): string | null {
   return cand.length === 1 ? cand[0] : null;
 }
 
-// ─────────────────────────────── IA (Gemini) ────────────────────────────────
-async function extrairIA(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
-  if (!GEMINI) return { _erro: "sem GEMINI_API_KEY" };
-  const sys = `Você extrai os dados de UM gasto a partir de uma mensagem curta (e às vezes a foto de um cupom/nota fiscal). Responda SOMENTE um JSON, sem nada fora dele:
-{"valor": número ou null, "descricao": texto ou null, "cartao": texto ou null, "forma": "cartao"|"pix"|"dinheiro"|"debito"|null, "parcelas": número ou null, "tipo": "pessoal"|"empresa"|null, "subtipo": "insumo"|"revenda"|null}
+// ───────────── IA: Claude (Anthropic) principal, Gemini de reserva ────────────
+function promptIA(cards: string[]): string {
+  return `Você extrai os dados de UM gasto a partir de uma mensagem curta e, quando houver, da foto de um cupom/nota fiscal. Responda SOMENTE um JSON, sem texto fora dele:
+{"valor": número ou null, "descricao": texto ou null, "itens": [{"desc": texto, "valor": número}], "cartao": texto ou null, "forma": "cartao"|"pix"|"dinheiro"|"debito"|null, "parcelas": número ou null, "tipo": "pessoal"|"empresa"|null, "subtipo": "insumo"|"revenda"|null}
 Regras:
-- valor: valor total em reais (ex 85.5). Do cupom, pegue o TOTAL. NÃO confunda com final de cartão, data ou quantidade. Se não der pra saber, null.
-- descricao: o que foi comprado / o estabelecimento, curto.
-- forma/cartao: se citar Pix/dinheiro/débito, ponha em forma. Se citar cartão, forma="cartao" e case o cartao com esta lista quando fizer sentido: ${JSON.stringify(cards)} (se citar um fora da lista, devolva como veio). Se não citar, null.
-- parcelas: 1 se à vista; N se parcelado; null se não disser. Só faz sentido no cartão.
+- valor: TOTAL pago em reais (ex 85.5). No cupom é o total final. NÃO confunda com final de cartão, data, CNPJ, troco ou quantidade. Se não der, null.
+- itens: quando for foto de cupom/nota, liste CADA item comprado com a descrição e o valor da linha (preço total do item, já com a quantidade). A soma dos itens deve se aproximar do valor total. Se não for cupom ou não der pra ler os itens, use [].
+- descricao: resumo curto (estabelecimento ou o que foi comprado).
+- forma/cartao: se citar Pix/dinheiro/débito, ponha em forma. Se citar cartão, forma="cartao" e case com esta lista quando fizer sentido: ${JSON.stringify(cards)} (cartão fora da lista, devolva como veio). Se não citar, null.
+- parcelas: 1 se à vista; N se parcelado; null se não disser. Só no cartão.
 - tipo: "empresa" se for de trabalho; "pessoal" se for da casa/pessoal; null se não der.
 - subtipo: só quando tipo="empresa". "insumo"=consumo pra trabalhar (combustível, material hidráulico/elétrico, fios, areia). "revenda"=equipamento/peça comprada pra vender num serviço (cabeçote, motobomba, bomba de calor, aquecedor). null se não der.`;
-  const parts: any[] = [{ text: sys + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
+}
+function extrairJSON(t: string | null): any | null {
+  if (!t) return null;
+  const a = t.indexOf("{"); const b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+}
+const eRetentavel = (s: number) => s === 429 || s === 529 || s >= 500;
+
+async function extrairIAanthropic(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
+  const content: any[] = [{ type: "text", text: promptIA(cards) + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
+  if (fotoB64 && fotoTipo === "photo") content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: fotoB64 } });
+  const body = JSON.stringify({ model: IA_MODELO, max_tokens: 1500, temperature: 0, messages: [{ role: "user", content }] });
+  for (let tent = 0; tent < 3; tent++) {
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01" },
+        body,
+      });
+      if (eRetentavel(r.status)) { if (tent < 2) { await sleep(800 * (tent + 1)); continue; } return { _erro: "anthropic " + r.status }; }
+      const j = await r.json();
+      const t = Array.isArray(j?.content) ? j.content.filter((c: any) => c?.type === "text").map((c: any) => c.text).join("\n") : null;
+      const obj = extrairJSON(t);
+      if (!obj) return { _erro: "anthropic sem json", _resp: String(t || JSON.stringify(j)).slice(0, 200) };
+      return obj;
+    } catch (e) {
+      if (tent < 2) { await sleep(800 * (tent + 1)); continue; }
+      return { _erro: "anthropic " + String((e as Error)?.message || e).slice(0, 100) };
+    }
+  }
+  return { _erro: "anthropic falhou" };
+}
+
+async function extrairIAgemini(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
+  const parts: any[] = [{ text: promptIA(cards) + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
   if (fotoB64 && fotoTipo === "photo") parts.push({ inline_data: { mime_type: "image/jpeg", data: fotoB64 } });
   const body = JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: "application/json" } });
-  // até 3 tentativas: 503/429 (free tier congestionado) tenta de novo
   for (let tent = 0; tent < 3; tent++) {
     try {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI }, body,
       });
-      if (r.status === 503 || r.status === 429 || r.status >= 500) {
-        if (tent < 2) { await sleep(700 * (tent + 1)); continue; }
-        return { _erro: String(r.status) };
-      }
+      if (eRetentavel(r.status)) { if (tent < 2) { await sleep(700 * (tent + 1)); continue; } return { _erro: "gemini " + r.status }; }
       const j = await r.json();
-      const t = j?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!t) return { _erro: "sem texto", _resp: JSON.stringify(j).slice(0, 200) };
-      const obj = JSON.parse(t);
-      return obj && typeof obj === "object" ? obj : {};
+      const obj = extrairJSON(j?.candidates?.[0]?.content?.parts?.[0]?.text);
+      if (!obj) return { _erro: "gemini sem texto", _resp: JSON.stringify(j).slice(0, 200) };
+      return obj;
     } catch (e) {
       if (tent < 2) { await sleep(700 * (tent + 1)); continue; }
-      return { _erro: String((e as Error)?.message || e).slice(0, 120) };
+      return { _erro: "gemini " + String((e as Error)?.message || e).slice(0, 100) };
     }
   }
-  return { _erro: "falhou" };
+  return { _erro: "gemini falhou" };
+}
+
+// principal = Claude; se não houver chave Anthropic, ou se a leitura falhar, cai pro Gemini
+async function extrairIA(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
+  if (ANTHROPIC) {
+    const r = await extrairIAanthropic(texto, fotoB64, fotoTipo, cards);
+    if (!r._erro) return r;
+    if (GEMINI) return await extrairIAgemini(texto, fotoB64, fotoTipo, cards);
+    return r;
+  }
+  if (GEMINI) return await extrairIAgemini(texto, fotoB64, fotoTipo, cards);
+  return { _erro: "sem IA configurada" };
 }
 
 // ───────────── Leitor local (instantâneo, não depende da IA) ─────────────
@@ -340,6 +384,13 @@ async function finalizar(e: any) {
   if (e.sistema_destino === "custo") linha += " · no orçamento";
   else if (e.sistema_destino === "despesa") linha += " · lançado no sistema";
   else if (e.sistema_destino === "pendente") linha += " · (revenda sem orçamento — pendente)";
+  // lista de itens do cupom, quando houver
+  if (Array.isArray(e.itens) && e.itens.length) {
+    const fmt = (v: number) => `R$ ${(Number(v) || 0).toFixed(2).replace(".", ",")}`;
+    const linhasItens = e.itens.slice(0, 15).map((it: any) => `  • ${it.desc} — ${fmt(it.valor)}`);
+    if (e.itens.length > 15) linhasItens.push(`  • … (+${e.itens.length - 15} itens)`);
+    linha += "\n" + linhasItens.join("\n");
+  }
   const kb = [[b("✏️ Corrigir", `fix|${e.id}`), b("🗑 Apagar", `del|${e.id}`)]];
   await responder("✅ Anotado: " + linha, e.message_id, kb);
 }
@@ -442,6 +493,13 @@ async function extrairEmesclar(e: any) {
   if (tipo) patch.tipo = tipo;
   const subtipo = (ia.subtipo === "insumo" || ia.subtipo === "revenda") ? ia.subtipo : (loc.subtipo || null);
   if (subtipo) patch.subtipo = subtipo;
+  // itens do cupom (lista desc/valor) — só quando a IA conseguiu ler
+  if (Array.isArray(ia.itens)) {
+    const itens = ia.itens
+      .map((x: any) => ({ desc: String(x?.desc ?? x?.descricao ?? "").trim().slice(0, 80), valor: Number(x?.valor) || 0 }))
+      .filter((x: any) => x.desc);
+    if (itens.length) patch.itens = itens;
+  }
   Object.assign(e, patch);
   await admin.from("caixa_entrada").update(patch).eq("id", e.id);
 }
