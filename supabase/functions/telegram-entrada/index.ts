@@ -170,25 +170,37 @@ async function extrairIAanthropic(texto: string | null, fotoB64: string | null, 
 }
 
 async function extrairIAgemini(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
+  const ePhoto = !!(fotoB64 && fotoTipo === "photo");
   const parts: any[] = [{ text: promptIA(cards) + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
-  if (fotoB64 && fotoTipo === "photo") parts.push({ inline_data: { mime_type: "image/jpeg", data: fotoB64 } });
+  if (ePhoto) parts.push({ inline_data: { mime_type: "image/jpeg", data: fotoB64 } });
   const body = JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: "application/json" } });
-  for (let tent = 0; tent < 3; tent++) {
+  // FOTO: insiste com calma (~80s, roda em 2º plano — o Telegram já foi respondido, sem pressa).
+  // É o que destrava o Gemini free: o 503 é de sobrecarga momentânea e costuma passar em alguns retries.
+  // TEXTO: rápido (o leitor local normalmente já resolveu).
+  const MAXT = ePhoto ? 7 : 3;
+  const espera = (n: number) => ePhoto ? Math.min(4000 + n * 4000, 20000) : 700 * (n + 1);
+  let ultimo = "gemini falhou";
+  for (let tent = 0; tent < MAXT; tent++) {
     try {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI }, body,
       });
-      if (eRetentavel(r.status)) { if (tent < 2) { await sleep(700 * (tent + 1)); continue; } return { _erro: "gemini " + r.status }; }
+      if (eRetentavel(r.status)) { ultimo = "gemini " + r.status; if (tent < MAXT - 1) { await sleep(espera(tent)); continue; } return { _erro: ultimo }; }
       const j = await r.json();
       const obj = extrairJSON(j?.candidates?.[0]?.content?.parts?.[0]?.text);
-      if (!obj) return { _erro: "gemini sem texto", _resp: JSON.stringify(j).slice(0, 200) };
+      if (!obj) {
+        ultimo = "gemini sem texto";
+        if (ePhoto && tent < MAXT - 1) { await sleep(espera(tent)); continue; } // 200 vazio sob carga → tenta de novo
+        return { _erro: ultimo, _resp: JSON.stringify(j).slice(0, 200) };
+      }
       return obj;
     } catch (e) {
-      if (tent < 2) { await sleep(700 * (tent + 1)); continue; }
-      return { _erro: "gemini " + String((e as Error)?.message || e).slice(0, 100) };
+      ultimo = "gemini " + String((e as Error)?.message || e).slice(0, 100);
+      if (tent < MAXT - 1) { await sleep(espera(tent)); continue; }
+      return { _erro: ultimo };
     }
   }
-  return { _erro: "gemini falhou" };
+  return { _erro: ultimo };
 }
 
 // principal = Claude; se não houver chave Anthropic, ou se a leitura falhar, cai pro Gemini
@@ -363,8 +375,9 @@ async function perguntar(e: any, campo: string) {
 async function avancar(e: any) {
   const campo = faltando(e);
   if (!campo) return finalizar(e);
-  // foto de cupom sem valor lido (IA grátis não leu): deixa pro AGENTE ler itens+valor,
-  // em vez de pedir valor na mão (que perderia os itens). O agente chama ?action=retomar depois.
+  // foto sem valor: o Gemini já tentou com calma (~80s) e não leu (está fora). Só então
+  // deixa pro AGENTE ler itens+valor, em vez de pedir valor na mão (perderia os itens).
+  // O agente chama ?action=retomar depois. (Caso raro — o Gemini no servidor resolve quase sempre.)
   if (campo === "valor" && e.arquivo_tipo === "photo" && e.valor == null) {
     const jaAvisou = e.status === "aguardando_ia";
     await admin.from("caixa_entrada").update({ status: "aguardando_ia", pergunta_campo: null }).eq("id", e.id);
