@@ -3,7 +3,9 @@
 // SEPARADO DO APP. Fonte de verdade = caixa_entrada. O widget "Minhas contas" lê
 // caixa_entrada direto (status completo, só leitura) — NÃO mexer nos nomes das colunas.
 //
-// O bot é ASSISTENTE: lê a mensagem (texto + foto/cupom via IA de visão), entende o que
+// PADRÃO = TEXTO (decisão do Marcos, jan/2027): a IA não lê mais foto (dava muita dor de cabeça /
+// timeout / 503). Foto/PDF chega -> guarda como COMPROVANTE junto do gasto e o bot PERGUNTA o valor.
+// O bot é ASSISTENTE: lê a mensagem de texto, entende o que
 // veio e pergunta SÓ o que faltar (forma de pagamento / parcelas / pessoal ou empresa /
 // insumo ou revenda / qual orçamento) — por botão OU texto. No fim grava o gasto.
 //
@@ -125,11 +127,10 @@ function cartaoMatch(texto: string, cards: string[]): string | null {
 
 // ───────────── IA: Claude (Anthropic) principal, Gemini de reserva ────────────
 function promptIA(cards: string[]): string {
-  return `Você extrai os dados de UM gasto a partir de uma mensagem curta e, quando houver, da foto de um cupom/nota fiscal. Responda SOMENTE um JSON, sem texto fora dele:
-{"valor": número ou null, "descricao": texto ou null, "itens": [{"desc": texto, "valor": número}], "cartao": texto ou null, "forma": "cartao"|"pix"|"dinheiro"|"debito"|null, "parcelas": número ou null, "tipo": "pessoal"|"empresa"|null, "subtipo": "insumo"|"revenda"|null}
+  return `Você extrai os dados de UM gasto a partir de uma mensagem curta de texto. Responda SOMENTE um JSON, sem texto fora dele:
+{"valor": número ou null, "descricao": texto ou null, "cartao": texto ou null, "forma": "cartao"|"pix"|"dinheiro"|"debito"|null, "parcelas": número ou null, "tipo": "pessoal"|"empresa"|null, "subtipo": "insumo"|"revenda"|null}
 Regras:
-- valor: TOTAL pago em reais (ex 85.5). No cupom é o total final. NÃO confunda com final de cartão, data, CNPJ, troco ou quantidade. Se não der, null.
-- itens: quando for foto de cupom/nota, liste CADA item comprado com a descrição e o valor da linha (preço total do item, já com a quantidade). A soma dos itens deve se aproximar do valor total. Se não for cupom ou não der pra ler os itens, use [].
+- valor: TOTAL pago em reais (ex 85.5). NÃO confunda com final de cartão, data, CNPJ, troco ou quantidade. Se não der, null.
 - descricao: resumo curto (estabelecimento ou o que foi comprado).
 - forma/cartao: se citar Pix/dinheiro/débito, ponha em forma. Se citar cartão, forma="cartao" e case com esta lista quando fizer sentido: ${JSON.stringify(cards)} (cartão fora da lista, devolva como veio). Se não citar, null.
 - parcelas: 1 se à vista; N se parcelado; null se não disser. Só no cartão.
@@ -144,74 +145,38 @@ function extrairJSON(t: string | null): any | null {
 }
 const eRetentavel = (s: number) => s === 429 || s === 529 || s >= 500;
 
-async function extrairIAanthropic(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
-  const content: any[] = [{ type: "text", text: promptIA(cards) + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
-  if (fotoB64 && fotoTipo === "photo") content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: fotoB64 } });
-  const body = JSON.stringify({ model: IA_MODELO, max_tokens: 1500, temperature: 0, messages: [{ role: "user", content }] });
+// SÓ TEXTO. Timeout por tentativa (AbortSignal) pra NUNCA pendurar a função:
+// sem isso, uma conexão presa do Gemini estoura o limite de 150s do request e
+// a função morre sem gravar nada (aconteceu com o id 13). Retry curto; se falhar,
+// o leitor local cobre (e o que faltar o bot pergunta).
+const GEMINI_TIMEOUT = 8000;
+async function extrairIAgemini(texto: string | null, cards: string[]) {
+  const body = JSON.stringify({ contents: [{ parts: [{ text: promptIA(cards) + "\n\nMensagem: " + (texto || "") }] }], generationConfig: { temperature: 0, responseMimeType: "application/json" } });
+  let ultimo = "gemini falhou";
   for (let tent = 0; tent < 3; tent++) {
     try {
-      const r = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01" },
-        body,
-      });
-      if (eRetentavel(r.status)) { if (tent < 2) { await sleep(800 * (tent + 1)); continue; } return { _erro: "anthropic " + r.status }; }
-      const j = await r.json();
-      const t = Array.isArray(j?.content) ? j.content.filter((c: any) => c?.type === "text").map((c: any) => c.text).join("\n") : null;
-      const obj = extrairJSON(t);
-      if (!obj) return { _erro: "anthropic sem json", _resp: String(t || JSON.stringify(j)).slice(0, 200) };
-      return obj;
-    } catch (e) {
-      if (tent < 2) { await sleep(800 * (tent + 1)); continue; }
-      return { _erro: "anthropic " + String((e as Error)?.message || e).slice(0, 100) };
-    }
-  }
-  return { _erro: "anthropic falhou" };
-}
-
-async function extrairIAgemini(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
-  const ePhoto = !!(fotoB64 && fotoTipo === "photo");
-  const parts: any[] = [{ text: promptIA(cards) + "\n\nMensagem: " + (texto || "(sem texto, veja a foto)") }];
-  if (ePhoto) parts.push({ inline_data: { mime_type: "image/jpeg", data: fotoB64 } });
-  const body = JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, responseMimeType: "application/json" } });
-  // FOTO: insiste com calma (~80s, roda em 2º plano — o Telegram já foi respondido, sem pressa).
-  // É o que destrava o Gemini free: o 503 é de sobrecarga momentânea e costuma passar em alguns retries.
-  // TEXTO: rápido (o leitor local normalmente já resolveu).
-  const MAXT = ePhoto ? 7 : 3;
-  const espera = (n: number) => ePhoto ? Math.min(4000 + n * 4000, 20000) : 700 * (n + 1);
-  let ultimo = "gemini falhou";
-  for (let tent = 0; tent < MAXT; tent++) {
-    try {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI }, body,
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI },
+        body, signal: AbortSignal.timeout(GEMINI_TIMEOUT),
       });
-      if (eRetentavel(r.status)) { ultimo = "gemini " + r.status; if (tent < MAXT - 1) { await sleep(espera(tent)); continue; } return { _erro: ultimo }; }
+      if (eRetentavel(r.status)) { ultimo = "gemini " + r.status; if (tent < 2) { await sleep(700 * (tent + 1)); continue; } return { _erro: ultimo }; }
       const j = await r.json();
       const obj = extrairJSON(j?.candidates?.[0]?.content?.parts?.[0]?.text);
-      if (!obj) {
-        ultimo = "gemini sem texto";
-        if (ePhoto && tent < MAXT - 1) { await sleep(espera(tent)); continue; } // 200 vazio sob carga → tenta de novo
-        return { _erro: ultimo, _resp: JSON.stringify(j).slice(0, 200) };
-      }
+      if (!obj) return { _erro: "gemini sem texto", _resp: JSON.stringify(j).slice(0, 200) };
       return obj;
     } catch (e) {
-      ultimo = "gemini " + String((e as Error)?.message || e).slice(0, 100);
-      if (tent < MAXT - 1) { await sleep(espera(tent)); continue; }
+      ultimo = "gemini " + String((e as Error)?.message || e).slice(0, 100); // inclui timeout (AbortError)
+      if (tent < 2) { await sleep(700 * (tent + 1)); continue; }
       return { _erro: ultimo };
     }
   }
   return { _erro: ultimo };
 }
 
-// principal = Claude; se não houver chave Anthropic, ou se a leitura falhar, cai pro Gemini
-async function extrairIA(texto: string | null, fotoB64: string | null, fotoTipo: string | null, cards: string[]) {
-  if (ANTHROPIC) {
-    const r = await extrairIAanthropic(texto, fotoB64, fotoTipo, cards);
-    if (!r._erro) return r;
-    if (GEMINI) return await extrairIAgemini(texto, fotoB64, fotoTipo, cards);
-    return r;
-  }
-  if (GEMINI) return await extrairIAgemini(texto, fotoB64, fotoTipo, cards);
+// SÓ TEXTO — foto não é lida por IA (decisão: padrão escrito). Sem chave, ou falhando, o leitor local cobre.
+async function extrairIA(texto: string | null, cards: string[]) {
+  if (!texto) return { _erro: "sem texto" };
+  if (GEMINI) return await extrairIAgemini(texto, cards);
   return { _erro: "sem IA configurada" };
 }
 
@@ -338,8 +303,8 @@ function iaFalhou(e: any): boolean { const j = e?.ia_json; return !j || !!j._err
 async function perguntar(e: any, campo: string) {
   let text = ""; let kb: any[][] | undefined; const id = e.id;
   if (campo === "valor") {
-    text = (e.arquivo_tipo === "photo" && iaFalhou(e))
-      ? "Não consegui ler o cupom 📷. Me manda o valor (ex: 85,50)."
+    text = (e.arquivo_tipo === "photo" || e.arquivo_tipo === "pdf" || e.arquivo_tipo === "documento")
+      ? "📷 Recebi o comprovante (guardo junto com o gasto). Me manda o valor (ex: 85,50)."
       : "Quanto foi? Me manda o valor (ex: 85,50).";
   } else if (campo === "forma") {
     const cards = await cartoes();
@@ -375,17 +340,7 @@ async function perguntar(e: any, campo: string) {
 async function avancar(e: any) {
   const campo = faltando(e);
   if (!campo) return finalizar(e);
-  // foto sem valor: o Gemini já tentou com calma (~80s) e não leu (está fora). Só então
-  // deixa pro AGENTE ler itens+valor, em vez de pedir valor na mão (perderia os itens).
-  // O agente chama ?action=retomar depois. (Caso raro — o Gemini no servidor resolve quase sempre.)
-  if (campo === "valor" && e.arquivo_tipo === "photo" && e.valor == null) {
-    const jaAvisou = e.status === "aguardando_ia";
-    await admin.from("caixa_entrada").update({ status: "aguardando_ia", pergunta_campo: null }).eq("id", e.id);
-    e.status = "aguardando_ia";
-    if (!jaAvisou) await responder("📷 Recebi o cupom — vou ler os itens e o valor e já confirmo aqui.", e.message_id);
-    return;
-  }
-  return perguntar(e, campo);
+  return perguntar(e, campo); // foto sem valor cai aqui também: pergunta o valor (padrão escrito)
 }
 
 function rotuloForma(e: any): string {
@@ -406,15 +361,9 @@ async function finalizar(e: any) {
   if (e.sistema_destino === "custo") linha += " · no orçamento";
   else if (e.sistema_destino === "despesa") linha += " · lançado no sistema";
   else if (e.sistema_destino === "pendente") linha += " · (revenda sem orçamento — pendente)";
-  // lista de itens do cupom, quando houver
-  if (Array.isArray(e.itens) && e.itens.length) {
-    const fmt = (v: number) => `R$ ${(Number(v) || 0).toFixed(2).replace(".", ",")}`;
-    const linhasItens = e.itens.slice(0, 15).map((it: any) => `  • ${it.desc} — ${fmt(it.valor)}`);
-    if (e.itens.length > 15) linhasItens.push(`  • … (+${e.itens.length - 15} itens)`);
-    linha += "\n" + linhasItens.join("\n");
-  }
+  const extra = (e.arquivo_tipo === "photo" || e.arquivo_tipo === "pdf") ? " 📎 comprovante guardado" : "";
   const kb = [[b("✏️ Corrigir", `fix|${e.id}`), b("🗑 Apagar", `del|${e.id}`)]];
-  await responder("✅ Anotado: " + linha, e.message_id, kb);
+  await responder("✅ Anotado: " + linha + extra, e.message_id, kb);
 }
 
 // ──────────────── Integração: despesas / custos_servico ────────────────
@@ -494,7 +443,9 @@ async function sincronizarSistema(e: any) {
 async function extrairEmesclar(e: any) {
   const cards = await cartoes();
   const loc: any = parseLocal(e.texto, cards);
-  const ia: any = await extrairIA(e.texto, e.arquivo_base64, e.arquivo_tipo, cards);
+  // SÓ TEXTO: foto não é mais lida por IA (decisão: padrão escrito). A foto fica guardada
+  // como comprovante; se não vier valor no texto, o bot pergunta (fluxo normal).
+  const ia: any = await extrairIA(e.texto, cards);
   const patch: Record<string, unknown> = { ia_json: ia };
   const valor = typeof ia.valor === "number" ? ia.valor : (typeof loc.valor === "number" ? loc.valor : null);
   if (valor != null) patch.valor = valor;
@@ -515,13 +466,6 @@ async function extrairEmesclar(e: any) {
   if (tipo) patch.tipo = tipo;
   const subtipo = (ia.subtipo === "insumo" || ia.subtipo === "revenda") ? ia.subtipo : (loc.subtipo || null);
   if (subtipo) patch.subtipo = subtipo;
-  // itens do cupom (lista desc/valor) — só quando a IA conseguiu ler
-  if (Array.isArray(ia.itens)) {
-    const itens = ia.itens
-      .map((x: any) => ({ desc: String(x?.desc ?? x?.descricao ?? "").trim().slice(0, 80), valor: Number(x?.valor) || 0 }))
-      .filter((x: any) => x.desc);
-    if (itens.length) patch.itens = itens;
-  }
   Object.assign(e, patch);
   await admin.from("caixa_entrada").update(patch).eq("id", e.id);
 }
@@ -558,23 +502,18 @@ Deno.serve(async (req) => {
       const info = await (await fetch(apiUrl("getWebhookInfo"))).json();
       return json({ webhookInfo: info.result });
     }
-    // fotos esperando o agente ler (sem base64 — o agente pega a imagem por SQL)
-    if (action === "pendentes") {
-      const { data } = await admin.from("caixa_entrada")
-        .select("id, message_id, autor, texto, enviado_em")
-        .eq("empresa_id", EMPRESA).eq("status", "aguardando_ia")
-        .order("id", { ascending: true }).limit(20);
-      return json({ ok: true, pendentes: data || [] });
-    }
-    // o agente chama depois de gravar valor/itens; o robô retoma o fluxo no grupo
-    if (action === "retomar") {
+    // destrava um registro preso (ex.: ficou 'novo'/'aguardando_ia' de uma versão antiga):
+    // roda o leitor de novo (texto) e segue o fluxo — pergunta o que faltar no grupo.
+    if (action === "reprocessar") {
       const id = Number(reqUrl.searchParams.get("id"));
       const { data: rows } = await admin.from("caixa_entrada").select("*").eq("id", id).limit(1);
       const e = rows?.[0];
       if (!e) return json({ erro: "id não encontrado" }, 404);
+      if (["cancelado", "completo", "anexo"].includes(e.status)) return json({ ok: true, id, status: e.status, pulado: true });
       if (e.status === "aguardando_ia") { await admin.from("caixa_entrada").update({ status: "novo" }).eq("id", id); e.status = "novo"; }
+      await extrairEmesclar(e);
       await avancar(e);
-      return json({ ok: true, id, falta: faltando(e) });
+      return json({ ok: true, id, valor: e.valor ?? null, falta: faltando(e) });
     }
     return json({ erro: "ação desconhecida" }, 400);
   }
