@@ -4990,3 +4990,9 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
   Assets `?v=1801141200`+. Regras: publicar uma vez só no fim, commits agrupados, faixas de número de script por agente.
   Preços: só 9 máquinas conferidas (a página social do ML mistura anúncios). Pendente com o Marcos: prazo de resposta,
   Bombinhas, litragem/"comprada online" nas fotos, foto de piscina aquecida, caso real de economia.
+- **Revisão do Marcos publicada (02/01/2027 à noite, fluxa-base `1fea6b2`, deploy `6b387ed1`, scripts r63–r65):**
+  calculadora só indica máquina que chega a 100% da conta (`tolerancia: 1.0`); formulário depois de todos os modelos;
+  topo do celular mais limpo (sem luz laranja, seta na faixa de atalhos, barra do WhatsApp some quando há botão da
+  página na tela, notas em 14 px); home com bloco curto da bomba de calor e passos com by-pass/manual/relatório/nota;
+  sem a foto de Jaraguá do Sul; cidades no topo das páginas de litros; economia no /quanto-custa/; © 2027.
+  ⚠️ O `r39_paginas_catalogo.py` somava R$ 1.490 de instalação no /quanto-custa/: corrigido no script. IndexNow 200.
