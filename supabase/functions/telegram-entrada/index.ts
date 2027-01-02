@@ -363,6 +363,15 @@ async function perguntar(e: any, campo: string) {
 async function avancar(e: any) {
   const campo = faltando(e);
   if (!campo) return finalizar(e);
+  // foto de cupom sem valor lido (IA grátis não leu): deixa pro AGENTE ler itens+valor,
+  // em vez de pedir valor na mão (que perderia os itens). O agente chama ?action=retomar depois.
+  if (campo === "valor" && e.arquivo_tipo === "photo" && e.valor == null) {
+    const jaAvisou = e.status === "aguardando_ia";
+    await admin.from("caixa_entrada").update({ status: "aguardando_ia", pergunta_campo: null }).eq("id", e.id);
+    e.status = "aguardando_ia";
+    if (!jaAvisou) await responder("📷 Recebi o cupom — vou ler os itens e o valor e já confirmo aqui.", e.message_id);
+    return;
+  }
   return perguntar(e, campo);
 }
 
@@ -535,6 +544,24 @@ Deno.serve(async (req) => {
     if (action === "info") {
       const info = await (await fetch(apiUrl("getWebhookInfo"))).json();
       return json({ webhookInfo: info.result });
+    }
+    // fotos esperando o agente ler (sem base64 — o agente pega a imagem por SQL)
+    if (action === "pendentes") {
+      const { data } = await admin.from("caixa_entrada")
+        .select("id, message_id, autor, texto, enviado_em")
+        .eq("empresa_id", EMPRESA).eq("status", "aguardando_ia")
+        .order("id", { ascending: true }).limit(20);
+      return json({ ok: true, pendentes: data || [] });
+    }
+    // o agente chama depois de gravar valor/itens; o robô retoma o fluxo no grupo
+    if (action === "retomar") {
+      const id = Number(reqUrl.searchParams.get("id"));
+      const { data: rows } = await admin.from("caixa_entrada").select("*").eq("id", id).limit(1);
+      const e = rows?.[0];
+      if (!e) return json({ erro: "id não encontrado" }, 404);
+      if (e.status === "aguardando_ia") { await admin.from("caixa_entrada").update({ status: "novo" }).eq("id", id); e.status = "novo"; }
+      await avancar(e);
+      return json({ ok: true, id, falta: faltando(e) });
     }
     return json({ erro: "ação desconhecida" }, 400);
   }
