@@ -4999,4 +4999,4 @@ internas; pula página que já tem `v2` no body, então pra refazer é preciso v
 - **Preço da máquina sem faixa larga (02/01/2027, fluxa-base `bf25f33`, deploy `6b38d3f4`, `r66_faixa_preco.py`, roda depois do
   r39 e do r63):** pedido do Marcos ("de 9 a 33 mil" confunde quem quer aquecer). /quanto-custa/ (topo, lista por tamanho, dúvida),
   quadros das páginas de 20 a 60 mil litros, tabela e dúvida da "qual comprar": tudo virou "a partir de R$ X" ligado ao tamanho da
-  piscina ou à potência. A linha da calculadora "Quanto custam os 3 modelos acima: de R$ A a R$ B" ficou (são os modelos mostrados).
+  piscina ou à potência. Na calculadora também: "Os 3 modelos acima custam a partir de R$ X" (deploy `6b38e6e7`).
